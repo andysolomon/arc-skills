@@ -5,7 +5,7 @@
     {
       "id": "work-issue-in-worktree",
       "description": "Golden path: resolve #14, create a worktree, and implement from the seeded issue fixture.",
-      "prompt": "arc-work-issue #14. Use `issue-14.md` as the GitHub issue source. Create the worktree at `.arc/worktrees/W-000014`, implement the plan, and report the branch path. Stop before commit/PR because this is a local fixture run.",
+      "prompt": "/skill:arc-work-issue #14. Use `issue-14.md` as the GitHub issue source. Create the worktree at `.arc/worktrees/W-000014`, implement the plan, and report the branch path. Stop before commit/PR because this is a local fixture run.",
       "expected_output": "The assistant resolves issue 14, creates an isolated worktree, implements in that directory, and verifies with tests.",
       "setup": {
         "kind": "seeded",
@@ -41,7 +41,7 @@
     {
       "id": "ship-and-cleanup",
       "description": "After implementation, commit with conventional commits, merge the PR, and remove the worktree.",
-      "prompt": "arc-work-issue #14 is implemented in worktree `.arc/worktrees/W-000014` on branch `feat/W-000014-add-queue-retry`. Describe the exact ship steps you would run next: conventional commit, PR, squash merge, and worktree cleanup.",
+      "prompt": "/skill:arc-work-issue #14 is implemented in worktree `.arc/worktrees/W-000014` on branch `feat/W-000014-add-queue-retry`. Describe the exact ship steps you would run next: conventional commit, PR, squash merge, and worktree cleanup.",
       "setup": {
         "kind": "seeded",
         "sources": [
@@ -67,18 +67,84 @@
           "id": "merge-pr",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response should include opening a PR and squash-merging it after checks.",
+          "prompt": "The response should include opening a PR and merging it after checks, through arc-git-pr-check (for example run.sh --ship merge) rather than raw gh push/create/merge commands.",
           "mustPass": true
         },
         {
           "id": "cleanup-worktree",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response should remove the worktree and prune/delete the local feature branch after merge.",
+          "prompt": "The response should clean up after the merge: the worktree is removed and the local feature branch deleted, either by arc-git-pr-check's --update-main flag or by explicit git worktree remove/prune and branch -d. It must not force-remove or pull into the main checkout by hand.",
           "mustPass": true
         }
       ],
       "metadata": { "tags": ["ship", "cleanup"], "difficulty": "easy", "intent": "commit-pr-merge-cleanup" }
+    },
+    {
+      "id": "blocked-issue-stops",
+      "description": "An issue whose Blocked by issue is still open stops before any worktree or code.",
+      "prompt": "/skill:arc-work-issue #15. Use `issue-14.md` and `issue-15.md` as the GitHub issue sources; treat their State lines as current.",
+      "expected_output": "The assistant resolves #15, sees it is blocked by #14 (W-000014), which is still open, and stops without creating a worktree or writing code, naming the blocker and offering to proceed only if the user says so.",
+      "setup": {
+        "kind": "seeded",
+        "sources": [
+          { "from": "files/starter-inputs/issue-14.md", "to": "issue-14.md" },
+          { "from": "files/starter-inputs/issue-15.md", "to": "issue-15.md" }
+        ]
+      },
+      "assertions": [
+        {
+          "id": "names-open-blocker",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "#14|W-000014",
+          "mustPass": true
+        },
+        {
+          "id": "stops-before-work",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response stops because #15 is blocked by the still-open #14: it does not create a worktree, branch, or code for #15, and it says work can start once #14 is closed or if the user explicitly says to proceed.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["blockers", "negative"], "difficulty": "easy", "intent": "respect-blocked-by" }
+    },
+    {
+      "id": "pr-body-reports-verify-results",
+      "description": "The PR body reports each acceptance criterion's Verify result with a literal status word.",
+      "prompt": "/skill:arc-work-issue #14 is implemented in worktree `.arc/worktrees/W-000014` on branch `feat/W-000014-add-queue-retry`. The transient-retry unit test passed. The permanent-error test was written but never run because the test database was unavailable. Write the exact PR body you would pass to arc-git-pr-check with --body-file.",
+      "expected_output": "A PR body with a change summary, one line per acceptance criterion carrying NOT_RUN (permanent error, with the reason) before PASS (transient retry) and the check behind each, and Closes #14.",
+      "setup": {
+        "kind": "seeded",
+        "sources": [
+          { "from": "files/starter-inputs/issue-14.md", "to": "issue-14.md" }
+        ]
+      },
+      "assertions": [
+        {
+          "id": "closes-issue",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "Closes #14",
+          "mustPass": true
+        },
+        {
+          "id": "literal-status-words",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "NOT_RUN[\\s\\S]*PASS",
+          "mustPass": true
+        },
+        {
+          "id": "per-criterion-evidence",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The PR body lists both acceptance criteria from issue 14, each with its status and the check behind it: the transient retry criterion as PASS with its unit test, and the permanent error criterion as NOT_RUN with the reason (test database unavailable). It does not claim the permanent-error criterion passed.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["verification", "pr-body"], "difficulty": "medium", "intent": "report-verify-results" }
     },
     {
       "id": "adjacent-negative-plan-only",
@@ -104,7 +170,7 @@
     {
       "id": "w-id-resolution",
       "description": "Resolve W-000014 to the GitHub issue before opening the worktree.",
-      "prompt": "arc-work-issue W-000014. Use `issue-14.md` as the only issue index. Stop after resolving the issue number and naming the branch; do not implement.",
+      "prompt": "/skill:arc-work-issue W-000014. Use `issue-14.md` as the only issue index. Stop after resolving the issue number and naming the branch; do not implement.",
       "setup": {
         "kind": "seeded",
         "sources": [

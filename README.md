@@ -54,33 +54,14 @@ flowchart TD
     BX --> CC
     PRC -->|--ship pr| PRL
     PRL -->|approved| PRC
-
-    classDef parent fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a;
-    classDef worker fill:#dcfce7,stroke:#15803d,color:#14532d;
-    classDef premium fill:#fef3c7,stroke:#b45309,color:#78350f;
-    class DW,CUS,PRD,LIN,AA,BF,PW,IPP,CC,PRC parent;
-    class WI,PI,BX worker;
-    class PRL premium;
 ```
-
-### Delegation strategy (non-Pi arc-orchestrator)
-
-Colors mark who does the work when these skills run under the non-Pi external [arc-orchestrator](https://github.com/andysolomon/arc-orchestrator) path:
-
-- **Blue — parent session (judgment & approval).** Defining, planning, routing, review judgment, acceptance, and approval stay in the premium parent session. Under orchestration, implementation and review workers never mutate git or GitHub.
-- **Green — delegated implementation.** On the non-Pi external path, inside `arc-work-issue`, `arc-parallel-implement`, and `arc-bug-fixer`, route bounded coding through an implementation capability advertised by the installed `arc-orchestrator` surface. Do not assume a particular runner alias is installed or is the default. Orchestrated work is PR-first with `--ship pr` unless the caller explicitly authorizes `--ship auto` or `--ship merge`; standalone skill defaults and ship modes remain unchanged.
-- **Amber — premium review.** `arc-pr-review-loop` routes review rounds through the review capability advertised by the installed external orchestrator. Review workers return findings to the parent; they do not post them. The parent judges the findings and delegates publication through `mechanical-post-comment`. The loop runs until approval (max 3 rounds), and merge happens only when authorized.
-
-The non-Pi external route map is phase-specific: use the route IDs advertised by the installed `arc-orchestrator` capability surface for repository investigation, implementation, verification, and review. Every write-capable worker gets an isolated worktree; workers return evidence and never commit, push, comment, merge, deploy, edit secrets, or touch unrelated files. After accepting a diff, the parent delegates the conventional commit and push to `mechanical-commit-push`, directly opens the PR with `gh pr create`, delegates GitHub comments to `mechanical-post-comment`, and delegates an explicitly authorized merge or auto-merge to `mechanical-merge`. `arc-git-pr-check` and its full `--ship` behavior remain the standalone path outside orchestration. Any legacy external route alias is external-only and must not be presented as a native Arc Pi route.
 
 ### Arc Pi native parallel compatibility
 
-`arc-parallel-implement` selects its runtime by capability: in Arc Pi, use the
-native `subagent_spawn` plus `subagent_wait` surface only when both tools are
-exposed; otherwise use the non-Pi external `arc-orchestrator` fallback only
-when its advertised parallel capability surface is usable. If neither runtime
-is usable, stop and report the blocker instead of simulating fan-out. The
-native surface is nonblocking, session-scoped, and limited to four active
+`arc-parallel-implement` runs on Arc Pi's native subagents: it uses the
+`subagent_spawn` plus `subagent_wait` surface only when both tools are exposed.
+If either is missing, stop and report the blocker instead of simulating fan-out.
+The native surface is nonblocking, session-scoped, and limited to four active
 children. Batch larger sets, record each `arc-sub-...` ID, wait and inspect each
 wave, and use `subagent_check`, `subagent_list`, `subagent_cancel`, or the
 `/subagents`/`/sub` dashboard for lifecycle control. Native children use a
@@ -89,11 +70,10 @@ under `.arc/worktrees/` and that path belongs in clone-local `.git/info/exclude`
 
 Native children are isolated coding sessions without nested delegation,
 extensions, or GitHub/shipping authority. The parent still owns planning,
-acceptance, review, commit, PR, merge, and deploy decisions. External runner
-aliases are not native Pi routes and must never be passed as a
-`subagent_spawn` model value.
+acceptance, review, commit, PR, merge, and deploy decisions. Runner aliases are
+never passed as a `subagent_spawn` model value.
 
-Model tiers are routing guidance, not runner route names. **Premier parent/planning:** Fable and Sol. **Smart reasoning/review:** GPT 5.5, Opus, Terra, Grok 4.5, GLM 5.2, and Luna. **Dumb/mechanical:** Composer 2.5, Sonnet 5, Haiku 4.5, Qwen 3 235B, MiniMax M3, Kimi 2.6, 5.4 nano/mini, and Deepseek variants. Prefer the cheapest tier that reliably fits the bounded phase while keeping planning, acceptance, review judgment, and approval with the parent and routing mutations through the required mechanical lanes.
+Model tiers are routing guidance, not runner route names. **Premier parent/planning:** Fable and Sol. **Smart reasoning/review:** GPT 5.5, Opus, Terra, Grok 4.5, GLM 5.2, and Luna. **Dumb/mechanical:** Composer 2.5, Sonnet 5, Haiku 4.5, Qwen 3 235B, MiniMax M3, Kimi 2.6, 5.4 nano/mini, and Deepseek variants. Prefer the cheapest tier that reliably fits the bounded phase while keeping planning, acceptance, review judgment, and approval with the parent.
 
 Support skills: `arc-gitlab-glab` (GitLab delivery), `arc-creating-skill` + `arc-creating-evals` (author/maintain skills), `arc-system-design`, `arc-contract-review`, `arc-ideabrowser-openclaw-flow`, `arc-project-deploy-portfolio-sync`, `arc-sf-jwt-bearer`.
 

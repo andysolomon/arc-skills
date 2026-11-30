@@ -7,22 +7,17 @@
 ## User Story
 **ID:** W-000014
 
-As an operator, I want failed queue dispatches to retry with backoff so that transient git errors do not strand stories in Backlog.
+When a queue dispatch fails on a transient git error, I want it retried with backoff, so that stories are not stranded in Backlog.
 
 ## Acceptance Criteria
 
-### Scenario: Transient worktree error retries
-**Given** `queue.next` fails once with a transient git error
-**When** the daemon retries dispatch
-**Then** the story moves to `in_progress` with a created worktree
+- [ ] A dispatch that fails once with a transient git error is retried and the story moves to `in_progress` with a created worktree
+  - Verify: unit test in `arc-story-queue/test/queue.test.ts` stubs one transient failure, then asserts the story state is `in_progress`
+- [ ] A permanent repository error stops retrying, keeps the story queued, and records an error on the run
+  - Verify: unit test stubs a permanent error and asserts state `queued` plus one recorded error after the last attempt
 
-### Scenario: Permanent error surfaces
-**Given** `queue.next` fails with a permanent repository error
-**When** retries are exhausted
-**Then** the story stays queued and an error is recorded on the run
+## Context
+Retry wrapper goes around `git worktree add` in `mcp-server/queue.ts`; emit a `story.update` line per retry attempt.
 
-## Implementation Plan
-
-1. Add retry wrapper around `git worktree add` in `mcp-server/queue.ts`.
-2. Emit `story.update` lines for each retry attempt.
-3. Add unit tests in `arc-story-queue/test/queue.test.ts`.
+## Blocked by
+None, can start immediately
