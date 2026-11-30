@@ -9,6 +9,10 @@
 # <script> is allowed, with no network, no storage, no eval and no animation
 # API, so the page still keeps nothing and sends nothing.
 #
+# The figure plan (an HTML comment after <main>) must name figures from
+# figure-catalog.md: three or more considered from two or more groups, a pick
+# among them, and one hero. A page without one gets a warning.
+#
 # When the diagram-design skill is installed and the page has an <svg>, its
 # self_check.py --offline also runs (accessible-SVG contract, content inside
 # the viewBox). Point DIAGRAM_DESIGN_DIR at the skill, or set it to "none" to skip.
@@ -71,6 +75,68 @@ svg_unnamed() {
     open && /<desc/  { d = 1 }
     /<\/svg>/ { if (open && !hidden && !(t && d)) print open; open = 0 }
   ' "$1" | head -5 | paste -sd, -
+}
+
+# The figure plan (step 2): an HTML comment `<!-- figure-plan ... -->` with one
+# `claim: ... | considered: a, b, c | pick: b | hero` line per claim, naming
+# figures from figure-catalog.md. Prints "W <msg>" or "F <msg>" lines.
+CATALOG="$(cd "$(dirname "$0")" && pwd)/../figure-catalog.md"
+figure_plan() {
+  awk -v cat="$CATALOG" '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    function name(s) { s = trim(s); return match(s, /^(dd|kit):[a-z-]+/) ? substr(s, 1, RLENGTH) : s }
+    function claim(line, at,   f, n, i, k, c, nc, ng, seen, gseen, pick, hero, has) {
+      claims++; n = split(line, f, "|"); nc = 0; ng = 0; pick = ""; hero = 0
+      for (i = 1; i <= n; i++) {
+        f[i] = trim(f[i])
+        if (f[i] ~ /^considered:/) {
+          k = split(substr(f[i], 12), c, ",")
+          for (j = 1; j <= k; j++) {
+            c[j] = name(c[j]); if (c[j] == "") continue
+            if (!(c[j] in group)) { print "F figure plan line " at ": \"" c[j] "\" is not in figure-catalog.md"; continue }
+            if (!(c[j] in seen)) { seen[c[j]] = 1; nc++ }
+            if (!(group[c[j]] in gseen)) { gseen[group[c[j]]] = 1; ng++ }
+          }
+        } else if (f[i] ~ /^pick:/) pick = trim(substr(f[i], 6))
+        else if (f[i] == "hero") hero = 1
+      }
+      if (pick == "") { print "F figure plan line " at ": no pick"; return }
+      if (pick ~ /^none/) {
+        if (trim(substr(pick, 5)) == "") print "F figure plan line " at ": pick none needs its reason, as none (a list of facts)"
+        if (hero) print "F figure plan line " at ": the hero has no figure"
+        return
+      }
+      picked++; heroes += hero; pick = name(pick)
+      if (!(pick in group)) { print "F figure plan line " at ": pick \"" pick "\" is not in figure-catalog.md"; return }
+      if (!(pick in seen)) print "F figure plan line " at ": pick " pick " is not in its considered list"
+      if (nc < 3) print "F figure plan line " at ": " nc " figure(s) considered; shortlist three or more from figure-catalog.md"
+      else if (ng < 2) print "F figure plan line " at ": every figure considered is from one group; look across the catalog"
+    }
+    BEGIN {
+      g = ""
+      while ((getline l < cat) > 0) {
+        if (l ~ /^## /) g = l
+        else if (match(l, /^\| `(dd|kit):[a-z-]+`/)) group[substr(l, 4, RLENGTH - 4)] = g
+      }
+      if (g == "") { print "W figure-catalog.md not found; figure plan not checked"; skip = 1 }
+    }
+    skip { next }
+    /<!--[[:space:]]*figure-plan/ { inplan = 1; found = 1; sub(/.*figure-plan/, "") }
+    inplan {
+      line = $0; end = index(line, "-->")
+      if (end) { line = substr(line, 1, end - 1); inplan = 0 }
+      line = trim(line)
+      if (line ~ /^claim:[[:space:]]*example,/) example = 1
+      if (line ~ /^claim:/) claim(line, NR)
+    }
+    END {
+      if (skip) exit
+      if (!found) print "W no figure plan; plan each claim from figure-catalog.md and record it as <!-- figure-plan --> after <main>"
+      else if (!claims) print "F figure plan has no claim: lines"
+      if (example) print "W figure plan still has the template example lines; replace them with the page claims"
+      else if (picked && heroes != 1) print "F figure plan marks " heroes " hero lines; mark one"
+    }
+  ' "$1"
 }
 
 # Directory of an installed diagram-design skill, or nothing.
@@ -147,7 +213,10 @@ lint_file() {
   at=$(css_lines 'animation-timeline' "$file");                         [ -n "$at" ] && fail "scroll-driven animation at line $at; content stays hidden in T3's frame"
 
   # Diagrams and charts.
-  at=$(svg_unnamed "$file");                                            [ -n "$at" ] && fail "<svg> at line $at needs a <title> and a <desc> (or aria-hidden=\"true\" if decorative)"
+  while IFS= read -r out; do
+    case "$out" in F\ *) fail "${out#F }" ;; W\ *) warn "${out#W }" ;; esac
+  done < <(figure_plan "$file")
+  at=$(svg_unnamed "$file");                                           [ -n "$at" ] && fail "<svg> at line $at needs a <title> and a <desc> (or aria-hidden=\"true\" if decorative)"
   # Only pages with an accessible SVG (a diagram or chart) go to self_check: a captured
   # still's icons are all aria-hidden, and self_check rejects a page with no accessible SVG.
   if grep -Eoi '<svg[^>]*>' "$file" | grep -qviE "aria-hidden=${Q}true" && command -v python3 >/dev/null 2>&1; then

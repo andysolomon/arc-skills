@@ -23,7 +23,8 @@
 // The contact sheet runs a script, so it is for previewing only: never publish it.
 // Exits 2 on bad input, with the reason on stderr.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const argv = process.argv.slice(2);
 if (!argv.length || argv[0] === '--help' || argv[0] === '-h') {
@@ -114,6 +115,7 @@ addEventListener('message', e => {
 </script>
 </body></html>
 `;
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, sheet);
 // The sheet adds 12px padding and a 1px border each side; previewing at this width shows frames 1:1.
 process.stderr.write(`frames.mjs: ${at.length} frames + poster${states.length ? ` + ${states.length} state(s)` : ''} → ${out}\nframes.mjs: preview it at width ${width + 26}\n`);

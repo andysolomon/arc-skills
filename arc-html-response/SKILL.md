@@ -20,10 +20,10 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
    - **Never on a page: an animated product demo** (a cursor clicking through an interface, a Stageshow or React demo), not even redrawn as CSS keyframes or as a diagram of the interface. The page gets a still of it and an ordinary link to the demo hosted elsewhere, and you say so in the reply ([stills.md](stills.md)).
 
    Completion: the form is chosen. Plain text ends the skill here.
-2. **Plan the figures before the prose.** List the page's claims and give each one the figure that proves it, from the table under Figures. An explanation, comparison, plan or review has at least two figures. A section with a claim and no figure needs a reason, such as a list of facts with no shape. A work report gets a figure when the work has numbers or a mechanism: a timing that fell, a flow that changed. Completion: every claim names its figure or its reason for having none, and one figure is picked as the hero.
+2. **Plan the figures before the prose.** List the page's claims, then read [figure-catalog.md](figure-catalog.md) in full: all 52 of `diagram-design`'s visual types, grouped by what a claim is about, plus the kit figures that have none. For each claim, shortlist three or more types from two or more groups and pick the one whose layout matches what the claim is mostly about, by the catalog's steps. The table under Figures is the quick map of the kit's makers, not the whole range: a figure the kit lacks (a waterfall, a Sankey, a sequence, a fishbone, an architecture delta) is drawn by diagram-design. An explanation, comparison, plan or review has at least two figures. A section with a claim and no figure needs a reason, such as a list of facts with no shape. A work report gets a figure when the work has numbers or a mechanism: a timing that fell, a flow that changed. Completion: every claim has a shortlist and a pick, or its reason for having no figure, and one pick is marked as the hero; you write this down as the figure plan in step 4.
 3. **Read what this page calls for**, before you write it. Read each file only when its case applies, and follow it in step 4:
    - The page has a chart (`bars`, `line`, `donut`, `units`, `stats`, `stacked` or `heat`): [charts.md](charts.md).
-   - A figure is a `flow` or a `diagram`, or the source is Mermaid, draw.io or Excalidraw: [diagrams.md](diagrams.md).
+   - A pick is drawn by diagram-design (the catalog's Drawn with column says so), a figure is a `flow` or a `diagram`, or the source is Mermaid, draw.io or Excalidraw: [diagrams.md](diagrams.md), then the `diagram-design` skill and the pick's type reference.
    - You write an animation or a loop the kit doesn't have, or a figure must not move: [motion.md](motion.md).
    - The user asks for art or a cover for a page they will present, or the core idea has a gesture a Hairline figure can show: [illustrations.md](illustrations.md). Otherwise the page has no illustration.
    - The page is about an interface, or the user asks for a UI still or an animated product demo: [stills.md](stills.md). Otherwise the page shows no product UI.
@@ -31,7 +31,7 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
    - The page puts options in front of the user to pick from: [decisions.md](decisions.md). Not for a yes or no you ask before building.
 
    Completion: every case that applies was read, and none of the others.
-4. **Write the page.** Start from [template.html](template.html), which holds every shared token and base rule; open it with your file-read tool. Copy the blocks you need from [components.html](components.html): each is marked `/* component: name */` in the CSS and `<!-- component: name -->` in the markup, and already follows the contract. The file is too long for one read, so search it for `component: <name>` and read each block's CSS and markup. Write the file to the scratchpad (or the location the user names), e.g. `<scratchpad>/<topic-slug>/index.html`. Follow Content, Visual first, The Postplan contract and Design below, and the files step 3 sent you to. Delete the markup of template blocks you don't use (the `.row` before/after rows, the packet); their CSS may stay, and the lint ignores it. For a part the kit lacks, build it from the page tokens. Completion: the title, headline and kicker placeholders are replaced, no unused template markup is left, every number, path and command on the page comes from this session or is labelled, and the page has no illustration, still or script without its case in step 3.
+4. **Write the page.** Start from [template.html](template.html), which holds every shared token and base rule; open it with your file-read tool. Copy the blocks you need from [components.html](components.html): each is marked `/* component: name */` in the CSS and `<!-- component: name -->` in the markup, and already follows the contract. The file is too long for one read, so search it for `component: <name>` and read each block's CSS and markup. Write the file to the scratchpad (or the location the user names), e.g. `<scratchpad>/<topic-slug>/index.html`. Follow Content, Visual first, The Postplan contract and Design below, and the files step 3 sent you to. Put the figure plan from step 2 right after `<main>`, as the catalog's `<!-- figure-plan -->` comment, replacing the template's example. Delete the markup of template blocks you don't use (the `.row` before/after rows, the packet); their CSS may stay, and the lint ignores it. For a part the kit lacks, build it from the page tokens. Completion: the title, headline, kicker and figure plan placeholders are replaced, every figure on the page is the plan's pick for its claim, no unused template markup is left, every number, path and command on the page comes from this session or is labelled, and the page has no illustration, still or script without its case in step 3.
 5. **Check it.** Run both, from any directory, and fix every `FAIL`:
 
    ```sh
@@ -39,7 +39,7 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
    node <arc-design>/scripts/check-tokens.mjs <file.html>
    ```
 
-   The lint enforces the contract and the motion rules, fails any `<svg>` without a title and a desc, and warns on a missing page title or viewport and on em dashes. When diagram-design is installed it also runs that skill's `self_check.py --offline` on pages with an accessible SVG. Completion: both commands exit 0 with no `FAIL`.
+   The lint enforces the contract and the motion rules, fails any `<svg>` without a title and a desc, fails a figure plan that names a type not in the catalog, shortlists fewer than three types or one group only, or marks other than one hero, and warns on a missing figure plan, a missing page title or viewport, and on em dashes. When diagram-design is installed it also runs that skill's `self_check.py --offline` on pages with an accessible SVG. Completion: both commands exit 0 with no `FAIL` and no figure-plan `WARN`.
 6. **Look at it.** In T3 Code, load `mcp__t3-code__html_preview` and `html_render` with ToolSearch. `html_preview` the file at width 728, and again at 390 with `appearance: "light"`. Fix overflow, cramped diagrams and unreadable contrast. A half-drawn bar, a number still counting or a note not yet landed is an entrance caught mid-flight, not a bug: the frame sheet's poster shows the settled figure. With only a headless browser, take the same two screenshots yourself and set the colour scheme explicitly (Playwright: `colorScheme: "dark"` or `"light"`): a headless browser defaults to light.
 
    A page with an entrance or a control also gets filmed: `node <skill-dir>/scripts/frames.mjs <file.html> --select "<main visual>"`, with `--states '<selector of each control's input, separated by ;>'` for controls. Preview the sheet it writes and read every frame; [frames.md](frames.md) says what to select, how to size and split the sheet, and what to read in it. Never render, lint or publish the sheet.
@@ -86,6 +86,8 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
 
 ## Figures
 
+The kit's makers for the common claims. The full range is [figure-catalog.md](figure-catalog.md), which step 2 reads every time; a claim this table fits still gets its shortlist there.
+
 | The claim | Figure |
 |---|---|
 | X is bigger or faster than Y | `bars`, sorted, the winner in the accent, `annotate` on the gap |
@@ -94,10 +96,12 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
 | A rate with a small denominator ("5 of 60 failed") | `units`, up to 100 cells |
 | A headline number | `stats` (a number with its denominator, or its unit when it has none); `count` makes a whole number count up |
 | One share is the headline | `donut` |
+| A total moved from one value to another by signed steps (a budget bridge, where the time went) | diagram-design's waterfall (`dd:waterfall`) |
 | How one whole splits (stages of one build, parts of one budget) | `stacked`, with `focus` for four series; separate tools or options are `bars` |
 | A pattern across two keys | `heat`, with a `tip` per cell |
 | How it works, a straight line of five steps or fewer | `flow` |
 | How it works, with forks: an architecture, a sequence, a state machine | `diagram` (the shell for diagram-design output), a `packet` on the main route |
+| Anything else in the catalog: a waterfall, a Sankey, a scatter, a Gantt, a fishbone, a journey, a schema | diagram-design's type, in the `diagram` shell |
 | It happens in stages the reader should walk | `steps` around a `flow` or `diagram` |
 | When things happened | `timeline` |
 | Options against criteria | `compare` (table), plus a figure of the number that decides it |

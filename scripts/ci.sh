@@ -28,6 +28,7 @@ CHECKS=(
   "Salesforce token module matches arc-design|node arc-salesforce-engineering/template/scripts/sync-tokens.mjs arc-design/tokens.css --check"
   "evals files are well formed|node scripts/check-evals.mjs"
   "page lint tests|bash arc-html-response/tests/test-lint.sh"
+  "page figure catalog tests|bash arc-html-response/tests/test-catalog.sh"
   "page chart tests|bash arc-html-response/tests/test-chart.sh"
   "page capture tests|bash arc-html-response/tests/test-capture.sh"
   "architecture inventory test|bash arc-system-architecture/tests/test-inventory.sh"
