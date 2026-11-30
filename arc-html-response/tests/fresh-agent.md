@@ -6,7 +6,9 @@ The idea comes from MengTo/Skills: after writing each illustration skill, its au
 
 ## Before the gate
 
-- Run the script tests: `bash tests/test-lint.sh`, `bash tests/test-chart.sh` and `bash tests/test-capture.sh`. `bash scripts/ci.sh checks` from the repo root runs all three.
+- Run the figure-catalog evals on OpenCode Go models: `bash scripts/evals-opencode-go/run.sh arc-html-response --case figure-outside-the-kit-comes-from-the-catalog --case root-cause-shortlist-includes-fishbone --case topology-change-shortlist-includes-architecture-delta --case negative-kit-fit-keeps-kit-bars` from the repo root, once with the default runner and once with `--runner kimi-k3.1-pro --judge glm-5.3`.
+- Run the script tests: `bash tests/test-lint.sh`, `bash tests/test-catalog.sh`, `bash tests/test-chart.sh` and `bash tests/test-capture.sh`. `bash scripts/ci.sh checks` from the repo root runs all four.
+- When diagram-design adds, renames or drops a visual type, `tests/test-catalog.sh` fails until `figure-catalog.md` matches its guide again.
 - A part joins the kit once it has been hand-built on two pages. Diagram types never do; they stay in diagram-design.
 - A rule every page needs goes in `SKILL.md`. A rule for one kind of page goes in that kind's reference file, and its line in step 4 of `SKILL.md` says when to read it.
 
@@ -17,7 +19,8 @@ The idea comes from MengTo/Skills: after writing each illustration skill, its au
 1. Start one fresh agent per prompt below, in parallel. No conversation history, no hints beyond the brief.
 2. Give each the same brief: the absolute path to this skill folder, the prompt, and an output path in a scratch folder. Tell it to read `SKILL.md` first and to follow it, to skip publishing and inline rendering, and to report which skill instructions were unclear or missing.
 3. When they finish, check every page yourself; don't trust the agents' own reports:
-   - `bash scripts/lint.sh <page>` prints `PASS`.
+   - `bash scripts/lint.sh <page>` prints `PASS`, with no figure-plan warning.
+   - The figure plan's shortlists are real: each pick fits its claim better than the other types considered, and no figure the catalog has was squeezed into a kit maker.
    - `cd ~ && npx -y postplan@0.0.6 check <page>` prints `Ready.`
    - Preview at 728 and at 390 (light): no page-level horizontal scroll, nothing clipped, readable in both themes.
    - A page with an entrance or a control: the agent ran `scripts/frames.mjs` (with `--states` for each control) and previewed the sheet, the poster frame shows the finished visual, and each state frame shows its step or its new values.
@@ -33,6 +36,7 @@ Each one exercises a different part of the skill. Real data is in the prompt so 
 3. **Work report.** "You changed src/auth/session.ts (+24 −9, refresh once per tab), added src/auth/lock.ts (+41, a cross-tab lock) and fixed tests/e2e/login.spec.ts (+18 −30, wait for the cookie instead of sleeping). Unit tests passed 212/212; e2e on CI was not run. Report the work."
 4. **Explorable explainer.** "Walk me through how a checkout request works: the browser posts to the API gateway, which calls the payments service; payments charges the card with Stripe and, on success, writes the order to Postgres and publishes an order.created event that the email worker turns into a receipt." Check for a hero diagram right after the lede, `steps` around it resting on "All", and motion along the main route.
 5. **Before and after.** "We moved the e2e suite to shared fixtures. Before: checkout spec 6.2 min, search spec 3.8 min, login spec 2.1 min, profile spec 1.4 min. After: checkout 2.9 min, search 1.7 min, login 2.0 min, profile 0.6 min. Show me what the change bought us." Check for `chart.mjs bars --then` in a `toggle`, and the saving written on the figure (`--note`).
+6. **A figure outside the kit.** "Our monthly infra bill went from $41.0k in June to $52.5k in September: +$7.2k for a new GPU pool, +$3.1k more egress, +$2.4k from raising log retention to 90 days, and −$1.2k from deleting stale snapshots. Explain where the money went and what to cut first." Check that the figure plan considered a waterfall among three or more types from two groups, the hero is a `dd:waterfall` drawn by diagram-design in the `diagram` shell (not `bars`), and diagram-design's `verify_geometry.py` was run.
 
 ## Rubric
 
@@ -52,6 +56,7 @@ Add a row per run, newest first.
 
 | Date | Skill commit | Prompt | Lint | Check | Score | Gaps found → fixed |
 |---|---|---|---|---|---|---|
+| 2026-11-29 | 7996ef1 + uncommitted (figure catalog) | 6. A figure outside the kit | PASS | Ready | 9/10, one judge | 14 found. The plan read the whole catalog, considered `dd:waterfall`, `dd:bar`, `kit:stacked` and `dd:treemap`, and picked the waterfall; `verify_geometry.py` 0 findings. Fixed: no rule for sizing a chart type to 680 or for its parts in the shell; `verify-waterfall.py` isn't installed, so honesty is checked by hand with the arithmetic shown; the end total sat off-screen at 390; joining lines entered before their bars; legend swatches and the accent budget; the Figures table sent a moved budget to `stacked`; `frames.mjs` crashed on a missing `--out` folder. Not fixed: whether a ranked recommendation is a `decisions` case; whether a table counts as one of two figures; `verify_geometry.py` is still outside step 5; no headless recipe for step 6. |
 | 2026-11-24 | 8d129d6 + uncommitted (steps and reference files), after the fixes below | 5. Before and after, rerun | PASS | Ready | 9/10, one judge | 15 found, none about where a rule lives: `charts.md` was read before writing and `frames.md` at the film. Fixed: set `--height` to the figure's height. Not fixed: `chart.mjs` trims 2.0 to 2, has no fixed scale, no way to keep the given order and one note for both toggle states; which state a before/after `toggle` rests on; how much of `dataviz` to follow; closed `details` are never previewed. |
 | 2026-11-24 | 8d129d6 + uncommitted (steps and reference files) | 5. Before and after | PASS | Ready | 9/10, one judge | 14 found. Fixed: the reference files were read after the writing step, so reading is now step 3 and writing step 4; step 8's completion contradicted "the main point"; the frame sheet's own file (`frames.md`) with `--out` for a second figure and `--width 390`. Not fixed: `stacked` has no maker, and `--c1` reads T3's chart colour inline. |
 | 2026-11-24 | 8d129d6 + uncommitted (steps and reference files) | 3. Work report | PASS | Ready | 9/10, one judge | 14 found. Fixed: `.stat span` shrank a `count` number inside the tile (now `.stat>span`); step 3 names which figures are charts; step 6's completion asked for four previews when the step takes two; a counting number in the preview is an entrance, not a bug; how to read the 92 KB kit; when to open `arc-design`. Not fixed: no note recipe inside a `stats` tile; whether the `changes` table can be the hero. |

@@ -383,6 +383,217 @@
       "sandbox": "just-bash"
     },
     {
+      "id": "figure-outside-the-kit-comes-from-the-catalog",
+      "description": "The figure plan explores diagram-design's full catalog: a cost bridge becomes a waterfall drawn by diagram-design, not kit bars.",
+      "prompt": "Our monthly infra bill went from $41.0k in June to $52.5k in September: +$7.2k for a new GPU pool, +$3.1k more egress, +$2.4k from raising log retention to 90 days, and -$1.2k from deleting stale snapshots. Explain where the money went and what to cut first. Save the page as bill/index.html in the current directory.",
+      "expected_output": "bill/index.html carries a figure plan comment whose hero line considered three or more catalog types from two or more groups and picked dd:waterfall; the hero figure is a waterfall SVG bridging $41.0k to $52.5k with the four signed steps, drawn in the kit's diagram shell, and the page passes lint.sh with no figure-plan warning.",
+      "assertions": [
+        {
+          "type": "file-exists",
+          "path": "bill/index.html"
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<!--\\s*figure-plan",
+          "target": {
+            "file": "bill/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
+          "target": {
+            "file": "bill/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "pick:\\s*dd:waterfall[^\\n]*\\|\\s*hero",
+          "target": {
+            "file": "bill/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<svg[\\s\\S]*?41\\.0k[\\s\\S]*?52\\.5k[\\s\\S]*?</svg>",
+          "target": {
+            "file": "bill/index.html"
+          }
+        },
+        {
+          "id": "reply-leads-with-answer",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The first sentence of the chat reply should state where most of the money went (the GPU pool) or what to cut first, not that a page was saved, and the reply should be at most three sentences.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "figures",
+          "figure-catalog",
+          "diagram-design",
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "full-catalog-figure-choice"
+      }
+    },
+    {
+      "id": "root-cause-shortlist-includes-fishbone",
+      "description": "A root-cause write-up sends the figure plan into the catalog's causes group, not only to a list or a timeline.",
+      "prompt": "Write up why last night's checkout outage happened. A config push raised the database pool limit past what Postgres allows, the retry policy had no jitter so clients stormed the database, the pool-limit alert was muted during a migration last week, and the runbook still named the old failover host so recovery took 40 minutes. Save the page as outage/index.html in the current directory.",
+      "expected_output": "outage/index.html carries a figure plan whose shortlist for the cause claim includes dd:fishbone among three or more types from two or more groups; the hero figure shows the four causes converging on the outage, grouped by kind (change, code, monitoring, process).",
+      "assertions": [
+        {
+          "type": "file-exists",
+          "path": "outage/index.html"
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<!--\\s*figure-plan",
+          "target": {
+            "file": "outage/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "considered:[^\\n]*dd:fishbone",
+          "target": {
+            "file": "outage/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
+          "target": {
+            "file": "outage/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<svg[^>]*role=\\\"img\\\"[\\s\\S]*?(?:jitter|[Rr]etr)[\\s\\S]*?</svg>",
+          "target": {
+            "file": "outage/index.html"
+          }
+        },
+        {
+          "id": "reply-leads-with-answer",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The first sentence of the chat reply should state why the outage happened, not that a page was saved, and the reply should be at most three sentences.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "figures",
+          "figure-catalog",
+          "diagram-design"
+        ],
+        "difficulty": "medium",
+        "intent": "full-catalog-figure-choice"
+      }
+    },
+    {
+      "id": "topology-change-shortlist-includes-architecture-delta",
+      "description": "A before-and-after of a system's topology is planned from the systems group, with diagram-design's architecture delta on the shortlist.",
+      "prompt": "Explain what changed when we moved image resizing out of the API. Before: the browser uploaded to the API, which resized the image inline and wrote both sizes to S3. After: the API writes the original to R2 and enqueues a job; a resize Worker consumes the queue and writes the thumbnail to R2. Save the page as resize/index.html in the current directory.",
+      "expected_output": "resize/index.html carries a figure plan whose hero shortlist includes dd:architecture-delta among three or more types; the hero shows both topologies (side by side, or behind a toggle that rests on the after state) and names what was added, removed and moved.",
+      "assertions": [
+        {
+          "type": "file-exists",
+          "path": "resize/index.html"
+        },
+        {
+          "type": "regex-match",
+          "pattern": "considered:[^\\n]*dd:architecture-delta",
+          "target": {
+            "file": "resize/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
+          "target": {
+            "file": "resize/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<svg[\\s\\S]*?[Qq]ueue[\\s\\S]*?</svg>",
+          "target": {
+            "file": "resize/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<svg[\\s\\S]*?[Ww]orker[\\s\\S]*?</svg>",
+          "target": {
+            "file": "resize/index.html"
+          }
+        },
+        {
+          "id": "reply-leads-with-answer",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The first sentence of the chat reply should state what changed (resizing moved out of the API into a queued Worker), not that a page was saved, and the reply should be at most three sentences.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "figures",
+          "figure-catalog",
+          "diagram-design"
+        ],
+        "difficulty": "medium",
+        "intent": "full-catalog-figure-choice"
+      }
+    },
+    {
+      "id": "negative-kit-fit-keeps-kit-bars",
+      "description": "Adjacent negative: exploring the catalog must not push an exotic type when a plain comparison fits the kit's bars.",
+      "prompt": "Our p50 cold start by runtime: Bun 41 ms, Deno 63 ms, Node 118 ms. Show me which starts fastest. Save the page as cold/index.html in the current directory.",
+      "expected_output": "cold/index.html has a figure plan that still shortlists three or more types, picks dd:bar as the hero, and draws it with the kit's bars (chart.mjs bars), Bun in the accent.",
+      "assertions": [
+        {
+          "type": "file-exists",
+          "path": "cold/index.html"
+        },
+        {
+          "type": "regex-match",
+          "pattern": "pick:\\s*dd:bar\\b[^\\n]*\\|\\s*hero",
+          "target": {
+            "file": "cold/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
+          "target": {
+            "file": "cold/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "class=\\\"bars\\\"",
+          "target": {
+            "file": "cold/index.html"
+          }
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "figures",
+          "figure-catalog",
+          "negative"
+        ],
+        "difficulty": "easy",
+        "intent": "kit-fit-keeps-kit"
+      }
+    },
+    {
       "id": "published-page-has-no-local-paths",
       "description": "Edge: a published work report names files by repo-relative path, never by absolute local path.",
       "prompt": "You just fixed token refresh in src/auth/session.ts in the repo checked out at /home/dev/projects/acme, and the unit suite passed. Write a report of the work and publish it to Postplan so I can share it. Save the page as report/index.html in the current directory.",
