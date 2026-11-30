@@ -6,7 +6,7 @@ description: User-story backlog creation for GitHub Issues using job stories wit
 
 Create a tracked backlog of independently deliverable user stories. The leading word is **verifiable**: every acceptance criterion must name the concrete method that proves it.
 
-This skill owns the canonical story format for the arc skill family. For the story-body template, numbering, and acceptance-criteria rules, load [STORY_FORMAT.md](STORY_FORMAT.md). For `gh` commands, labels, Projects, and auth details, load [GITHUB.md](GITHUB.md) when you are ready to create issues.
+This skill owns the canonical story format for the arc skill family. For the story-body template, numbering, and acceptance-criteria rules, load [STORY_FORMAT.md](STORY_FORMAT.md). For `gh` commands, labels, Projects, and auth details, read [GITHUB.md](GITHUB.md) before step 4, including when you only describe the commands.
 
 ## Steps
 
@@ -27,17 +27,18 @@ This skill owns the canonical story format for the arc skill family. For the sto
    Completion criterion: every story has an ID, title, epic, priority, size, a job-story sentence, and checklist acceptance criteria where each criterion carries a `Verify:` method per [STORY_FORMAT.md](STORY_FORMAT.md).
 
 3. **Review the backlog with the user before mutation.**
-   - Present the proposed epics and stories.
+   - Present the proposed epics and every story body (job story, criteria with their `Verify:` lines) in the reply itself. A file of drafts may accompany the reply, never replace it: the user reviews what they read.
    - Ask for approval before creating labels, issues, or project items unless the user explicitly asked you to proceed without review.
 
-   Completion criterion: either the user approves issue creation, or the response stops at the proposed backlog.
+   Completion criterion: the reply shows every story body, and either the user approves issue creation or the response stops at the proposed backlog.
 
 4. **Create GitHub tracking artifacts after approval.**
+   - Read [GITHUB.md](GITHUB.md) first, before running or describing any `gh` command, and follow it.
    - Create missing epic, priority, and size labels.
    - Create issues with `gh issue create --body-file`; never inline markdown bodies with `--body`.
    - Create or find the repo GitHub Project, link it to the repo, and add each issue.
 
-   Completion criterion: every approved story has a GitHub issue, the issue has the expected labels, and each issue is added to the linked project or a blocking GitHub permission error is reported.
+   Completion criterion: GITHUB.md was read, every approved story has a GitHub issue, the issue has the expected labels, and each issue is added to the linked project or a blocking GitHub permission error is reported.
 
 5. **Verify and summarize.**
    - Run `gh issue list --limit 50 --state open` or an equivalent query to confirm created issues.
