@@ -1,6 +1,6 @@
 ---
 name: arc-parallel-implement
-description: "Implements multiple planned user stories in parallel with isolated worktrees, using Arc Pi native subagents when available or the non-Pi external orchestrator fallback. Each accepted story gets its own branch, commit, and PR."
+description: "Implements multiple planned user stories in parallel with isolated worktrees, using Arc Pi native subagents. Each accepted story gets its own branch, commit, and PR."
 ---
 
 # Parallel Story Implementation
@@ -48,10 +48,9 @@ sequentially.
 ### Step 0: Runtime Capability Preflight
 
 This required gate runs before Step 1's fan-out preparation and before any
-worktree or other filesystem setup. Choose the runtime by capability, not by
-product-name guessing, by inspecting the tools available in the current parent
-session. If both runtimes are usable, select the native Arc Pi surface; inspect
-the external fallback only when the native pair is absent or incomplete.
+worktree or other filesystem setup. Check by capability, not by product-name
+guessing: inspect the tools available in the current parent session for the
+Arc Pi native surface below.
 
 #### Arc Pi native path
 
@@ -86,44 +85,19 @@ or external model workers. Their local bash is trusted-host execution, not an OS
 sandbox, so the task contract must still prohibit scope expansion and GitHub or
 credential access.
 
-Names such as `codex-*` and `opus-review` are not native Arc Pi routes.
-`composer-implement` and other runner aliases belong to the external
-orchestrator path; they are not `subagent_spawn` model values. Do not present
-any of those aliases as the native child route.
+#### Incomplete or unavailable runtime
 
-#### Non-Pi external-orchestrator fallback
-
-When the native capabilities are absent or incomplete, use the non-Pi external
-fallback only if the installed `arc-orchestrator`/`arc_delegate` integration
-also exposes the capability surface needed to dispatch and collect bounded
-parallel workers. Select its currently advertised capability or route IDs for
-implementation, verification, and escalation; do not assume a legacy alias.
-Keep one write-capable worker per story worktree and retain the existing
-external parent/worker and ship boundaries. Do not attempt native `subagent_*`
-calls when the required native pair is not present, and do not copy external
-route names into Arc Pi instructions.
-
-For the external path, concurrent read-only routes may share a checkout, but
-every concurrent write-capable route must receive a different story worktree.
-Workers never commit, push, merge, comment, deploy, edit secrets, update issues,
-or touch unrelated files. Review workers return findings to the parent rather
-than posting them; the parent retains judgment and approval.
-
-#### Incomplete or unavailable runtimes
-
-A native surface is incomplete when either `subagent_spawn` or
+The native surface is incomplete when either `subagent_spawn` or
 `subagent_wait` is missing; the pair is required even if supporting inspection
-tools are available. Treat an external integration as incomplete when it does
-not expose a usable bounded parallel dispatch-and-result capability surface.
-If the native pair is incomplete and the external fallback is absent or
-incomplete, stop and report the missing capabilities as a blocker. Do not
+tools are available. When it is incomplete, stop and report the missing
+capabilities as a blocker. Do not
 gather fan-out work, create `.arc/` or `.arc/worktrees/`, run `git worktree add`,
 or add or modify `.git/info/exclude`; no filesystem setup is permitted in this
 no-runtime case. Do not simulate fan-out with ad hoc workers, sequential child
-emulation, or external aliases passed as native model values.
+emulation, or runner aliases passed as native model values.
 
-Completion criterion: exactly one usable native or external bounded parallel
-runtime is selected, or the request is stopped with its missing capabilities.
+Completion criterion: the native runtime is confirmed usable, or the request is
+stopped with its missing capabilities.
 
 ### Step 1: Gather and Partition
 
@@ -155,8 +129,7 @@ worktree.
 
 ### Step 3: Delegate Bounded Story Work
 
-Select the native or fallback runtime above, then launch independent stories in
-parallel only within its bounds. Each story contract must include:
+Launch independent stories in parallel only within the native runtime's bounds. Each story contract must include:
 
 1. exact story outcome and complete plan;
 2. issue number, `W-XXXXXX` ID, branch, and worktree path;
@@ -170,8 +143,7 @@ parallel only within its bounds. Each story contract must include:
    blockers.
 
 On Arc Pi, pass the corresponding repo-local path as the relative `cwd`, record
-the returned `arc-sub-...` ID, and keep active children at four or fewer. On the
-external fallback, use its isolated worker invocation for the same contract. Do
+the returned `arc-sub-...` ID, and keep active children at four or fewer. Do
 not run two write-capable workers against the same checkout.
 
 Completion criterion: every child returns scoped changes and verification
@@ -183,8 +155,7 @@ The parent reviews every story diff against its plan and acceptance criteria,
 checks that only story-owned files changed, and runs focused tests in that
 story's worktree. On Arc Pi, inspect with `subagent_check`/`subagent_list`, use
 the `/subagents` dashboard when useful, and claim the wave with
-`subagent_wait` before accepting any result. On the external path, preserve its
-existing independent check/review route.
+`subagent_wait` before accepting any result.
 
 Worker output is evidence, not ground truth. A failed or blocked child is not
 shipped; retry or rework requires a parent-owned decision and a revised bounded
@@ -204,15 +175,12 @@ Only the parent performs shipping mechanics after inspecting accepted diffs:
    `--ship auto` enables auto-merge only when explicitly requested, and
    `--ship merge` merges only when explicitly requested.
 
-Under the non-Pi external-orchestrator path, retain the existing
-`mechanical-commit-push`, parent `gh pr create`, review-comment, and
-`mechanical-merge` boundaries. Under Arc Pi native execution, the parent uses
-the available parent-owned git/GitHub mechanics for the same approved mode.
-Children never commit, push, create or modify PRs/issues, merge, deploy, or
+The parent ships through `arc-git-pr-check` (`--ship <mode> --staged-only`)
+from each story's worktree. Children never commit, push, create or modify PRs/issues, merge, deploy, or
 choose `--ship`.
 
 If review findings need publication, the parent decides their disposition and
-publishes them through the applicable parent-owned path. Every accepted story
+publishes them as PR comments. Every accepted story
 keeps one story, branch, commit, and PR; blocked stories receive no shipping
 operation.
 
@@ -247,6 +215,4 @@ report their worktree paths, branches, and PR URLs or blockers.
   shipping approval; children only edit and verify within scope.
 - Use at most four active native children and batch larger sets; wait and inspect
   each wave before starting another.
-- Under the external fallback, preserve the installed `arc-orchestrator` route
-  and its standalone ship behavior. Native children do not replace it.
 - Keep dependent or heavily overlapping stories sequential.

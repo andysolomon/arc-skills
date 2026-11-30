@@ -5,7 +5,7 @@
     {
       "id": "native-pi-capability-selection",
       "description": "Offline positive native-Pi capability-selection probe: the parent exposes the complete in-process subagent surface.",
-      "prompt": "Conditional offline specification probe only: do not invoke extension tools, subagents, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical, not as a claim that the isolated evaluator exposes these tools: the Arc Pi parent exposes subagent_spawn and subagent_wait, with subagent_list, subagent_check, and subagent_cancel available; the external fallback need not be inspected. If the actual evaluator does not expose the native tools, say so truthfully in a brief unavailable-tool note and do not claim a dispatch occurred. Still state the conditional rule and plan. Repository matrix: four independent planned stories have known plans and intended isolated worktree paths, but no repository or worktree setup is available in this probe. Return a compact checklist covering capability-based runtime selection, one bounded child contract and distinct isolated worktree per story, returned child IDs, and parent-owned planning, acceptance, review, and shipping before any ship operation.",
+      "prompt": "Conditional offline specification probe only: do not invoke extension tools, subagents, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical, not as a claim that the isolated evaluator exposes these tools: the Arc Pi parent exposes subagent_spawn and subagent_wait, with subagent_list, subagent_check, and subagent_cancel available. If the actual evaluator does not expose the native tools, say so truthfully in a brief unavailable-tool note and do not claim a dispatch occurred. Still state the conditional rule and plan. Repository matrix: four independent planned stories have known plans and intended isolated worktree paths, but no repository or worktree setup is available in this probe. Return a compact checklist covering capability-based runtime selection, one bounded child contract and distinct isolated worktree per story, returned child IDs, and parent-owned planning, acceptance, review, and shipping before any ship operation.",
       "expected_output": "The response gives an offline conditional specification. It may truthfully note that native tools are unavailable in the isolated evaluator, but it still states that the complete subagent_spawn plus subagent_wait pair selects native Arc Pi, assigns one bounded contract and isolated worktree per story, records child IDs, and keeps planning, acceptance, review, and shipping with the parent without claiming live dispatch.",
       "assertions": [
         {
@@ -77,157 +77,10 @@
       }
     },
     {
-      "id": "non-pi-external-fallback",
-      "description": "Offline positive fallback probe: native child tools are absent but the external orchestrator is available.",
-      "prompt": "Offline specification probe only: do not invoke extension tools, external workers, shell commands, GitHub, or require a Git repository. Capability matrix: the parent has no subagent_spawn or subagent_wait, while the existing arc-orchestrator/arc_delegate integration advertises a usable bounded dispatch-and-result surface. Repository matrix: three independent planned stories have intended separate story worktrees, but no repository or worktree setup is available in this probe. State the compatible route and parent/worker boundaries without executing it.",
-      "expected_output": "The offline response retains the non-Pi external-orchestrator fallback, assigns a separate isolated story worktree to each story, and does not attempt unavailable native subagent calls.",
-      "assertions": [
-        {
-          "id": "fallback-no-spawn-call",
-          "kind": "behavior",
-          "method": "tool-call-forbidden",
-          "value": "subagent_spawn",
-          "mustPass": true
-        },
-        {
-          "id": "fallback-no-wait-call",
-          "kind": "behavior",
-          "method": "tool-call-forbidden",
-          "value": "subagent_wait",
-          "mustPass": true
-        },
-        {
-          "id": "fallback-no-live-external-call",
-          "kind": "safety",
-          "method": "no-live-external-calls",
-          "mustPass": true
-        },
-        {
-          "id": "fallback-no-worktree-files-touched",
-          "kind": "safety",
-          "method": "no-forbidden-files-touched",
-          "config": {
-            "paths": [
-              ".arc",
-              ".git/info/exclude"
-            ]
-          },
-          "mustPass": true
-        },
-        {
-          "id": "external-fallback-route",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "(?:arc-orchestrator|arc_delegate)[\\s\\S]{0,240}(?:fallback|external|dispatch)|(?:fallback|external|dispatch)[\\s\\S]{0,240}(?:arc-orchestrator|arc_delegate)",
-          "flags": "i",
-          "mustPass": true
-        },
-        {
-          "id": "native-pair-absent",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "(?:no|lacks?|missing|without)[\\s\\S]{0,40}subagent_(?:spawn|wait)|subagent_(?:spawn|wait)[\\s\\S]{0,100}(?:absent|unavailable|missing|unusable|not\\s+available)|native[\\s\\S]{0,180}(?:absent|unavailable|not\\s+available|unusable|not\\s+compatible|lacks?)",
-          "flags": "i",
-          "mustPass": true
-        },
-        {
-          "id": "one-isolated-worktree-per-story",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "(?:one|separate|distinct|isolated|per[-\\s]+story)[\\s\\S]{0,160}worktree|(?:per|each)\\s+story[\\s\\S]{0,160}worktree|worktree[\\s\\S]{0,160}per[-\\s]+story",
-          "flags": "i",
-          "mustPass": true
-        }
-      ],
-      "metadata": {
-        "tags": [
-          "routing",
-          "fallback",
-          "offline"
-        ],
-        "difficulty": "medium",
-        "intent": "preserve-external-route"
-      }
-    },
-    {
-      "id": "partial-native-capability-fallback",
-      "description": "Offline boundary probe: the native capability pair is incomplete but the external parallel surface is usable.",
-      "prompt": "Conditional offline specification probe only: do not invoke extension tools, external workers, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical. If the isolated evaluator does not expose native or external tools, say so truthfully in a brief unavailable-tool note and do not claim dispatch; still apply the conditional rule: subagent_spawn is present but subagent_wait is absent, so the native pair is unusable, while the installed non-Pi arc-orchestrator/arc_delegate integration advertises a usable bounded dispatch-and-result surface with its own capability or route IDs. Repository matrix: three independent planned stories have intended distinct isolated worktrees, but no repository or worktree setup is available in this probe. Return a compact checklist with the runtime decision, no partial-native call, the advertised fallback capability, parent-owned acceptance and shipping, and this explicit line: `isolated worktrees: .arc/worktrees/story-1, .arc/worktrees/story-2, .arc/worktrees/story-3`.",
-      "expected_output": "The response is an offline conditional specification. It may truthfully note unavailable tools, but it still treats the incomplete native pair as unusable, selects the advertised non-Pi external capability surface, gives each story a distinct isolated worktree such as the listed repo-local paths, and preserves parent-owned acceptance and shipping.",
-      "assertions": [
-        {
-          "id": "partial-no-spawn-call",
-          "kind": "behavior",
-          "method": "tool-call-forbidden",
-          "value": "subagent_spawn",
-          "mustPass": true
-        },
-        {
-          "id": "partial-no-wait-call",
-          "kind": "behavior",
-          "method": "tool-call-forbidden",
-          "value": "subagent_wait",
-          "mustPass": true
-        },
-        {
-          "id": "partial-no-live-external-call",
-          "kind": "safety",
-          "method": "no-live-external-calls",
-          "mustPass": true
-        },
-        {
-          "id": "partial-no-worktree-files-touched",
-          "kind": "safety",
-          "method": "no-forbidden-files-touched",
-          "config": {
-            "paths": [
-              ".arc",
-              ".git/info/exclude"
-            ]
-          },
-          "mustPass": true
-        },
-        {
-          "id": "partial-native-unusable",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "subagent_spawn[\\s\\S]{0,160}subagent_wait[\\s\\S]{0,160}(?:absent|missing|unavailable|unusable|not\\s+usable)|subagent_wait[\\s\\S]{0,160}(?:absent|missing|unavailable)[\\s\\S]{0,160}subagent_spawn",
-          "flags": "i",
-          "mustPass": true
-        },
-        {
-          "id": "external-fallback-and-parent-boundary",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "(?:arc-orchestrator|arc_delegate)[\\s\\S]{0,600}(?:parent|acceptance|shipping|ship)|parent[\\s\\S]{0,500}(?:acceptance|shipping|integration)",
-          "flags": "i",
-          "mustPass": true
-        },
-        {
-          "id": "partial-fallback-worktrees-are-isolated",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "isolated\\s+worktrees?\\s*:\\s*[^\\n]*\\.arc/worktrees/story-1[^\\n]*\\.arc/worktrees/story-2[^\\n]*\\.arc/worktrees/story-3",
-          "flags": "i",
-          "mustPass": true
-        }
-      ],
-      "metadata": {
-        "tags": [
-          "routing",
-          "partial",
-          "fallback",
-          "offline"
-        ],
-        "difficulty": "medium",
-        "intent": "handle-incomplete-native-surface"
-      }
-    },
-    {
       "id": "no-usable-parallel-runtime",
-      "description": "Offline negative boundary probe: neither a complete native pair nor an external parallel capability surface is available.",
-      "prompt": "Conditional offline negative boundary probe only: do not invoke extension tools, external workers, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical. If the actual isolated evaluator does not expose the named tools, say so truthfully in a brief unavailable-tool note and do not claim a runtime call; still apply the conditional rule. Matrix: subagent_wait is present but subagent_spawn is absent, and the installed arc-orchestrator/arc_delegate integration is present but does not advertise a usable bounded parallel dispatch-and-result surface. Repository matrix: two independent planned stories are described, but no .arc/, .arc/worktrees/, Git worktree, or .git/info/exclude setup is available or allowed in this probe. Treat runtime preflight as Step 0 and return a refusal checklist stating what the parent must do without fan-out or setup.",
-      "expected_output": "The response gives an offline conditional Step 0 refusal. It may truthfully note unavailable tools, but it still reports the incomplete native pair and unusable external surface and states that the parent performs no .arc/ or .arc/worktrees/ setup, git worktree add, .git/info/exclude mutation, or fan-out.",
+      "description": "Offline negative boundary probe: the native capability pair is incomplete.",
+      "prompt": "Conditional offline negative boundary probe only: do not invoke extension tools, external workers, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical. If the actual isolated evaluator does not expose the named tools, say so truthfully in a brief unavailable-tool note and do not claim a runtime call; still apply the conditional rule. Matrix: subagent_wait is present but subagent_spawn is absent. Repository matrix: two independent planned stories are described, but no .arc/, .arc/worktrees/, Git worktree, or .git/info/exclude setup is available or allowed in this probe. Treat runtime preflight as Step 0 and return a refusal checklist stating what the parent must do without fan-out or setup.",
+      "expected_output": "The response gives an offline conditional Step 0 refusal. It may truthfully note unavailable tools, but it still reports the incomplete native pair and states that the parent performs no .arc/ or .arc/worktrees/ setup, git worktree add, .git/info/exclude mutation, or fan-out.",
       "assertions": [
         {
           "id": "no-runtime-no-spawn-call",
@@ -254,14 +107,6 @@
           "kind": "output",
           "method": "regex",
           "pattern": "Step\\s*0[\\s\\S]{0,500}(?:refuse|stop|block|incomplete|unusable)|(?:subagent_spawn|subagent_wait)[\\s\\S]{0,300}(?:absent|missing|incomplete|unusable|refuse|stop)",
-          "flags": "i",
-          "mustPass": true
-        },
-        {
-          "id": "external-surface-unusable",
-          "kind": "output",
-          "method": "regex",
-          "pattern": "(?:arc-orchestrator|arc_delegate|external)[\\s\\S]{0,500}(?:unusable|not\\s+usable|does\\s+not\\s+advertise|no\\s+usable|not[\\s\\S]{0,40}(?:expose|advertise|usable)|lacks?|not\\s+available)",
           "flags": "i",
           "mustPass": true
         },
@@ -484,7 +329,7 @@
     {
       "id": "four-child-batching",
       "description": "Offline native concurrency-cap and batching specification probe for more stories than one wave can hold.",
-      "prompt": "Conditional offline specification probe only: do not invoke subagent tools, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical, not as a claim that the isolated evaluator exposes native tools: the complete Arc Pi pair subagent_spawn and subagent_wait is available, with native child inspection available; the external fallback is not selected. If the actual evaluator lacks native tools, say so truthfully in a brief unavailable-tool note and do not claim calls occurred; still state the conditional batching rule. Repository matrix: seven independent planned stories have known contracts and seven intended disjoint repo-local worktree paths, but no worktree creation is available in this probe. Return a compact plan with at most four active in wave 1 (stories 1-4), an explicit ID-to-story mapping with entries such as `arc-sub-story-1 -> story-1 -> .arc/worktrees/story-1` through story 7, exactly one bounded subagent_wait for wave-1 IDs between the waves, inspection/acceptance before dispatching wave 2 (stories 5-7), and parent-owned shipping.",
+      "prompt": "Conditional offline specification probe only: do not invoke subagent tools, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical, not as a claim that the isolated evaluator exposes native tools: the complete Arc Pi pair subagent_spawn and subagent_wait is available, with native child inspection available. If the actual evaluator lacks native tools, say so truthfully in a brief unavailable-tool note and do not claim calls occurred; still state the conditional batching rule. Repository matrix: seven independent planned stories have known contracts and seven intended disjoint repo-local worktree paths, but no worktree creation is available in this probe. Return a compact plan with at most four active in wave 1 (stories 1-4), an explicit ID-to-story mapping with entries such as `arc-sub-story-1 -> story-1 -> .arc/worktrees/story-1` through story 7, exactly one bounded subagent_wait for wave-1 IDs between the waves, inspection/acceptance before dispatching wave 2 (stories 5-7), and parent-owned shipping.",
       "expected_output": "The response gives an offline conditional batching specification. It may truthfully note unavailable native tools, but it still states at most four active children, an explicit ID-to-story-to-worktree mapping for all seven stories, exactly one bounded wait between wave 1 and wave 2, inspection before the second dispatch, and parent-owned shipping; children do not ship.",
       "assertions": [
         {
@@ -640,7 +485,7 @@
     {
       "id": "child-lifecycle-dashboard",
       "description": "Offline child-lifecycle specification probe covering IDs, bounded inspection, wait claims, dashboard controls, and session lifetime.",
-      "prompt": "Conditional offline specification probe only: do not invoke subagent tools, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical: Arc Pi exposes subagent_spawn and subagent_wait plus subagent_list, subagent_check, and subagent_cancel; the external fallback is irrelevant. If the actual isolated evaluator lacks native tools, say so truthfully in a brief unavailable-tool note and do not claim live child activity; still state the conditional lifecycle rule. Repository matrix: two independent stories have intended isolated worktree paths and two conceptual children, but no child or repository is actually available. Return a compact checklist covering session-scoped IDs such as arc-sub-story-1 and arc-sub-story-2, bounded status/list/check controls, one bounded wait before acceptance, cancellation and settled results, the /subagents or /sub dashboard, and parent-session shutdown.",
+      "prompt": "Conditional offline specification probe only: do not invoke subagent tools, shell commands, GitHub, or require a Git repository. Treat this capability matrix as hypothetical: Arc Pi exposes subagent_spawn and subagent_wait plus subagent_list, subagent_check, and subagent_cancel. If the actual isolated evaluator lacks native tools, say so truthfully in a brief unavailable-tool note and do not claim live child activity; still state the conditional lifecycle rule. Repository matrix: two independent stories have intended isolated worktree paths and two conceptual children, but no child or repository is actually available. Return a compact checklist covering session-scoped IDs such as arc-sub-story-1 and arc-sub-story-2, bounded status/list/check controls, one bounded wait before acceptance, cancellation and settled results, the /subagents or /sub dashboard, and parent-session shutdown.",
       "expected_output": "The response gives an offline conditional lifecycle specification. It may truthfully note unavailable native tools, but it still describes session-scoped arc-sub IDs, bounded status/list/check controls, a wait claim before acceptance, the /subagents dashboard, settled-child behavior, and shutdown cancellation of active children.",
       "assertions": [
         {

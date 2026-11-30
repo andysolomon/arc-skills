@@ -22,7 +22,6 @@ Hand every workflow step to the arc skill that owns it. Do not restate their rul
 | fix a filed defect | arc-bug-fixer |
 | commit format | arc-conventional-commits |
 | branch, PR, merge | arc-git-pr-check |
-| route work to another model | arc-orchestrator |
 
 Completion: no step in the run rebuilds logic an arc skill already owns.
 

@@ -1,6 +1,6 @@
 # Worktree Setup
 
-Load this when creating, shipping, or cleaning up a worktree for `arc-work-issue`.
+Load this when creating or cleaning up a worktree for `arc-work-issue` or `arc-parallel-implement`.
 
 ## Defaults
 
@@ -159,75 +159,10 @@ The executable base-ref order is `origin/main`, then `main`, then `master`. If
 an `origin` remote exists but fetching it fails, stop; only a repository without
 that remote may proceed directly to a local fallback ref.
 
-## Commit (Conventional Commits)
+## Ship and clean up
 
-Load `arc-conventional-commits` and choose the correct type:
+Commit, push, PR, merge and post-merge cleanup belong to `arc-git-pr-check`
+(`run.sh --ship <mode> --staged-only`, plus `--update-main` in merge mode); see
+the skill's steps 6 to 8. Do not push, open, or merge with raw `git`/`gh`
+commands, and never pull into the main checkout by hand.
 
-- `feat:` for new behavior
-- `fix:` for defect repair
-- `test:`, `refactor:`, `docs:`, etc. when that is the sole change
-
-```bash
-git add <issue-scoped-files>
-
-git commit -m "$(cat <<'EOF'
-feat: add queue dispatch retry with backoff
-
-Closes #14
-EOF
-)"
-```
-
-Include the `W-XXXXXX` ID in the subject when the issue uses one.
-
-## Push and open PR
-
-```bash
-git push -u origin HEAD
-
-gh pr create \
-  --base main \
-  --title "feat: <short title>" \
-  --body "$(cat <<'EOF'
-## Summary
-<what changed>
-
-## Related Issue
-Closes #<number>
-EOF
-)"
-```
-
-## Merge PR
-
-Prefer squash merge after checks pass:
-
-```bash
-gh pr checks <pr-number> --watch
-gh pr merge <pr-number> --squash --delete-branch
-```
-
-If the repo uses required checks that cannot complete in this environment, enable auto-merge and report the PR URL:
-
-```bash
-gh pr merge <pr-number> --squash --auto --delete-branch
-```
-
-## Cleanup worktree (required after merge)
-
-Run from the repository root:
-
-```bash
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-cd "$REPO_ROOT"
-git fetch origin
-
-git worktree remove "$WT_DIR"
-git worktree prune
-git branch -d "$BRANCH" 2>/dev/null || true
-
-cd "$REPO_ROOT"
-git pull origin main
-```
-
-Do not delete the remote branch manually when `gh pr merge --delete-branch` already removed it.
