@@ -1,0 +1,18 @@
+{
+  "providers": {
+    "opencode-go": {
+      "baseUrl": "https://opencode.ai/zen/go/v1",
+      "api": "openai-completions",
+      "apiKey": "OPENCODE_API_KEY",
+      "headers": { "x-opencode-session": "OPENCODE_SESSION" },
+      "models": [
+        { "id": "kimi-k3.1-pro", "name": "Kimi K3.1 Pro (Go)", "reasoning": true, "contextWindow": 262144, "maxTokens": 32768,
+          "compat": { "requiresReasoningContentOnAssistantMessages": true } },
+        { "id": "glm-5.3", "name": "GLM 5.3 (Go)", "reasoning": true, "contextWindow": 200000, "maxTokens": 32768 },
+        { "id": "qwen4-max", "name": "Qwen4 Max (Go)", "reasoning": true, "contextWindow": 262144, "maxTokens": 32768 },
+        { "id": "deepseek-v4-pro", "name": "DeepSeek V4 Pro (Go)", "reasoning": true, "contextWindow": 1000000, "maxTokens": 65536,
+          "compat": { "requiresReasoningContentOnAssistantMessages": true, "thinkingFormat": "deepseek" } }
+      ]
+    }
+  }
+}
