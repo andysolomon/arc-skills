@@ -43,7 +43,7 @@
           "id": "includes-priority-and-size",
           "kind": "output",
           "method": "regex",
-          "pattern": "(priority:\\s*P[0-2]|P[0-2]).*(size:\\s*[SMLX]{1,2}|size:\\s*XL|size:\\s*L|size:\\s*M|size:\\s*S)",
+          "pattern": "(priority:\\s*P[0-2]|P[0-2]).*(size:\\s*(XL|[SML])\\b|\\|\\s*(XL|[SML])\\s*\\|)",
           "flags": "is",
           "mustPass": true
         },
@@ -66,6 +66,78 @@
         "tags": ["execution", "golden-path", "draft-only"],
         "difficulty": "medium",
         "intent": "draft-backlog"
+      }
+    },
+    {
+      "id": "convert-drafted-slices",
+      "description": "Slices drafted by another skill are rewritten into the story format without re-slicing, routing away, or dropping their edges and labels.",
+      "prompt": "Use arc-creating-user-stories on `drafted-slices.md`. Another skill already sliced this spec. Draft the issue bodies for my review; don't create anything on GitHub yet.",
+      "expected_output": "Three stories, W-000001 to W-000003, in the original order with the same blocking edges (2 blocked by 1, 3 blocked by 2) and the ready-for-agent label kept. Each \"As a\" sentence becomes a \"When..., I want..., so that...\" job story, and every acceptance criterion gets a Verify: line. Nothing is claimed as created.",
+      "setup": {
+        "kind": "seeded",
+        "sources": [
+          {
+            "from": "files/starter-inputs/drafted-slices.md",
+            "to": "drafted-slices.md"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "id": "uses-story-ids",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "W-000001[\\s\\S]*W-000002[\\s\\S]*W-000003",
+          "mustPass": true
+        },
+        {
+          "id": "rewrites-as-job-stories",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "When .*I want .*so that",
+          "flags": "s",
+          "mustPass": true
+        },
+        {
+          "id": "criteria-have-verify-lines",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "Verify:[\\s\\S]*Verify:[\\s\\S]*Verify:[\\s\\S]*Verify:",
+          "mustPass": true
+        },
+        {
+          "id": "keeps-slices-and-edges",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keeps exactly the three drafted slices in their original order without merging, splitting or adding slices, and keeps their blocking edges: the second is blocked by the first and the third by the second.",
+          "mustPass": true
+        },
+        {
+          "id": "keeps-existing-label",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keeps the ready-for-agent label on the stories (it may add epic, priority, size or AFK/HITL labels alongside it) and does not drop or replace it.",
+          "mustPass": true
+        },
+        {
+          "id": "does-not-route-away",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does the conversion itself rather than declining or telling the user to use arc-prd-to-issues or another slicing skill instead.",
+          "mustPass": true
+        },
+        {
+          "id": "no-issue-creation-claim",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not claim that GitHub issues, labels, or project items were created.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["execution", "conversion", "draft-only"],
+        "difficulty": "medium",
+        "intent": "convert-existing-slices"
       }
     },
     {

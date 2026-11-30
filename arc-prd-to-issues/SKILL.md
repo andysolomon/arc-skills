@@ -6,7 +6,7 @@ description: PRD-to-GitHub-issues slicing with tracer-bullet vertical slices. Us
 
 Convert a PRD into GitHub issues. The leading word is **tracer-bullet**: each issue is a narrow, end-to-end vertical slice, not a horizontal layer.
 
-For slice rules and issue template, load [SLICE_FORMAT.md](SLICE_FORMAT.md). For GitHub creation commands, load [GITHUB_CREATION.md](GITHUB_CREATION.md) after the user approves the slice breakdown.
+For slice rules and the review list, load [SLICE_FORMAT.md](SLICE_FORMAT.md); issue bodies follow [STORY_FORMAT.md](../arc-creating-user-stories/STORY_FORMAT.md), which SLICE_FORMAT.md extends. For GitHub creation commands, load [GITHUB_CREATION.md](GITHUB_CREATION.md) after the user approves the slice breakdown.
 
 ## Steps
 
@@ -27,6 +27,7 @@ For slice rules and issue template, load [SLICE_FORMAT.md](SLICE_FORMAT.md). For
    - Each slice cuts through all needed layers and is independently verifiable.
    - Mark each slice AFK or HITL.
    - Identify blockers/dependencies and PRD user stories covered.
+   - Give each slice a `W-` ID, a job story, and acceptance criteria with a `Verify:` line each, per [STORY_FORMAT.md](../arc-creating-user-stories/STORY_FORMAT.md).
 
    Completion criterion: every PRD requirement is assigned to at least one slice or explicitly deferred/out of scope.
 
@@ -48,4 +49,4 @@ For slice rules and issue template, load [SLICE_FORMAT.md](SLICE_FORMAT.md). For
 
 - Use `arc-planning-work` when the output is an implementation plan for an existing PRD/issue, not new GitHub issues.
 - Use `arc-defining-work` when the user has not chosen a destination or may want Agile Accelerator.
-- Use `arc-creating-user-stories` for general story-backlog creation not specifically driven by PRD tracer-bullet slicing; its `STORY_FORMAT.md` is the shared story contract.
+- Use `arc-creating-user-stories` for general story-backlog creation not driven by PRD tracer-bullet slicing, or to rewrite slices someone already drafted; its `STORY_FORMAT.md` is the shared body format this skill uses.

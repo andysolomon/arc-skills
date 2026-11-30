@@ -22,6 +22,27 @@
           "mustPass": true
         },
         {
+          "id": "slices-use-story-ids",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "W-00000[1-9]",
+          "mustPass": true
+        },
+        {
+          "id": "criteria-have-verify-lines",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "Verify:",
+          "mustPass": true
+        },
+        {
+          "id": "prd-stories-become-job-stories",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Each slice's story is written as a job story that leads with a situation (\"When ..., I want ..., so that ...\"), not copied from the PRD's \"As a user, I want\" persona form.",
+          "mustPass": true
+        },
+        {
           "id": "covers-prd-stories",
           "kind": "output",
           "method": "judge",

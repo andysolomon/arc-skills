@@ -12,12 +12,14 @@
 Present proposed slices as a numbered list:
 
 ```markdown
-1. **Title**
+1. **[W-000001] Title**
    - **Type:** AFK / HITL
-   - **Blocked by:** None / Slice N
+   - **Blocked by:** None / W-00000N
    - **User stories covered:** PRD story 1, story 3
-   - **Acceptance criteria:** ...
+   - **Acceptance criteria:** each with its `Verify:` method
 ```
+
+Assign `W-` IDs as [STORY_FORMAT.md](../arc-creating-user-stories/STORY_FORMAT.md) says: increment from the highest existing one, numbered in dependency order (blockers first).
 
 ## AFK vs HITL
 
@@ -26,30 +28,10 @@ Present proposed slices as a numbered list:
 
 Prefer AFK where possible.
 
-## GitHub issue body template
+## GitHub issue body
 
-```markdown
-## Parent PRD
+This skill decides the slices and their blocking edges. The body follows [STORY_FORMAT.md](../arc-creating-user-stories/STORY_FORMAT.md), the arc family's one work-item format: its `## User Story` (W-ID and a job story), `## Acceptance Criteria` (a `Verify:` line on every criterion), and `## Context`, then the three slice sections it lists under "Extra sections for slices": `## Parent`, `## Blocked by`, `## User stories addressed`.
 
-#<prd-issue-number or PRD reference>
-
-## What to build
-
-Concise end-to-end behavior description. Reference PRD sections instead of duplicating the PRD.
-
-## Acceptance criteria
-
-- [ ] Criterion 1
-- [ ] Criterion 2
-
-## Blocked by
-
-- Blocked by #<issue-number>
-
-Or: None - can start immediately
-
-## User stories addressed
-
-- User story 3
-- User story 7
-```
+- The PRD's "As a..." stories are inputs: rewrite the story a slice delivers as a job story ("When [situation], I want..."). Reference PRD sections instead of duplicating the PRD.
+- File paths follow STORY_FORMAT.md: allowed in `Verify:` lines and Context only.
+- Title: `[W-000001] Short title`. Labels: keep `from-prd` and any triage label the repo uses (such as `ready-for-agent`), plus the type label (`AFK` or `HITL`).
