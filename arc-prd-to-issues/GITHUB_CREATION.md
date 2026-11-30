@@ -15,20 +15,38 @@ Create issues in dependency order.
 Use temp files and `--body-file` for markdown bodies.
 
 ```bash
-cat > /tmp/prd-slice-1.md << 'ISSUE_EOF'
-## Parent PRD
+cat > /tmp/prd-slice-W-000001.md << 'ISSUE_EOF'
+## User Story
+**ID:** W-000001
 
+When [situation], I want [motivation], so that [outcome].
+
+## Acceptance Criteria
+
+- [ ] [Observable outcome]
+  - Verify: [test command, CLI check, or manual observation]
+
+## Context
+...
+
+## Parent
 #<prd-issue-number>
 
-## What to build
-...
+## Blocked by
+None, can start immediately
+
+## User stories addressed
+- PRD story 1
 ISSUE_EOF
 
 gh issue create \
-  --title "[Slice 1] Short title" \
+  --title "[W-000001] Short title" \
   --label "from-prd" \
-  --body-file /tmp/prd-slice-1.md
+  --label "AFK" \
+  --body-file /tmp/prd-slice-W-000001.md
 ```
+
+Create labels that don't exist yet (`gh label create "AFK" ... || true`), and add any triage label the repo already uses.
 
 ## Parent PRD
 

@@ -1,6 +1,6 @@
 ---
 name: arc-creating-user-stories
-description: User-story backlog creation for GitHub Issues using job stories with verifiable checklist acceptance criteria. Use when asked to create development stories, write GitHub issues from a plan, build a feature backlog, or turn feature ideas into tracked user stories. Do not use for implementation planning after issues already exist.
+description: User-story backlog creation for GitHub Issues using job stories with verifiable checklist acceptance criteria. Use when asked to create development stories, write GitHub issues from a plan, build a feature backlog, turn feature ideas into tracked user stories, or rewrite drafted slices or tickets into verifiable stories. Do not use for implementation planning after issues already exist.
 ---
 # Arc Creating User Stories
 
@@ -13,14 +13,16 @@ This skill owns the canonical story format for the arc skill family. For the sto
 1. **Inspect the request and repo.**
    - Identify whether the user wants story creation, not just implementation planning or generic brainstorming.
    - Read enough repo files, PRD/specs, existing issues, and project context to avoid duplicate or imaginary work.
+   - Check whether slices or tickets are already drafted (by `arc-prd-to-issues`, another slicing skill, or pasted by the user). If they are, step 2 converts them instead of drafting from scratch.
 
-   Completion criterion: every proposed epic is grounded in a user request, existing artifact, or observed codebase gap.
+   Completion criterion: every proposed epic is grounded in a user request, existing artifact, or observed codebase gap, and any existing slices are identified.
 
 2. **Draft the backlog before creating issues.**
    - Group stories into epics/themes.
    - Make each story independently deliverable and small enough to be implemented by one agent or developer.
    - Assign priority (`P0`/`P1`/`P2`) and size (`S`/`M`/`L`/`XL`).
    - Use sequential `W-000001` IDs; inspect existing issues first and increment from the highest existing `W-` number.
+   - **Converting existing slices:** keep their slicing, order, blocking edges, and any labels already applied (such as `ready-for-agent`). Rewrite each body per [STORY_FORMAT.md](STORY_FORMAT.md): add the W-ID, turn "As a..." or "What to build" into a job story, and give every criterion a `Verify:` line. Keep the slicer's `## Parent`, `## Blocked by`, and `## User stories addressed` sections. Do not merge, split, or reorder slices unless the user asks.
 
    Completion criterion: every story has an ID, title, epic, priority, size, a job-story sentence, and checklist acceptance criteria where each criterion carries a `Verify:` method per [STORY_FORMAT.md](STORY_FORMAT.md).
 
@@ -48,5 +50,5 @@ This skill owns the canonical story format for the arc skill family. For the sto
 
 - Use `arc-planning-work` when the user asks to plan implementation of an existing issue.
 - Use `arc-defining-work` when the destination tracker has not been chosen yet; it routes here once the user picks GitHub Issues.
-- Use `arc-prd-to-issues` when the source is a PRD and the user wants tracer-bullet vertical slices.
+- Use `arc-prd-to-issues` to slice a PRD into tracer-bullet issues; it writes each body in this skill's format. When the user names this skill for slices that already exist, convert them per step 2 instead of routing away.
 - Use `arc-linear-issue-creator` when the destination is Linear; it consumes this skill's [STORY_FORMAT.md](STORY_FORMAT.md).

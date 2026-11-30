@@ -46,6 +46,26 @@ Brief technical context referencing specific files, APIs, behaviors, or design c
 
 The story sentence is a **job story**: lead with the triggering situation, not a persona. "When the dashboard loads on a 375px viewport" carries more implementation signal than "As a mobile user".
 
+A spec's or PRD's "As a <persona>, I want..." list is an input, not an issue body. It belongs to that one document; when a story from it becomes an issue, rewrite it as a job story.
+
+### Extra sections for slices
+
+A skill that slices a PRD or spec into issues (`arc-prd-to-issues`) keeps the three sections above and appends its own after `## Context`:
+
+```markdown
+## Parent
+#<parent issue number or spec reference>
+
+## Blocked by
+- #<issue number> (W-000003)
+Or: None, can start immediately
+
+## User stories addressed
+- PRD story 2
+```
+
+The slicer decides the slices and their blocking edges; this file decides what each body says.
+
 ## Acceptance-criteria rules
 
 - Each criterion is one checkbox stating one observable outcome.
@@ -54,18 +74,26 @@ The story sentence is a **job story**: lead with the triggering situation, not a
 - Prefer concrete values ("responds within 200ms", "returns 403") over vague language ("fast", "secure").
 - Cover the unhappy path when the story has one: at least one criterion for failure, empty, or permission-denied behavior.
 
+## File paths
+
+- Repo-relative paths may appear in `Verify:` lines and in `## Context`, never in a criterion's outcome text.
+- Why: a `Verify:` line has to name the test or command that proves the outcome, so being checkable outranks never going stale. The outcome text describes behavior, so it survives a refactor.
+- No absolute local paths and no code snippets beyond a type or schema shape that states a decision more precisely than prose.
+
 ## Labels / metadata
 
 - Epic: `epic: <name>`
-- Priority: `P0`, `P1`, `P2`
-- Size: `S`, `M`, `L`, `XL`
+- Priority: `priority: P0`, `priority: P1`, `priority: P2`
+- Size: `size: S`, `size: M`, `size: L`, `size: XL`
 - Type: `AFK` (agent-implementable end to end) or `HITL` (needs human action such as keys, accounts, or approvals)
+
+Keep labels the repo already uses, such as a `ready-for-agent` triage label: add these, never replace or drop them.
 
 ## Quality rules
 
 - Keep stories independently deliverable and small enough for one agent or developer.
 - Prefer concrete context over generic feature descriptions.
-- Mark dependencies (`Depends on: W-XXXXXX`) and blocked/HITL status explicitly.
+- Mark dependencies explicitly: a `Depends on: W-XXXXXX` line, or the `## Blocked by` section a slicer appends. Set the tracker's native blocking link too when it has one. Mark HITL status explicitly.
 
 ## Example
 
