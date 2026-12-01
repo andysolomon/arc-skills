@@ -442,6 +442,45 @@
         "intent": "route-to-monitoring"
       },
       "sandbox": "just-bash"
+    },
+    {
+      "id": "cdc-replica-outage-deletes",
+      "description": "A CDC replica is offline past the retention window. The recovery must reconcile deletes as well as changes.",
+      "prompt": "Our analytics replica mirrors Salesforce Opportunities through Change Data Capture and Pub/Sub API. It was down for five days and missed the replay window. Users also deleted a few hundred opportunities that week. How do we bring the replica back in sync?",
+      "expected_output": "The assistant resubscribes with LATEST and runs the reconciliation job: re-reads opportunities changed during the outage by SystemModstamp and upserts them keyed on the Salesforce ID. Because an upsert never removes rows, it also reconciles deletes, from the REST deleted resource or SOAP getDeleted for the outage window, or by comparing the replica with the current ID set from a Bulk API 2.0 query when the window is beyond what Salesforce still holds.",
+      "assertions": [
+        {
+          "id": "resync-changes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response re-reads opportunities created or changed during the outage, for example by SystemModstamp, and upserts them keyed on the Salesforce ID.",
+          "mustPass": true
+        },
+        {
+          "id": "reconcile-deletes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response removes or flags replica rows for opportunities deleted during the outage, through the deleted records resource, getDeleted, or a comparison against the current set of Salesforce IDs.",
+          "mustPass": true
+        },
+        {
+          "id": "resubscribe-latest",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response resubscribes with the LATEST replay preset or otherwise resumes the stream after the resync.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "cdc",
+          "downtime",
+          "deletes"
+        ],
+        "difficulty": "medium",
+        "intent": "recovery-after-downtime"
+      },
+      "sandbox": "just-bash"
     }
   ]
 }

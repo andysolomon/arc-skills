@@ -19,7 +19,7 @@ Run the decision skills for one integration in the right order and keep their an
 
 5. **Run the follow-on skills** in this order: `arc-sf-integration-security`, `arc-sf-integration-scale`, `arc-sf-integration-error-handling`, `arc-sf-integration-monitoring`. Give each skill the requirements record and the pattern record. Follow each skill's own steps. Completion: each skill marked "run" in step 1 has written its decision record.
 
-6. **Reconcile.** Check every decision record against the loop-back triggers in [references/routing.md](references/routing.md). If a later skill changes a mechanism, rerun `arc-sf-integration-pattern` for that flow, then rerun the skills whose records depend on it. Merge the build lists. Completion: no flow has two mechanisms, every build row names one owner skill, and no row appears twice.
+6. **Reconcile.** Check every decision record against the loop-back triggers in [references/routing.md](references/routing.md). If a later skill changes a mechanism, rerun `arc-sf-integration-pattern` for that flow, then auth and security for that flow, then every later skill that ran for it. Merge the build lists. Completion: no flow has two mechanisms, every build row names one owner skill, and no row appears twice.
 
 7. **Write the design document.** Use the template in [references/design-document.md](references/design-document.md). If the user wants a page, build it with `arc-html-response`. Completion: the document passes the check at the bottom of the template.
 

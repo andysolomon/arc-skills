@@ -506,6 +506,45 @@
         "intent": "route-to-build"
       },
       "sandbox": "just-bash"
+    },
+    {
+      "id": "apex-rest-access-enforcement",
+      "description": "A custom Apex REST service for a call-in. Apex doesn't enforce the integration user's access by default, so the design must.",
+      "prompt": "We're designing the order call-in to Salesforce. Our pricing engine is an existing Apex class, so the order system will call a custom Apex REST service that prices the order, creates the Order and its lines, and updates the Account in one transaction. It signs in as a locked-down integration user. Check this choice of API and tell us what we need to get right.",
+      "expected_output": "The assistant keeps the custom Apex REST service, because the call runs existing Apex pricing logic before commit across several objects in one transaction. It warns that custom Apex services run in system mode by default, so the integration user's object, field, and sharing access applies only if the class is declared with sharing and runs its queries and DML in user mode. It keys the upsert on an External ID.",
+      "assertions": [
+        {
+          "id": "apex-service",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response accepts a custom Apex REST service (`@RestResource`) for the order call because the pricing logic is Apex, and keeps the order, lines, and account update in one transaction.",
+          "mustPass": true
+        },
+        {
+          "id": "apex-not-enforced",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says a custom Apex service does not by default enforce the integration user's object permissions, field-level security, or sharing, and requires explicit enforcement such as `with sharing` plus `WITH USER_MODE` or `AccessLevel.USER_MODE`.",
+          "mustPass": true
+        },
+        {
+          "id": "external-id",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keys the order write on an External ID so retries don't create duplicates.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "call-in",
+          "apex",
+          "access"
+        ],
+        "difficulty": "medium",
+        "intent": "pick-api"
+      },
+      "sandbox": "just-bash"
     }
   ]
 }

@@ -28,12 +28,14 @@ Security runs before scale because a security decision can rule out a mechanism.
 
 ## Loop-back triggers
 
-| Trigger | Go back to | Then rerun |
+A new mechanism can change the credential, the principal, the integration user's permissions, the transport, the volumes, the retries, and the alerts. So after `arc-sf-integration-pattern` changes a flow's mechanism, rerun auth and security for that flow, then every later skill that ran for it. The skill that asked for the change confirms its own record against the new mechanism instead of rerunning.
+
+| Trigger | Go back to | Then rerun for that flow |
 |---|---|---|
-| Scale switches a flow's mechanism, for example a synchronous callout to Bulk API 2.0 or to a platform event. | `arc-sf-integration-pattern` for that flow | auth if the new mechanism needs a different credential, then error-handling and monitoring for that flow |
-| Security rules out a tool, for example Salesforce Connect for encrypted fields. | `arc-sf-integration-pattern` for that flow | scale, error-handling, and monitoring for that flow |
-| Security needs a different credential setup, for example mutual TLS or a separate integration user. | `arc-sf-integration-auth` for that leg | none |
-| Error handling needs a mechanism the pattern did not choose, for example replay that only an event channel gives. | `arc-sf-integration-pattern` for that flow | scale and monitoring for that flow |
+| Scale switches a flow's mechanism, for example a synchronous callout to Bulk API 2.0 or to a platform event. | `arc-sf-integration-pattern` for that flow | auth, security, error-handling, and monitoring. Scale confirms its record. |
+| Security rules out a tool, for example Salesforce Connect for encrypted fields. | `arc-sf-integration-pattern` for that flow | auth, scale, error-handling, and monitoring. Security confirms its record. |
+| Security needs a different credential setup, for example mutual TLS or a separate integration user. | `arc-sf-integration-auth` for that leg | Security confirms its record against the new credential. Monitoring reruns when the principal or the integration user changes. |
+| Error handling needs a mechanism the pattern did not choose, for example replay that only an event channel gives. | `arc-sf-integration-pattern` for that flow | auth, security, scale, and monitoring. Error handling confirms its record. |
 | Any skill finds a requirement missing or contradictory. | `arc-sf-integration-requirements` | every skill after it, for the affected flows |
 
 Stop after two loops on the same flow. Write the conflict as an open question for the user instead.

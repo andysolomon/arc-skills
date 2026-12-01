@@ -23,8 +23,8 @@ Grant every permission through permission sets or a permission set group, never 
 |---|---|
 | Object permissions | Only the objects the integration reads or writes. Grant Read, Create, Edit, or Delete separately. Delete only when the flow deletes. |
 | Field-level security | Only the fields the flow moves. Restricted fields from [data-classification.md](data-classification.md) need a named reason. |
-| View All Records and Modify All Records on an object | Only when the mechanism requires it. A Change Data Capture subscriber needs View All Records on each object it subscribes to. |
-| View All Data and Modify All Data | Avoid. A Change Data Capture channel with several objects, and objects without View All Records such as Task and Event, need View All Data. Record the reason. |
+| View All Records and Modify All Records on an object | Only when the mechanism requires it. A Change Data Capture subscriber needs View All Records on each object it should receive, on a single-object channel and on a channel with several objects alike. Salesforce checks each object at delivery and drops the events the user lacks access to. |
+| View All Data and Modify All Data | Avoid. A channel with several objects doesn't need View All Data. Grant View All Records per object instead. Only Change Data Capture on objects without View All Records, such as Task and Event, needs View All Data. Record the reason, and keep those objects on their own channel and subscriber when the other objects don't need the grant. |
 | View All Users | Only for a Change Data Capture subscriber to User change events |
 | Platform event objects | Create to publish. Read to subscribe. Event fields have no field-level security, so every subscriber sees every field. |
 | Apex classes | Access only to the Apex REST or SOAP service classes the client calls |

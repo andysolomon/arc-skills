@@ -465,6 +465,45 @@
         "intent": "route-away"
       },
       "sandbox": "just-bash"
+    },
+    {
+      "id": "multi-object-cdc-channel-permissions",
+      "description": "A CDC subscriber on a custom channel with several objects. Permissions are checked per object, so View All Data isn't needed.",
+      "prompt": "Our data warehouse subscribes to a custom Change Data Capture channel with Account, Contact, and Opportunity through Pub/Sub API. Our admin says the integration user needs View All Data because the channel has more than one object. Is that right?",
+      "expected_output": "The assistant says no. Salesforce checks permissions per object when it delivers events on a channel with several objects, so the integration user needs View All Records on Account, Contact, and Opportunity, plus field-level security on the fields it should receive. View All Data is only needed for objects without View All Records, such as Task and Event.",
+      "assertions": [
+        {
+          "id": "no-view-all-data",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says View All Data is not required just because the channel has several objects.",
+          "mustPass": true
+        },
+        {
+          "id": "per-object-view-all",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response grants View All Records on each of Account, Contact, and Opportunity instead.",
+          "mustPass": true
+        },
+        {
+          "id": "per-entity-delivery",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that Salesforce checks permissions per object at delivery, so the subscriber receives only events for objects it has access to.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "cdc",
+          "least-privilege",
+          "integration-user"
+        ],
+        "difficulty": "medium",
+        "intent": "harden-integration-user"
+      },
+      "sandbox": "just-bash"
     }
   ]
 }

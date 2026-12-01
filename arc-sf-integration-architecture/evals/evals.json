@@ -120,7 +120,7 @@
       "id": "scale-loops-back-to-pattern",
       "description": "A loop-back. Volume forces a mechanism change, and the pattern decision is rerun for that flow.",
       "prompt": "Design the sync from our billing platform into Salesforce. Billing wants to call a Salesforce REST endpoint for every invoice, and on month end that's about 600,000 invoices in a few hours.",
-      "expected_output": "The assistant runs pattern, which may first pick Remote Call-In over REST. Scale then shows that month-end volume needs Bulk API 2.0. The assistant goes back to pattern for that flow, records the loop-back, and updates error-handling and monitoring to match.",
+      "expected_output": "The assistant runs pattern, which may first pick Remote Call-In over REST. Scale then shows that month-end volume needs Bulk API 2.0. The assistant goes back to pattern for that flow, records the loop-back, rechecks auth and security for that flow, and updates error-handling and monitoring to match.",
       "assertions": [
         {
           "id": "switches-to-bulk",
@@ -142,6 +142,13 @@
           "method": "judge",
           "prompt": "The final design shows one mechanism for the invoice flow, and the error handling for it fits Bulk API 2.0, such as failed-record results, rather than per-call REST retries.",
           "mustPass": true
+        },
+        {
+          "id": "revalidates-auth-security",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "After the switch to Bulk API 2.0, the response rechecks the auth and security decisions for the invoice flow, such as the client credential, the integration user, and its permissions, even if they stay the same.",
+          "mustPass": false
         }
       ],
       "metadata": {

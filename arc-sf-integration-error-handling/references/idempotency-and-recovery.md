@@ -50,16 +50,18 @@ Build the job so that each run repairs whatever the last run missed:
 3. Upsert them into the remote system, keyed on the Salesforce record ID. Never use a plain insert.
 4. Write the remote ID from each reply back to the record.
 5. Leave failed records blank. The next run picks them up again.
+6. Reconcile deletes. Steps 2 to 4 only find records that still exist, so a record deleted in Salesforce while the remote system was down stays in the remote copy. Ask Salesforce for the IDs deleted since the last successful sync, with the REST `sobjects/<Object>/deleted/?start=<time>&end=<time>` resource or SOAP `getDeleted()`. Delete or flag each one in the remote system, keyed on the Salesforce record ID. When the reply's `earliestDateAvailable` is after the last successful sync, that list is incomplete. Then extract every current record ID with a Bulk API 2.0 query and remove the remote records whose Salesforce ID isn't in it.
 
 For a large backlog, read with a Bulk API 2.0 query. Send sizing and batch windows to `arc-sf-integration-scale`.
 
 ### A nightly ETL insert that creates duplicates
 
-Keep the ETL tool and Batch Data Synchronization. Apply the reconciliation job: extract only records with a blank remote ID, switch the insert to an upsert keyed on the Salesforce ID, and write the remote ID back. Each run then repairs the records that failed while the remote system was offline.
+Keep the ETL tool and Batch Data Synchronization. Apply the reconciliation job: extract only records with a blank remote ID, switch the insert to an upsert keyed on the Salesforce ID, write the remote ID back, and reconcile deletes. Each run then repairs the records that failed while the remote system was offline.
 
 ## Sources
 
 - Idempotent design and error handling per pattern: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/integration_patterns_and_practices.pdf
+- Deleted records over a time range: https://developer.salesforce.com/docs/platform/api-rest/guide/resources_getdeleted.html
 - Upsert responses by API version: https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-0-upsert.html
 - Callouts after DML, in the Apex Developer Guide: https://developer.salesforce.com/docs/platform/apex-dev/references/apex-dev/apex-callouts-timeouts.html
 - Outbound message content and duplicates: https://developer.salesforce.com/docs/platform/api/guide/sforce-api-om-outboundmessaging-notifications.html

@@ -17,7 +17,7 @@ Read this file at step 5 if a figure in the design exceeds a value in [limits.md
 | Inbound traffic would exhaust `api-daily-requests` | Batch on a schedule with Bulk API 2.0, use Composite, have the client cache, or buy add-on API calls. At the limit, the client queues and defers requests instead of failing them. | Staler data or added cost |
 | External subscribers would exceed `event-delivery-per-24h` | Put one middleware subscriber in front and fan out from there, filter with a custom channel, or buy the add-on | An extra hop |
 | More than `cdc-selected-entities` objects need change events | Buy the CDC add-on, or use custom platform events published from flows on the extra objects | Cost, or hand-built payloads |
-| A subscriber was offline longer than `event-retention-hours` | Resync from a Bulk API 2.0 query by `SystemModstamp`, then resume the stream from the latest replay ID | You build a full reconciliation job |
+| A subscriber was offline longer than `event-retention-hours` | Resync from a Bulk API 2.0 query by `SystemModstamp`, reconcile deletes from the `deleted` resource or the current ID set, then resume the stream from the latest replay ID | You build a full reconciliation job |
 | An outbound message listener is down longer than `outbound-message-retry-window` | A platform event with a Pub/Sub API subscriber that uses replay, or a reconciliation job | The remote system must run a Pub/Sub API client |
 
 ## Capability gaps and constraints
