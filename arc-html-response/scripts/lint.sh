@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Lint an HTML response page against the Postplan 0.0.4 contract and the
-# skill's motion rules. Local and offline; run `postplan check` before upload.
+# Lint an HTML response page against this skill's static page contract and the
+# skill's motion rules. The contract is what Postplan 0.0.4 required. Publishing
+# uses postplan@0.0.6, whose checker allows more; this script does not.
+# Local and offline; run `postplan check` before upload.
 #
 # Usage: lint.sh [--scripted] <file.html> [more.html ...]
 # Exit:  0 when no FAIL, 1 on any FAIL, 2 on bad usage.

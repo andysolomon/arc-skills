@@ -115,13 +115,15 @@ The kit's makers for the common claims. The full range is [figure-catalog.md](fi
 
 ## The Postplan contract
 
-Every page follows Postplan 0.0.4's rules, even pages that are only rendered in T3. One static page then looks the same inline in T3, on Postplan, and when another agent fetches it raw.
+Every page follows the rules below, even pages that are only rendered in T3. One static page then looks the same inline in T3, on Postplan, and when another agent fetches it raw.
+
+The rules are the static contract Postplan 0.0.4 published. This skill still enforces them, with `scripts/lint.sh`. The CLI it runs to publish is `postplan@0.0.6`. That version's checker allows inline scripts, some `<link>` tags, and a larger upload: the server default is 4 MiB for the whole upload, and `postplan check` reports the account's real limit. The static rung does not use that extra room. The scripted rung's one inline script is the exception `postplan@0.0.6` will run, in its sandbox.
 
 - **No JavaScript.** No `<script>` (inline or `src`), no `on*=` handler attributes, no `javascript:` URLs. Postplan rejects `<script src>` at upload and serves pages with `script-src 'none'`, so inline scripts never run either. Charts, tabs and motion are SVG and CSS. The scripted rung is the one exception, under its own rules.
 - **One inline `<style>`.** No `<link>` (blocked tag), no `@import`, no `@font-face` or web fonts (CSP `default-src 'none'`). Use the template's font stacks: they name Geist first, so a reader who has it installed sees it, and everyone else sees the system fonts behind it.
 - **No forms, iframes, embeds, objects, `<base>`, or meta refresh.** Interaction is CSS: radio and checkbox `<input>`s inside `<label>`s, outside any `<form>`, read with `:has()`, plus `:hover` and `:focus-visible`. No `<button>` or `<select>` on a static page: nothing on it sends anything anywhere.
 - **Images from `https:` or `data:` only.** A local `chart.png` will not load.
-- **Budget 512 KiB per page**, the 0.0.4 server default. `postplan check` reports the real limit for the account.
+- **Budget 512 KiB per page**, enforced here by `scripts/lint.sh`. That was Postplan 0.0.4's server default. It is not the `postplan@0.0.6` default, which is 4 MiB for the whole upload. `postplan check` reports the real limit for the account.
 - **Nothing private.** No secrets, tokens, private URLs, or absolute local paths (`/home/…`, `/Users/…`, `/tmp/…`, the scratchpad). Name a local folder relative to the project, or from `~`. Postplan links are viewable by anyone who has them.
 
 ## Design

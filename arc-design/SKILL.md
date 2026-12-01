@@ -34,6 +34,8 @@ A tool that outputs a file is a maker, not a level: a diagram, an illustration, 
       - a drag, a swipe, a spring or a layout move: level 3, `arc-interaction`.
       - a live connection (a WebSocket, presence, WebRTC): level 4, `arc-realtime`.
       - a scene on the GPU (three.js, WebGL): level 5, `arc-3d`.
+
+      Apply those overlays from the lower level upward. On one app that needs level 3 and level 5, run `arc-interaction`'s `scripts/apply-overlay.sh`, then `arc-3d`'s. Each adds its own test and lint to the package scripts, and neither replaces the other's. `arc-3d` replaces `src/entry.ts` only when that file still matches the template fingerprint. When level 3 has already changed it, leave the file and add the two lines `arc-3d` prints: the program comes from `./app.ts`, and `import "./scene/scene.css"`. Keep level 3's `import "./interaction.css"`.
    3. Does it run inside a Salesforce org, or change an org's configuration? `arc-salesforce-engineering`.
    4. Is the question where and how things run, or how the parts reach each other? `arc-system-architecture`. It answers with a page, so it also uses `arc-html-response`.
    5. Is it a film or a video? Read [film.md](film.md). A film is a maker's output, so the page or app that shows it still goes through questions 1 and 2.

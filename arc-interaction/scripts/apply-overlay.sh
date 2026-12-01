@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Adds the arc-interaction overlay to an app made from arc-web-production's template:
-# copies overlay/, installs the two pinned packages, and adds the package scripts.
+# copies overlay/, installs motion and @lucasmarkes/hairline, and adds the package scripts.
+# playwright-core is the third pin. Step 8 of SKILL.md installs it, and only for the browser
+# check. Script steps are added to what is already in package.json, so a later level's
+# checks stay. Apply this before arc-3d when one app needs both.
 #
 #   bash scripts/apply-overlay.sh <app-dir>
 #
@@ -33,11 +36,23 @@ fi
 cp -R "$SKILL_DIR/overlay/." "$APP/"
 cd "$APP"
 npm install --save-exact --no-audit --no-fund "motion@$MOTION" "@lucasmarkes/hairline@$HAIRLINE"
-npm pkg set \
-  "scripts.test=node test/app.test.ts && node test/commands.test.ts && node test/interaction.test.ts" \
-  "scripts.lint:styles=node scripts/check-styles.mjs && node scripts/check-styles.mjs src/interaction.css" \
-  "scripts.lint:interaction=node scripts/check-interaction.mjs" \
-  "scripts.check=npm run typecheck && npm test && npm run lint:styles && npm run lint:interaction" \
-  "scripts.preview=vite preview" \
-  "scripts.browser:check=node scripts/browser-check.mjs"
+# Add to the scripts instead of replacing them, so another level's checks stay.
+node -e '
+  const fs = require("node:fs")
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"))
+  if (!pkg.scripts) pkg.scripts = {}
+  const add = (name, step) => {
+    const current = pkg.scripts[name] || ""
+    if (current.includes(step)) return
+    pkg.scripts[name] = current === "" ? step : current + " && " + step
+  }
+  add("test", "node test/interaction.test.ts")
+  add("lint:styles", "node scripts/check-styles.mjs src/interaction.css")
+  if (!pkg.scripts["lint:interaction"]) pkg.scripts["lint:interaction"] = "node scripts/check-interaction.mjs"
+  if (!pkg.scripts.check) pkg.scripts.check = "npm run typecheck && npm test && npm run lint:styles"
+  add("check", "npm run lint:interaction")
+  if (!pkg.scripts.preview) pkg.scripts.preview = "vite preview"
+  if (!pkg.scripts["browser:check"]) pkg.scripts["browser:check"] = "node scripts/browser-check.mjs"
+  fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")
+'
 echo "arc-interaction overlay applied to $APP. Next: npm run check"

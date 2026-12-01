@@ -48,6 +48,8 @@ jobs:
             test: arc-realtime/tests/test-overlay.sh
           - name: arc-3d overlay
             test: arc-3d/tests/test-overlay.sh
+          - name: arc-interaction and arc-3d together
+            test: arc-3d/tests/test-combine.sh
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

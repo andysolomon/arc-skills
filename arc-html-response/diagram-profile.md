@@ -4,7 +4,7 @@ slug: arc-postplan
 source-url: none
 created: 2026-11-22
 updated: 2026-11-22
-notes: arc-html-response page tokens; no font files (the page stacks name Geist first, then system fonts); passes the Postplan 0.0.4 contract
+notes: arc-html-response page tokens; no font files (the page stacks name Geist first, then system fonts); passes the static page contract enforced by scripts/lint.sh
 -->
 <!-- Adapted from diagram-design v2.6 references/style-guide.md. MIT License, Copyright (c) 2025 Cathryn Lavery. https://github.com/cathrynlavery/diagram-design -->
 # Style Guide
