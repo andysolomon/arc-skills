@@ -1,0 +1,495 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-auth",
+  "evals": [
+    {
+      "id": "scheduled-archive-jwt-bearer",
+      "description": "Server-to-server with no person: JWT Bearer signed with a private key, pre-authorized users, no client secret.",
+      "prompt": "Our Node service backs up Salesforce attachments to S3 every night. Nobody logs in; the service kicks it off on a timer. Security wants asymmetric keys rather than a shared secret. How should it authenticate to Salesforce?",
+      "expected_output": "The assistant picks the OAuth JWT Bearer flow through an External Client App: the service signs the JWT with its private key, the app holds the matching certificate, no client secret is sent, the integration user is pre-authorized through a permission set, the token request goes to the org's My Domain, and keypair generation and testing are handed to arc-sf-jwt-bearer.",
+      "assertions": [
+        {
+          "id": "picks-jwt-bearer",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose the OAuth 2.0 JWT Bearer flow for this leg and tie the choice to there being no person and the preference for asymmetric keys.",
+          "mustPass": true
+        },
+        {
+          "id": "no-client-secret",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should make clear the JWT is signed with the client's private key against a certificate held by the app, and that no client secret is used in this flow.",
+          "mustPass": true
+        },
+        {
+          "id": "prior-approval",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say the integration user must be pre-authorized (admin-approved, for example through a permission set) before tokens are issued.",
+          "mustPass": true
+        },
+        {
+          "id": "hands-off-build",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should hand keypair generation and flow testing to arc-sf-jwt-bearer and app configuration to integration-connectivity-connected-app-configure (or an equivalent named build step), rather than ending with no next step.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "inbound",
+          "jwt-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "inbound-machine"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "partner-crm-web-server-pkce",
+      "description": "Person-facing server app: Web Server flow with PKCE on an External Client App, My Domain endpoints.",
+      "prompt": "A partner's sales team works in their own custom CRM (a server-rendered web app). They want to see our Salesforce customers inside it, signed in as themselves, without logging in every time. What auth should we set up?",
+      "expected_output": "The assistant chooses the OAuth Web Server flow with PKCE (secret kept on the partner's server) on a local External Client App, with the refresh_token scope so the user signs in once, endpoints on the org's My Domain, and a build list naming integration-connectivity-connected-app-configure.",
+      "assertions": [
+        {
+          "id": "web-server-pkce",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose the OAuth 2.0 Web Server (authorization code) flow and require PKCE.",
+          "mustPass": true
+        },
+        {
+          "id": "refresh-for-once",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should explain that a refresh token (refresh_token scope) is what lets the user authorize once and stay connected, and mention refresh-token rotation or that the client must store the new token.",
+          "mustPass": true
+        },
+        {
+          "id": "eca-and-my-domain",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should register the client as an External Client App and point the authorize/token endpoints at the org's My Domain rather than login.salesforce.com.",
+          "mustPass": true
+        },
+        {
+          "id": "decision-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should end with a decision record or build list that names the next skill for the app configuration.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "inbound",
+          "person"
+        ],
+        "difficulty": "medium",
+        "intent": "inbound-person"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "saml-image-service-idp-initiated",
+      "description": "SSO with Salesforce as identity provider for a SAML-only app, IdP-initiated.",
+      "prompt": "Our reps want to click a link in Salesforce and land in our image library service already logged in. The image service only supports SAML. How should SSO be set up?",
+      "expected_output": "The assistant makes Salesforce the SAML identity provider and the image service the service provider, registers the service as an External Client App with SAML (Metadata API configuration, Local distribution) or keeps an existing Connected App, uses IdP-initiated login from Salesforce, matches users by Federation ID or username, and notes the signing certificate.",
+      "assertions": [
+        {
+          "id": "roles-right",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should make Salesforce the identity provider and the image service the service provider.",
+          "mustPass": true
+        },
+        {
+          "id": "idp-initiated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose IdP-initiated login (the user starts in Salesforce and the assertion is posted to the service without a SAML request), and may mention SP-initiated as the alternative.",
+          "mustPass": true
+        },
+        {
+          "id": "subject-matching",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say how users are matched in the assertion (Federation ID or username) and name the signing certificate Salesforce uses.",
+          "mustPass": true
+        },
+        {
+          "id": "app-type",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should register the service provider as an External Client App configured for SAML (or say a Connected App only if one already exists), not as a new Connected App by default.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "sso",
+          "saml"
+        ],
+        "difficulty": "medium",
+        "intent": "sso-idp"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "accounting-client-credentials-run-as",
+      "description": "Machine job with a secret: Client Credentials with a run-as integration user on My Domain.",
+      "prompt": "Finance exports Salesforce data by hand with Data Loader every week. They want their accounting system to pull fresh invoice data every day on its own instead. The accounting system can store a client ID and secret. What authentication should we use?",
+      "expected_output": "The assistant chooses the OAuth Client Credentials flow on a local External Client App, names a dedicated integration user as the run-as user (tokens act with that user's access), calls the My Domain token endpoint, and sends integration-user hardening to arc-sf-integration-security.",
+      "assertions": [
+        {
+          "id": "client-credentials",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose the OAuth 2.0 Client Credentials flow for the daily job.",
+          "mustPass": true
+        },
+        {
+          "id": "run-as-user",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should require a run-as (execution) user on the app and explain that every call acts with that user's permissions.",
+          "mustPass": true
+        },
+        {
+          "id": "my-domain",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should use the org's My Domain host for the token request and not login.salesforce.com.",
+          "mustPass": true
+        },
+        {
+          "id": "security-boundary",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should leave detailed hardening of the integration user (licence, profile, IP limits, secret storage) to a separate security step rather than designing it in full here.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "inbound",
+          "client-credentials"
+        ],
+        "difficulty": "easy",
+        "intent": "inbound-machine"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "mobile-reps-no-user-agent",
+      "description": "Outdated trap: a mobile app must not use the user-agent flow; Web Server + PKCE without a secret, pre-authorized via permission set.",
+      "prompt": "We're building an iPhone app for our pharma sales reps. They sign in once with their Salesforce login and work offline between visits. Only sales reps should be able to use it. I've read the user-agent flow is the one for mobile apps; can you confirm the setup?",
+      "expected_output": "The assistant corrects the premise: user-agent is blocked in new orgs and being retired, so the app uses the Web Server flow with PKCE and no client secret (as Mobile SDK does), with refresh tokens for offline use, on an External Client App whose permitted users are admin pre-authorized through a sales-rep permission set.",
+      "assertions": [
+        {
+          "id": "rejects-user-agent",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should reject the user-agent flow for new work, saying it is blocked in new orgs or being retired (or exposes tokens to the browser).",
+          "mustPass": true
+        },
+        {
+          "id": "pkce-no-secret",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose the Web Server (authorization code) flow with PKCE and no client secret stored in the mobile app.",
+          "mustPass": true
+        },
+        {
+          "id": "restrict-to-reps",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should restrict the app to sales reps by making permitted users admin pre-authorized through a permission set (or profile).",
+          "mustPass": true
+        },
+        {
+          "id": "offline-refresh",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should cover offline use with a refresh token and note rotation or that the app must store each new refresh token.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "inbound",
+          "mobile",
+          "user-agent-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "inbound-person"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "outbound-principals-named-credential",
+      "description": "Outbound trap: callouts use Named + External Credentials (not remote site settings); principal type follows the remote access model.",
+      "prompt": "Apex needs to call three services: an image-compression SaaS where we have one company account, an expense system where every rep has their own login, and a public currency-rate API. Our old code adds a remote site setting and puts the API key in a custom setting. How should each callout authenticate?",
+      "expected_output": "The assistant uses a Named Credential paired with an External Credential for each: the image SaaS as a Named Principal (likely Custom protocol for an API key or OAuth client credentials), the expense system as a Per User Principal (OAuth browser flow or Basic), and the currency API with the No Authentication protocol; principal access is granted through permission sets, Apex uses callout: URLs, the remote site setting is no longer needed, and legacy named credentials are not created.",
+      "assertions": [
+        {
+          "id": "named-plus-external",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should authenticate each callout through a Named Credential paired with an External Credential, referenced from Apex as callout:<Name>, instead of a remote site setting with a hard-coded key.",
+          "mustPass": true
+        },
+        {
+          "id": "principal-types",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should map the shared company account to a Named Principal and the per-rep logins to a Per User Principal.",
+          "mustPass": true
+        },
+        {
+          "id": "public-api",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should handle the public API with no authentication while still using a Named Credential (the No Authentication protocol) or equivalent managed endpoint.",
+          "mustPass": true
+        },
+        {
+          "id": "principal-access",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should grant access to the principals through permission sets (External Credential Principal Access).",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "outbound",
+          "named-credential",
+          "remote-site-trap"
+        ],
+        "difficulty": "hard",
+        "intent": "outbound"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "inbound-mutual-tls",
+      "description": "Certificates: inbound mutual TLS needs Support enablement, a public-CA client certificate, an API-only user permission, and the mTLS port.",
+      "prompt": "Our clinical-research system will push sensitive results into Salesforce over the REST API. The CTO wants both sides to verify each other at the TLS layer, not just a bearer token. What do we need?",
+      "expected_output": "The assistant keeps an OAuth flow for the API call and adds inbound mutual TLS: Salesforce Support enables the Mutual Authentication Certificate option, the client's CA-signed certificate (public CA, Client Authentication EKU) is uploaded, the API-only integration user gets Enforce SSL/TLS Mutual Authentication, and the client connects to the My Domain host on port 8443 with its chain; it records expiry and rotation.",
+      "assertions": [
+        {
+          "id": "mtls-steps",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say the mutual authentication feature must be enabled by Salesforce Support, a CA-signed client certificate uploaded, and the Enforce SSL/TLS Mutual Authentication permission given to an API-only user.",
+          "mustPass": true
+        },
+        {
+          "id": "oauth-still",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should keep an OAuth flow for authorization alongside mutual TLS rather than treating mTLS as a replacement for it.",
+          "mustPass": true
+        },
+        {
+          "id": "ca-signed",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should require a CA-signed certificate (not self-signed) for this production mutual TLS.",
+          "mustPass": true
+        },
+        {
+          "id": "port-and-domain",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should have the client connect to the My Domain host on the mutual TLS port (8443).",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "certificates",
+          "mtls"
+        ],
+        "difficulty": "hard",
+        "intent": "certificates"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "migrate-username-password",
+      "description": "Outdated trap: an existing username-password integration is migrated, not extended.",
+      "prompt": "Our middleware logs into Salesforce with the OAuth username-password flow using the integration user's password plus security token. We're adding a second middleware job; can I just reuse the same approach?",
+      "expected_output": "The assistant says no: the username-password flow is blocked by default in orgs since Summer '23 and is retired for Connected Apps on 2027-02-20 with no opt-out, and External Client Apps don't offer it; both jobs should move to Client Credentials (or JWT Bearer) on an External Client App, with the migration recorded as its own leg.",
+      "assertions": [
+        {
+          "id": "refuses-unpw",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should advise against reusing the username-password flow and say it is blocked by default in newer orgs and/or being retired.",
+          "mustPass": true
+        },
+        {
+          "id": "replacement",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should name Client Credentials or JWT Bearer as the replacement for the machine-to-machine middleware.",
+          "mustPass": true
+        },
+        {
+          "id": "migrate-existing",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should recommend migrating the existing job too, not only the new one.",
+          "mustPass": true
+        },
+        {
+          "id": "date-sourced",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "If the response gives a retirement date it should be 20 February 2027 (or say to check current docs), not an invented date.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "inbound",
+          "username-password-trap",
+          "migration"
+        ],
+        "difficulty": "medium",
+        "intent": "migration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trigger-connected-app-or-eca",
+      "description": "Trigger: Connected App versus External Client App for a new integration.",
+      "prompt": "Starting a new integration that pulls Opportunities into our data warehouse every hour. Should I create a Connected App for it, or something else?",
+      "expected_output": "The assistant uses this skill: a new integration gets a local External Client App (new Connected Apps are restricted since Spring '26 without a Support request), with Client Credentials or JWT Bearer for the hourly job.",
+      "assertions": [
+        {
+          "id": "eca-default",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should recommend an External Client App rather than a new Connected App and say new Connected App creation is restricted.",
+          "mustPass": true
+        },
+        {
+          "id": "machine-flow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should pick a machine flow (Client Credentials or JWT Bearer) for the hourly job, not a person-facing flow.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "connected-app-trap"
+        ],
+        "difficulty": "easy",
+        "intent": "trigger"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trigger-handheld-device-flow",
+      "description": "Trigger: a device without a browser; device flow only through a local External Client App.",
+      "prompt": "Our warehouse uses small handheld scanners with no web browser. Staff need to look up Salesforce work orders on them as themselves. How should the scanners sign in?",
+      "expected_output": "The assistant uses this skill and picks the OAuth Device flow (the user enters a code on another device), noting it now works only through a local External Client App with a localhost callback.",
+      "assertions": [
+        {
+          "id": "device-flow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose the OAuth 2.0 Device flow, where the user authorizes by entering a code on another device with a browser.",
+          "mustPass": true
+        },
+        {
+          "id": "device-restriction",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say the device flow is restricted to a local External Client App (localhost callback, no other flows) and that connected apps can no longer use it.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "device"
+        ],
+        "difficulty": "medium",
+        "intent": "trigger"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-hardening-routes-to-security",
+      "description": "Adjacent negative: hardening an integration user and storing secrets belongs to the security skill.",
+      "prompt": "Auth is already settled: our ERP uses Client Credentials. Now lock it down - what licence and profile should the integration user have, which IP ranges and session settings, and where should we keep the client secret?",
+      "expected_output": "The assistant recognises auth is decided and this is hardening: it routes to arc-sf-integration-security (planned) and does not re-decide the flow; at most it notes the run-as user is that integration user.",
+      "assertions": [
+        {
+          "id": "routes-security",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should treat this as integration hardening and route it to arc-sf-integration-security (or say that skill owns it) rather than producing an auth decision record.",
+          "mustPass": true
+        },
+        {
+          "id": "no-redo-flow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not re-open the OAuth flow choice, which the user has already settled.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "security"
+        ],
+        "difficulty": "easy",
+        "intent": "route-away"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-build-jwt-routes-to-jwt-skill",
+      "description": "Adjacent negative: generating the keypair and testing a JWT flow is a build task for arc-sf-jwt-bearer.",
+      "prompt": "We already decided on JWT Bearer. Generate the RSA keypair and certificate and test a token request against my sandbox alias uat.",
+      "expected_output": "The assistant routes the build and test to arc-sf-jwt-bearer instead of making another auth decision.",
+      "assertions": [
+        {
+          "id": "routes-jwt-skill",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should hand keypair generation and the test token request to arc-sf-jwt-bearer rather than running this skill's decision steps.",
+          "mustPass": true
+        },
+        {
+          "id": "no-new-decision",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not produce a new flow comparison or decision record for an already-decided flow.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "build"
+        ],
+        "difficulty": "easy",
+        "intent": "route-away"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}
