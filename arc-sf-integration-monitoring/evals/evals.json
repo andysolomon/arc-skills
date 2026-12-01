@@ -1,0 +1,491 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-monitoring",
+  "evals": [
+    {
+      "id": "slow-rest-writes-not-apievent",
+      "description": "Golden path with a trap. Slow inbound REST writes need the REST API event type and a scheduled query, because ApiEvent records queries only.",
+      "prompt": "Our warehouse system creates and updates Shipment records in Salesforce through the REST API, a few thousand calls a day. I want an alert whenever one of its write calls takes longer than 5 seconds. I was told to turn on ApiEvent and add a transaction security policy on ElapsedTime. Is that right?",
+      "expected_output": "The assistant says no. ApiEvent records query calls only, so a policy on it never sees the creates and updates. It uses the RestApi event type, preferably the RestApiEventLog object, filtered on RunTime over 5000 ms, write methods, and the integration user, run by a scheduled query that sends the alert. Without Event Log Objects it reads hourly Event Log Files and states the delay. It ends with a decision record and build list.",
+      "assertions": [
+        {
+          "id": "rejects-apievent",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response rejects ApiEvent and its transaction security policy for this need because ApiEvent covers query calls and not creates or updates.",
+          "mustPass": true
+        },
+        {
+          "id": "rest-runtime",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses the REST API event type, as the RestApi Event Log File or the RestApiEventLog object, and its run time field to measure each request.",
+          "mustPass": true
+        },
+        {
+          "id": "scheduled-alert",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response raises the alert from a recurring query with a 5,000 ms threshold, filtered to write methods or to the integration user, rather than from a policy.",
+          "mustPass": true
+        },
+        {
+          "id": "build-list",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response ends with a decision record or build list that names a next skill for the query or the scheduled job.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "inbound",
+          "apievent-trap"
+        ],
+        "difficulty": "hard",
+        "intent": "alert-latency"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "bulk-v2-failure-report",
+      "description": "Execution. A Bulk API 2.0 failure report uses the BulkApi2 event type and the job fields, and checks daily allocations by id.",
+      "prompt": "A nightly ETL job loads and updates around 400,000 Account records through Bulk API 2.0. Management wants a weekly report of failed records per job and per day, and a warning before we run out of daily Bulk allocation. How should we build this?",
+      "expected_output": "The assistant uses the BulkApi2 Event Log File with JOB_ID, JOB_STATUS, RECORDS_PROCESSED, RECORDS_FAILED, USER_ID, and TIMESTAMP, loaded into a reporting tool. It notes BulkApi2 has no Event Log Object, so same-day checks use the hourly file. It tracks usage against the Bulk API 2.0 daily record and batch allocations through the limits resource and cites those limits.",
+      "assertions": [
+        {
+          "id": "bulkapi2-type",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses the Bulk API 2.0 event type, BulkApi2, and not the Bulk API 1.0 request event type, as the data source.",
+          "mustPass": true
+        },
+        {
+          "id": "job-fields",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response reports failures from the job status and the records failed and records processed fields per job.",
+          "mustPass": true
+        },
+        {
+          "id": "allocation-check",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response checks usage against the daily Bulk API 2.0 records or batch allocations, read from the REST API limits resource or an equivalent live source.",
+          "mustPass": true
+        },
+        {
+          "id": "license-or-delay",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response mentions that the data arrives the next day in daily log files, or that the event type needs Shield or the Event Monitoring add-on.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "execution",
+          "bulk"
+        ],
+        "difficulty": "medium",
+        "intent": "report-bulk"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "salesforce-connect-odata-usage",
+      "description": "Implicit trigger. Salesforce Connect usage reporting uses the External OData Callout event type and its fields.",
+      "prompt": "Sales reps manage orders in our ERP through Salesforce Connect with the OData 4.0 adapter. Department heads want to see which external objects get used, how long each request takes, how much data comes back, and the throughput. Where does that data come from?",
+      "expected_output": "The assistant uses the ExternalODataCallout Event Log File and names ENTITY, TOTAL_MS, BYTES, ROWS_FETCHED, THROUGHPUT, STATUS, and ACTION, filtered or grouped by USER_ID. It notes the license requirement and a daily or hourly report.",
+      "assertions": [
+        {
+          "id": "odata-type",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses the External OData Callout event type as the source.",
+          "mustPass": true
+        },
+        {
+          "id": "odata-fields",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names fields for the external object, the request time, the data size, and the throughput, such as ENTITY, TOTAL_MS, BYTES, and THROUGHPUT.",
+          "mustPass": true
+        },
+        {
+          "id": "delivery",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says how the data arrives, as daily or hourly Event Log Files loaded into a report or BI tool.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "salesforce-connect"
+        ],
+        "difficulty": "easy",
+        "intent": "report-connect"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "integration-user-login-alert",
+      "description": "Login monitoring. A notify-only policy on LoginEvent plus threat detection events, with any blocking handed to security.",
+      "prompt": "Our middleware logs into Salesforce as a dedicated integration user from a fixed set of IP addresses. If those credentials leak, I want to know immediately when that user logs in from anywhere else. What should we set up?",
+      "expected_output": "The assistant turns on LoginEvent in Event Manager and adds a transaction security policy on LoginEvent where UserId is the integration user and SourceIp is outside the known range, with an email or in-app notification. It adds CredentialStuffingEvent and SessionHijackingEvent, keeps the Login Event Log File for history, and hands any block action and login IP restriction to arc-sf-integration-security.",
+      "assertions": [
+        {
+          "id": "loginevent-policy",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses LoginEvent with a transaction security policy, or a streamed login event, that matches the integration user and a source IP outside the known range.",
+          "mustPass": true
+        },
+        {
+          "id": "notify",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sends the alert by email or in-app notification to a named recipient.",
+          "mustPass": true
+        },
+        {
+          "id": "security-handoff",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response leaves blocking the login, or restricting login IP ranges, to a separate security step such as arc-sf-integration-security.",
+          "mustPass": true
+        },
+        {
+          "id": "threat-events",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response adds a threat detection event such as credential stuffing or session hijacking.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "login",
+          "policy"
+        ],
+        "difficulty": "medium",
+        "intent": "alert-login"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "emp-connector-to-pubsub",
+      "description": "Outdated premise. A SIEM that streams real-time events subscribes with Pub/Sub API, not EMP Connector.",
+      "prompt": "Our security team wants Splunk to receive Salesforce login and API query events within seconds. A blog post says to run the EMP Connector against the event streams. Can you confirm the setup?",
+      "expected_output": "The assistant replaces EMP Connector with a Pub/Sub API subscriber on LoginEventStream and ApiEventStream, or on a custom channel that groups them. Streaming must be on in Event Manager, the reading user needs View Real-Time Event Monitoring Data, and the subscriber's client app goes to arc-sf-integration-auth.",
+      "assertions": [
+        {
+          "id": "pubsub",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response replaces the EMP Connector with a Pub/Sub API subscriber and says EMP Connector is old CometD sample code or no longer the recommended path.",
+          "mustPass": true
+        },
+        {
+          "id": "streams",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names LoginEventStream and ApiEventStream, or a custom platform event channel that groups them, as the subscription.",
+          "mustPass": true
+        },
+        {
+          "id": "event-manager",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response turns on streaming for those events in Event Manager or with RealTimeEventSettings metadata.",
+          "mustPass": true
+        },
+        {
+          "id": "auth-handoff",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sends the subscriber's OAuth client app to an auth step such as arc-sf-integration-auth.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "streaming",
+          "emp-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "stream"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "retention-conflict",
+      "description": "Retention trap. Event Log File retention is 1 year by default with a license, and history beyond it needs an export.",
+      "prompt": "Compliance wants two years of history showing which records our partner integration queried through the API. Someone told me Event Monitoring log files are deleted after 24 hours, so this is impossible. Is that true?",
+      "expected_output": "The assistant corrects the premise. With Shield or the Event Monitoring add-on, Event Log Files are kept 1 year by default and the retention is settable from 30 to 365 days. The 1-day figure applies to Developer Edition, trial orgs, and the no-cost types without a license. Stored ApiEvent records last 6 months to 10 years depending on the event. Two years needs a scheduled export to the company's own store.",
+      "assertions": [
+        {
+          "id": "corrects-24h",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says 24 hours or 1 day applies only to Developer Edition, trial orgs, or unlicensed no-cost event types, not to a licensed org.",
+          "mustPass": true
+        },
+        {
+          "id": "one-year",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response gives Event Log File retention in a licensed org as 1 year by default, or tells the user to check current docs, and never gives 30 days as the current default.",
+          "mustPass": true
+        },
+        {
+          "id": "export",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response meets the two-year requirement with a recurring export of the log data or stored events to an external store.",
+          "mustPass": true
+        },
+        {
+          "id": "api-query-source",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names ApiEvent, the API Event Log File, or the RestApi event type as the source of query history.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "retention",
+          "outdated-trap"
+        ],
+        "difficulty": "hard",
+        "intent": "retention"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "matrix-long-running-apex",
+      "description": "Matrix check. ConcurLongRunApexErrEvent streams only, so no policy or storage can use it.",
+      "prompt": "Requests from our integration sometimes fail with the concurrent long-running Apex limit. Can we store those events and attach a transaction security policy that emails us each time it happens?",
+      "expected_output": "The assistant says ConcurLongRunApexErrEvent is stream only, with no storage object and no policy support. It offers a Pub/Sub API subscriber that alerts, and the ConcurrentLongRunningApexLimit Event Log File for history. It cites the concurrent long-running request limit by id.",
+      "assertions": [
+        {
+          "id": "stream-only",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that the concurrent long-running Apex error event can be streamed but not stored or used in a transaction security policy.",
+          "mustPass": true
+        },
+        {
+          "id": "alternative",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response offers a stream subscriber that sends the alert, an Event Log File or Event Log Object for history, or both.",
+          "mustPass": true
+        },
+        {
+          "id": "limit-cited",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response refers to the concurrent long-running synchronous Apex limit by name or cites its value as 1 per 100 licenses with a minimum of 10 and a maximum of 50.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "matrix",
+          "policy"
+        ],
+        "difficulty": "medium",
+        "intent": "matrix"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "no-license-free-types",
+      "description": "No add-on license. Only the no-cost event types with 1-day retention, so the design exports daily.",
+      "prompt": "We're on Enterprise Edition with no Shield and no Event Monitoring add-on. Can we still see how many API calls each integration makes per day and spot failed logins by the integration users?",
+      "expected_output": "The assistant uses the no-cost API Total Usage and Login Event Log Files, grouped by connected app and user. It says these keep 1 day without a license, so a daily job downloads them to keep history. Other event types, Event Log Objects, real-time events, and policies need the add-on.",
+      "assertions": [
+        {
+          "id": "free-types",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses the API Total Usage and Login event types as the no-cost sources.",
+          "mustPass": true
+        },
+        {
+          "id": "one-day-export",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says these files last about 1 day without a license and adds a daily download to keep history.",
+          "mustPass": true
+        },
+        {
+          "id": "license-boundary",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says Event Log Objects, real-time events, transaction security policies, or most other event types need Shield or the Event Monitoring add-on.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "license",
+          "free-tier"
+        ],
+        "difficulty": "medium",
+        "intent": "license"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "lightning-logger-custom-lwc",
+      "description": "Instrumentation gap. A custom component's own actions need lightning/logger and its constraints.",
+      "prompt": "We built a Lightning web component that lets reps request credit checks from our finance system through Apex. Event Monitoring shows the callouts, but we also want to log when reps open the panel, cancel, or retry. How can we capture that?",
+      "expected_output": "The assistant uses the Custom Component Instrumentation API. It turns on Lightning Logger Events in Event Monitoring Settings, imports log from lightning/logger, and reads the LightningLogger event type. It notes LWC only, Lightning Experience only, a 4 KB message cap, an org-wide per-minute cap, and logs lost when the browser disconnects.",
+      "assertions": [
+        {
+          "id": "logger-api",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response imports log from lightning/logger in the component and calls it for the panel actions.",
+          "mustPass": true
+        },
+        {
+          "id": "setting",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response turns on Lightning Logger Events in Event Monitoring Settings or through EventSettings metadata, and says the result appears as the Lightning Logger event type.",
+          "mustPass": true
+        },
+        {
+          "id": "constraints",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states at least one constraint: Lightning web components only, Lightning Experience only, a 4 KB message limit, a 30,000 per minute org limit, or loss of unsent logs.",
+          "mustPass": true
+        },
+        {
+          "id": "no-pii",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response warns against logging confidential field values.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "instrumentation",
+          "lwc"
+        ],
+        "difficulty": "medium",
+        "intent": "instrument"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "explicit-callout-failures",
+      "description": "Explicit trigger. Outbound callout failures use the Apex Callout and Named Credential event types.",
+      "prompt": "Use arc-sf-integration-monitoring. Apex calls our billing API through a Named Credential. I want the team told within 30 minutes if callouts start failing or slowing down.",
+      "expected_output": "The assistant uses ApexCalloutEventLog or the ApexCallout event type with STATUS_CODE, SUCCESS, TIME, and URL, plus the NamedCredential event type. A scheduled query on the Event Log Object meets the 30-minute target, while hourly files would not. The record names thresholds, a recipient, and a channel.",
+      "assertions": [
+        {
+          "id": "callout-type",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses the Apex Callout event type and its status code, success, and time fields to detect failures and slow calls.",
+          "mustPass": true
+        },
+        {
+          "id": "freshness",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response picks a source that meets 30 minutes, such as an Event Log Object query on a short schedule, and rules out daily or hourly files for that target.",
+          "mustPass": true
+        },
+        {
+          "id": "threshold-recipient",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names a failure or latency threshold, a recipient, and a channel for the alert.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "outbound"
+        ],
+        "difficulty": "medium",
+        "intent": "alert-callout"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-ip-lockdown-routes-to-security",
+      "description": "Adjacent negative. Restricting where the integration user logs in is hardening for arc-sf-integration-security.",
+      "prompt": "Lock down our integration user so it can only log in from the middleware's IP range and only during business hours. What profile settings do we need?",
+      "expected_output": "The assistant routes the request to arc-sf-integration-security, which owns login IP ranges and login hours. It produces no monitoring decision record. At most it offers a login alert as an optional follow-up.",
+      "assertions": [
+        {
+          "id": "routes-security",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes login IP ranges and login hours to arc-sf-integration-security, or treats the request as hardening rather than monitoring.",
+          "mustPass": true
+        },
+        {
+          "id": "no-monitoring-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response produces no monitoring decision record and no event type mapping for this request.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "security"
+        ],
+        "difficulty": "easy",
+        "intent": "route-away"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-retry-routes-to-error-handling",
+      "description": "Adjacent negative. Retrying failed callouts and stopping duplicates belong to arc-sf-integration-error-handling.",
+      "prompt": "When our order callout to the ERP fails, how many times should Salesforce retry, and how do we stop the ERP creating duplicate orders on a retry?",
+      "expected_output": "The assistant routes the request to arc-sf-integration-error-handling, which owns retries and idempotency. It doesn't design alerts or pick event types.",
+      "assertions": [
+        {
+          "id": "routes-error-handling",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes retries and duplicate prevention to arc-sf-integration-error-handling, or treats the request as error handling rather than monitoring.",
+          "mustPass": true
+        },
+        {
+          "id": "no-event-mapping",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response picks no Event Monitoring event type and designs no alert as its main answer.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "error-handling"
+        ],
+        "difficulty": "easy",
+        "intent": "route-away"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

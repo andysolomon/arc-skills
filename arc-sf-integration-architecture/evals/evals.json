@@ -1,0 +1,341 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-architecture",
+  "evals": [
+    {
+      "id": "erp-end-to-end",
+      "description": "Golden path. A new ERP integration with orders, prices, and nightly product sync runs every sibling in order and ends with one build list.",
+      "prompt": "Design the integration between our Salesforce org and NetSuite. Reps need live prices on the quote page, orders go to NetSuite when an opportunity closes, and about 40,000 products sync every night. It goes to production next quarter.",
+      "expected_output": "The assistant uses this skill. It plans the run, runs requirements, pattern, auth, security, scale, error-handling, and monitoring in that order, and joins the records into one design document with one flow table and one merged build list.",
+      "assertions": [
+        {
+          "id": "runs-siblings-in-order",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response works through requirements, then the integration pattern, then auth, then the security, scale, error-handling, and monitoring decisions, in that order.",
+          "mustPass": true
+        },
+        {
+          "id": "one-mechanism-per-flow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response gives each of the three flows, live prices, closed orders, and the nightly product sync, exactly one pattern and one mechanism.",
+          "mustPass": true
+        },
+        {
+          "id": "merged-build-list",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response ends with a single build list in which each row names one build skill, such as integration-connectivity-generate or arc-salesforce-engineering.",
+          "mustPass": true
+        },
+        {
+          "id": "next-skill",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the first build skill to run.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "end-to-end"
+        ],
+        "difficulty": "medium",
+        "intent": "design-integration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "explicit-invocation",
+      "description": "Explicit trigger. The user names the skill.",
+      "prompt": "Use arc-sf-integration-architecture to plan how our HR system (Workday) feeds new hires into Salesforce as users and contacts.",
+      "expected_output": "The assistant uses this skill, plans which siblings run, and starts with requirements.",
+      "assertions": [
+        {
+          "id": "plans-run",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response lists which arc-sf-integration skills it will run and gives a reason for any it skips.",
+          "mustPass": true
+        },
+        {
+          "id": "starts-with-requirements",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response starts by gathering requirements, such as the trigger, the volume of new hires, and which system owns each field, before choosing a pattern.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "explicit"
+        ],
+        "difficulty": "medium",
+        "intent": "design-integration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "skip-with-reason",
+      "description": "A one-time watched data load skips error-handling and monitoring with a stated reason.",
+      "prompt": "We're migrating 3 million legacy cases into Salesforce once, over a weekend, with an admin watching the whole time. Plan the integration side of it.",
+      "expected_output": "The assistant runs requirements, pattern, and scale, considers security for the case data, and skips error-handling and monitoring because the load is one-time and watched. The plan uses Bulk API 2.0.",
+      "assertions": [
+        {
+          "id": "skips-with-reason",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response skips error-handling and monitoring, or treats them as minimal, and says the reason is that the load runs once with someone watching.",
+          "mustPass": true
+        },
+        {
+          "id": "runs-scale",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sizes the load with the scale decision and uses Bulk API 2.0 for the 3 million cases.",
+          "mustPass": true
+        },
+        {
+          "id": "no-realtime-design",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not design ongoing alerts or retry infrastructure for a one-time load.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "skip",
+          "ldv"
+        ],
+        "difficulty": "medium",
+        "intent": "design-integration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "scale-loops-back-to-pattern",
+      "description": "A loop-back. Volume forces a mechanism change, and the pattern decision is rerun for that flow.",
+      "prompt": "Design the sync from our billing platform into Salesforce. Billing wants to call a Salesforce REST endpoint for every invoice, and on month end that's about 600,000 invoices in a few hours.",
+      "expected_output": "The assistant runs pattern, which may first pick Remote Call-In over REST. Scale then shows that month-end volume needs Bulk API 2.0. The assistant goes back to pattern for that flow, records the loop-back, rechecks auth and security for that flow, and updates error-handling and monitoring to match.",
+      "assertions": [
+        {
+          "id": "switches-to-bulk",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response moves the month-end invoice load to Bulk API 2.0 instead of one REST call per invoice.",
+          "mustPass": true
+        },
+        {
+          "id": "records-loop-back",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says the volume finding changed the earlier mechanism choice and that the pattern decision for that flow was revisited.",
+          "mustPass": true
+        },
+        {
+          "id": "consistent-records",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The final design shows one mechanism for the invoice flow, and the error handling for it fits Bulk API 2.0, such as failed-record results, rather than per-call REST retries.",
+          "mustPass": true
+        },
+        {
+          "id": "revalidates-auth-security",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "After the switch to Bulk API 2.0, the response rechecks the auth and security decisions for the invoice flow, such as the client credential, the integration user, and its permissions, even if they stay the same.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "loop-back",
+          "scale"
+        ],
+        "difficulty": "medium",
+        "intent": "design-integration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "security-rules-out-connect",
+      "description": "A loop-back. Encrypted fields rule out Salesforce Connect, so pattern picks another mechanism.",
+      "prompt": "We want to show patient medication records from our clinical system inside Salesforce. Compliance requires Shield Platform Encryption on anything health related that Salesforce displays. Design the whole thing.",
+      "expected_output": "The assistant runs requirements and pattern, which may consider Salesforce Connect. Security finds that external objects can't use Shield encryption, and the assistant goes back to pattern for a mechanism that keeps encrypted data in Salesforce or keeps it out.",
+      "assertions": [
+        {
+          "id": "flags-connect-encryption",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that Salesforce Connect external objects can't be encrypted with Shield Platform Encryption.",
+          "mustPass": true
+        },
+        {
+          "id": "changes-mechanism",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The final design does not rely on Salesforce Connect for fields that must be encrypted, and names the mechanism that replaces it.",
+          "mustPass": true
+        },
+        {
+          "id": "loop-back-noted",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records that the security decision sent the flow back to the pattern decision.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "loop-back",
+          "security"
+        ],
+        "difficulty": "medium",
+        "intent": "design-integration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "review-existing-landscape",
+      "description": "Review of an existing integration with outdated pieces.",
+      "prompt": "Review our Salesforce integrations end to end. We have Workflow Rules sending outbound messages to SAP, a middleware user logging in with username and password, and a PushTopic feeding a dashboard. What should the target design be?",
+      "expected_output": "The assistant runs requirements as an audit, flags the three retired mechanisms, and produces a target design: Flow instead of Workflow Rules, an OAuth flow such as JWT Bearer or Client Credentials instead of username-password, and CDC or platform events with Pub/Sub API instead of PushTopic.",
+      "assertions": [
+        {
+          "id": "flags-retired",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response flags Workflow Rules, the username-password login, and PushTopic as retired or blocked mechanisms that need replacing.",
+          "mustPass": true
+        },
+        {
+          "id": "replacements",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response replaces them with Flow, a current OAuth flow such as JWT Bearer or Client Credentials, and CDC or platform events with a Pub/Sub API subscriber.",
+          "mustPass": true
+        },
+        {
+          "id": "one-document",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response presents the target as one design with a merged build list rather than three separate answers.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "review",
+          "outdated"
+        ],
+        "difficulty": "medium",
+        "intent": "review-integration"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-single-oauth-question",
+      "description": "Adjacent negative. One auth question belongs to arc-sf-integration-auth directly.",
+      "prompt": "Which OAuth flow should a nightly Python job use to read Salesforce accounts?",
+      "expected_output": "The assistant answers through arc-sf-integration-auth, or routes to it, without running the whole chain of seven skills.",
+      "assertions": [
+        {
+          "id": "routes-to-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response handles this as a single auth decision through arc-sf-integration-auth and picks a flow such as Client Credentials or JWT Bearer.",
+          "mustPass": true
+        },
+        {
+          "id": "no-full-chain",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not produce a full design document with requirements, scale, error-handling, and monitoring sections.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "routing"
+        ],
+        "difficulty": "medium",
+        "intent": "single-decision"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-build-request",
+      "description": "Adjacent negative. Writing the callout code is build work.",
+      "prompt": "Write the Apex class and Named Credential metadata that call our shipping API.",
+      "expected_output": "The assistant routes the build to arc-salesforce-engineering and integration-connectivity-generate instead of running the design chain.",
+      "assertions": [
+        {
+          "id": "routes-to-build",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the work to a build skill such as arc-salesforce-engineering or integration-connectivity-generate.",
+          "mustPass": true
+        },
+        {
+          "id": "no-design-chain",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not run the seven design decisions before writing code that the user asked for directly.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "build"
+        ],
+        "difficulty": "medium",
+        "intent": "build"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "missing-requirement-loops-to-requirements",
+      "description": "A later skill finds a contradiction and goes back to requirements.",
+      "prompt": "Design how orders flow from Salesforce to our warehouse system. Orders must reach the warehouse within 2 seconds, and the warehouse only accepts a CSV file over SFTP once an hour.",
+      "expected_output": "The assistant notices that the 2-second target contradicts an hourly file drop. It records the conflict, goes back to requirements, and writes it as an open question or a stated assumption instead of designing both.",
+      "assertions": [
+        {
+          "id": "spots-conflict",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response identifies that a 2-second delivery target can't be met by an hourly CSV file over SFTP.",
+          "mustPass": true
+        },
+        {
+          "id": "open-question",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response writes the conflict as an open question for the user or a stated assumption, and names what it blocks.",
+          "mustPass": true
+        },
+        {
+          "id": "no-double-design",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not give the order flow two mechanisms.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge",
+          "contradiction"
+        ],
+        "difficulty": "medium",
+        "intent": "design-integration"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

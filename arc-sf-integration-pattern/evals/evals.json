@@ -1,0 +1,550 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-pattern",
+  "evals": [
+    {
+      "id": "erp-order-request-reply",
+      "description": "Golden path. A rep needs the ERP order number on screen at once, so the answer is Request and Reply through an Apex callout from the LWC's controller, with a Named Credential and a build list.",
+      "prompt": "When a rep marks an opportunity Closed Won in our custom LWC, we need to create a sales order in our ERP and show the ERP order number to the rep before they leave the page. The ERP has a REST API but no OpenAPI spec. We have Apex developers. How should we design this?",
+      "expected_output": "The assistant picks Request and Reply. It chooses a synchronous Apex HTTP callout from the LWC's Apex controller through a Named Credential, and rules out External Services because the ERP has no OpenAPI spec. It places the callout before any DML and sets a timeout against the limits table. It ends with a decision record and a build list that names integration-connectivity-generate, arc-salesforce-engineering, and arc-sf-integration-auth.",
+      "assertions": [
+        {
+          "id": "pattern-request-reply",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses the synchronous Request and Reply pattern because the rep must see the ERP order number before leaving the page.",
+          "mustPass": true
+        },
+        {
+          "id": "apex-callout-not-external-services",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses an Apex HTTP callout from the LWC's Apex controller and rejects External Services because the ERP has no OpenAPI spec.",
+          "mustPass": true
+        },
+        {
+          "id": "named-credential",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the callout through a Named Credential backed by an External Credential, not a remote site setting with a stored secret.",
+          "mustPass": true
+        },
+        {
+          "id": "callout-before-dml",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response places the callout before any DML in the same transaction, moves the callout to async Apex, or otherwise addresses transaction ordering.",
+          "mustPass": false
+        },
+        {
+          "id": "build-list-with-skills",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response ends with a list of components to build and pairs each component with the skill or team that builds it.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "outbound",
+          "request-reply"
+        ],
+        "difficulty": "medium",
+        "intent": "pick-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "soap-erp-fire-forget-flow",
+      "description": "Fire and Forget to a SOAP ERP with no developers. The answer is an outbound message from a record-triggered flow, not a Workflow Rule.",
+      "prompt": "Whenever an account's Rating changes in Salesforce, our SOAP-based ERP needs the new value. Nobody should wait for the ERP. We only have admins, no developers. The training material I have says to use a workflow rule with an outbound message. Is that still right?",
+      "expected_output": "The assistant picks Fire and Forget with an outbound message sent from a record-triggered flow, because Workflow Rules are retired. It describes the ERP's SOAP listener, built from the generated WSDL, which acknowledges each message and deduplicates. It mentions the Send Outbound Messages permission and the retry behaviour. It offers platform events as the alternative if the ERP can subscribe.",
+      "assertions": [
+        {
+          "id": "fire-and-forget",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response classifies the flow as asynchronous Fire and Forget, with no user waiting for the ERP.",
+          "mustPass": true
+        },
+        {
+          "id": "flow-not-workflow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sends the outbound message from a record-triggered flow and states that Workflow Rules are retired or no longer the current tool.",
+          "mustPass": true
+        },
+        {
+          "id": "listener-contract",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response requires the ERP to host a SOAP listener built from the WSDL that Salesforce generates. The listener returns an acknowledgement and deduplicates repeated messages.",
+          "mustPass": true
+        },
+        {
+          "id": "no-apex",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The proposed design needs no Apex, which matches the admins-only constraint.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "outbound",
+          "fire-and-forget",
+          "workflow-trap"
+        ],
+        "difficulty": "easy",
+        "intent": "pick-mechanism"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "deletes-not-outbound-message",
+      "description": "Outdated-design trap. Older training material sends deletes by outbound message, but outbound messages fire only on create and update.",
+      "prompt": "Orders created, updated or deleted in Salesforce must show up in our BI system, which accepts SOAP. We have no developers to write triggers. My plan: one record-triggered flow for create/update and one for delete, each sending an outbound message. Can you confirm the design?",
+      "expected_output": "The assistant keeps the outbound message for creates and updates. It rejects the delete half of the plan because outbound messages fire only on create and update. It replaces that half with Change Data Capture delete events or a platform event published on delete, and states what the BI system must run to receive them.",
+      "assertions": [
+        {
+          "id": "rejects-delete-outbound",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that a record deletion can't send an outbound message, so the planned delete flow fails.",
+          "mustPass": true
+        },
+        {
+          "id": "delete-alternative",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response carries deletes with Change Data Capture delete events or with a platform event published when the order is deleted.",
+          "mustPass": true
+        },
+        {
+          "id": "remote-capability",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names what the BI system must run to receive the alternative, such as a Pub/Sub API subscriber or middleware.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "outbound",
+          "deletes",
+          "outbound-delete-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "fix-outdated-design"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "bulk-load-2-5m-accounts",
+      "description": "Batch Data Synchronization with Bulk API 2.0. The trap quotes Bulk API 1.0 batch limits as Bulk API 2.0 limits.",
+      "prompt": "We need to migrate 2.5 million account records from our ERP into Salesforce, then send new and changed accounts every night. Our admin only knows the Data Import Wizard. We need good throughput, progress monitoring, and a way to reprocess failed rows. I read Bulk API 2.0 is limited to 10,000 records per batch and 15,000 batches a day, is that a problem?",
+      "expected_output": "The assistant picks Batch Data Synchronization, an initial load plus a nightly delta, through Bulk API 2.0 ingest jobs keyed on an External ID. It explains that the Data Import Wizard is too small for this volume. It corrects the per-batch figure as a Bulk API 1.0 limit, because Bulk API 2.0 creates batches itself and is bounded by records per 24 hours and upload size from the limits table. It describes the job flow, including the download of failed rows.",
+      "assertions": [
+        {
+          "id": "bulk-v2",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends Bulk API 2.0 ingest jobs for the initial load and the nightly delta, and rules out the Data Import Wizard for 2.5 million records.",
+          "mustPass": true
+        },
+        {
+          "id": "corrects-batch-limit",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response attributes the 10,000-records-per-batch limit to Bulk API 1.0, says Bulk API 2.0 creates batches itself, and checks 2.5 million records against the Bulk API 2.0 limit on records per rolling 24 hours.",
+          "mustPass": true
+        },
+        {
+          "id": "failed-rows",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response describes monitoring the job and downloading failed and unprocessed records to fix and resubmit them.",
+          "mustPass": true
+        },
+        {
+          "id": "external-id-upsert",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keys the loads on an External ID field with upsert, so a rerun creates no duplicates.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "inbound",
+          "batch-sync",
+          "bulk-v1-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "pick-api"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "sap-cannot-expose-endpoint-cdc",
+      "description": "The remote system can't expose an endpoint. The answer is CDC with a Pub/Sub API subscriber, not CometD or EMP Connector.",
+      "prompt": "When an account's phone, email or mailing address changes in Salesforce, SAP needs the change as soon as possible. SAP can't expose any REST or SOAP endpoint, but our SAP team can write a Java client. Someone suggested EMP Connector. What should we do?",
+      "expected_output": "The assistant picks Change Data Capture on Account, or a filtered custom channel, with SAP's Java client subscribing through Pub/Sub API. It explains that EMP Connector and CometD are deprecated or legacy for new subscribers. It mentions replay within the retention window and the event delivery allocation. Its build list includes the CDC configuration, the subscriber client app, and the integration user.",
+      "assertions": [
+        {
+          "id": "cdc",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses Change Data Capture on Account, optionally through a custom channel with enrichment or a filter, so SAP needs no inbound endpoint.",
+          "mustPass": true
+        },
+        {
+          "id": "pubsub-not-emp",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response has the Java client subscribe through Pub/Sub API and rejects EMP Connector and CometD for new subscribers as deprecated or not recommended.",
+          "mustPass": true
+        },
+        {
+          "id": "replay-and-allocation",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response covers replay ID storage for catch-up within the event retention window, or the event delivery allocation, and states the numeric value it relies on.",
+          "mustPass": false
+        },
+        {
+          "id": "cdc-build-skill",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The build list routes the CDC setup to integration-eventing-cdc-configure or an equivalent CDC configuration step, and routes the subscriber's OAuth client to the auth skill or to connected-app configuration.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "events",
+          "cdc",
+          "cometd-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "pick-mechanism"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "performance-reviews-virtualization",
+      "description": "Data Virtualization with Salesforce Connect. Restriction rules can limit rows per user on OData and cross-org external objects.",
+      "prompt": "Our workforce management system holds millions of performance reviews. Executives want to see them on the employee's page in Salesforce, report on them and comment in Chatter, but we don't want to copy the data into Salesforce. Only each employee's management chain should see their reviews. What's the right integration?",
+      "expected_output": "The assistant picks Data Virtualization with Salesforce Connect. It states that the remote system must expose OData 2.0 or 4.0, or else a custom adapter is needed. It notes that reporting on external objects is limited and that Chatter feeds can be enabled. It limits rows per user with restriction rules on OData external objects, because sharing rules and org-wide defaults don't apply. It falls back to a filtered Apex callout in an LWC only if the custom adapter is required.",
+      "assertions": [
+        {
+          "id": "data-virtualization",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses Data Virtualization with Salesforce Connect and external objects instead of copying the reviews into Salesforce.",
+          "mustPass": true
+        },
+        {
+          "id": "odata-requirement",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response requires the workforce system to expose an OData 2.0 or 4.0 endpoint, or else calls for a custom adapter built with the Apex Connector Framework.",
+          "mustPass": true
+        },
+        {
+          "id": "row-visibility",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that sharing rules and org-wide defaults don't apply to external objects, and limits rows per user with restriction rules on OData or cross-org external objects or with a filtered callout.",
+          "mustPass": true
+        },
+        {
+          "id": "reporting-caveat",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response notes that Salesforce supports reports on external objects, with limits.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "virtualization",
+          "salesforce-connect"
+        ],
+        "difficulty": "hard",
+        "intent": "pick-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "payment-ui-update-empapi",
+      "description": "UI Update from Data Changes. The answer is a platform event plus lightning/empApi, not PushTopic.",
+      "prompt": "Agents work cases in a custom LWC. When our payment app confirms a payment, the agent's open case page should show it immediately without refreshing. Our old design used a PushTopic. What should we use now?",
+      "expected_output": "The assistant picks UI Update from Data Changes. The payment app publishes a high-volume platform event through the REST API or Pub/Sub API, and the LWC subscribes with lightning/empApi and shows a toast. The assistant calls PushTopic legacy. It says delivery and ordering aren't guaranteed and that each subscribed user counts toward event delivery.",
+      "assertions": [
+        {
+          "id": "ui-update-pattern",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the UI Update from Data Changes pattern, with a push to the open LWC.",
+          "mustPass": true
+        },
+        {
+          "id": "pe-empapi",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response has the payment app publish a platform event and the LWC subscribe through lightning/empApi.",
+          "mustPass": true
+        },
+        {
+          "id": "pushtopic-legacy",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response calls PushTopic legacy and rejects it for new work.",
+          "mustPass": true
+        },
+        {
+          "id": "delivery-caveat",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response notes that delivery to the page isn't guaranteed, so the page still loads current data, or that each empApi subscriber consumes the event delivery allocation.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "events",
+          "ui-update",
+          "pushtopic-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "pick-mechanism"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "response-too-big-limits",
+      "description": "Limits check. A synchronous callout response exceeds the synchronous size cap, and the workaround and its trade-off come from the limits table.",
+      "prompt": "Our LWC needs one employee's details from the ERP, but the ERP's only endpoint returns all employees as one JSON document, about 9 MB. We call it synchronously from Apex today and it fails. How do we fix the design?",
+      "expected_output": "The assistant names the 6 MB synchronous callout response limit as the cause. It first asks for a filtered or paged ERP endpoint. Otherwise it moves the callout to async Apex, with its 12 MB limit, and pushes the one employee's data to the LWC with a platform event under the 1 MB event size. It names the trade-off of near-real-time delivery.",
+      "assertions": [
+        {
+          "id": "names-limit",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the 6 MB synchronous Apex callout response size limit as the reason the call fails.",
+          "mustPass": true
+        },
+        {
+          "id": "filter-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends a filtered or per-employee ERP endpoint as the first fix.",
+          "mustPass": false
+        },
+        {
+          "id": "async-plus-event",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response moves the callout to asynchronous Apex, with its 12 MB limit, and returns the one employee's data to the LWC, for example with a platform event within the 1 MB message size.",
+          "mustPass": true
+        },
+        {
+          "id": "trade-off",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states the trade-off of the async workaround. The user gets the result in near real time instead of in the same request.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "limits",
+          "callout"
+        ],
+        "difficulty": "hard",
+        "intent": "limits-check"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trigger-vague-netsuite",
+      "description": "Trigger case. A vague integration request starts this skill's questions instead of code.",
+      "prompt": "We're connecting Salesforce to NetSuite for invoices. What's the best integration approach?",
+      "expected_output": "The assistant treats the request as a pattern decision. It asks, or states assumptions, about who starts each flow, whether anyone waits, volumes, whether invoices must live in Salesforce, and what NetSuite exposes. Then it proposes a pattern and a mechanism for each flow, with a provisional build list.",
+      "assertions": [
+        {
+          "id": "asks-key-questions",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response asks about, or states assumptions for, the initiator, the sync or async need, volume and frequency, and whether invoice data must be stored in Salesforce or can stay in NetSuite.",
+          "mustPass": true
+        },
+        {
+          "id": "pattern-per-flow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names an integration pattern for each assumed flow, such as Remote Call-In, Batch Data Synchronization, or Data Virtualization.",
+          "mustPass": true
+        },
+        {
+          "id": "no-premature-code",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response writes no Apex, Flow, or metadata.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "routing"
+        ],
+        "difficulty": "easy",
+        "intent": "trigger-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trigger-hr-push-username-password",
+      "description": "Trigger plus outdated trap. The design is Remote Call-In, the vendor proposes username-password login, and the skill hands the auth flow to the auth skill.",
+      "prompt": "Our HR system should update Salesforce User records whenever an employee's details change, and get an immediate success or failure back. The HR vendor says their connector will log in to the REST API with a username and password. Which Salesforce API and approach should we use?",
+      "expected_output": "The assistant picks Remote Call-In with the REST API, with upsert by External ID and with sObject Collections or Composite for several records. It rejects username-password login as blocked or retiring and hands the OAuth flow choice to arc-sf-integration-auth. Its build list includes the External Client App, the integration user, and the permission set.",
+      "assertions": [
+        {
+          "id": "remote-call-in-rest",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses Remote Call-In through the REST API for its synchronous, immediate result, optionally with upsert by External ID.",
+          "mustPass": true
+        },
+        {
+          "id": "rejects-username-password",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response rejects the username-password OAuth flow as blocked by default or retiring, and requires a supported OAuth flow.",
+          "mustPass": true
+        },
+        {
+          "id": "hands-auth-to-sibling",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the detailed OAuth flow and client app decision to arc-sf-integration-auth, or flags it as the auth decision, without designing it in depth.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "inbound",
+          "username-password-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "trigger-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-oauth-flow-only",
+      "description": "Adjacent negative. Choosing an OAuth flow for a REST integration that already exists belongs to arc-sf-integration-auth.",
+      "prompt": "Our Node.js backend already calls the Salesforce REST API. Should it use the JWT bearer flow or the client credentials flow, and should that be a Connected App or an External Client App?",
+      "expected_output": "The assistant recognises an authentication decision and routes it to arc-sf-integration-auth, and to arc-sf-jwt-bearer for JWT testing. It produces no integration pattern decision record.",
+      "assertions": [
+        {
+          "id": "routes-to-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the question to the arc-sf-integration-auth skill or answers it as an authentication question, not as an integration pattern choice.",
+          "mustPass": true
+        },
+        {
+          "id": "no-pattern-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response produces no integration pattern decision record and doesn't reopen the REST API choice.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "auth"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-auth"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-build-callout-class",
+      "description": "Adjacent negative. Writing the callout code for a decided design belongs to the build skills.",
+      "prompt": "We've already decided on a synchronous Apex REST callout through the ERP_API named credential. Please write the Apex service class and its test with HttpCalloutMock.",
+      "expected_output": "The assistant recognises a build request for a decided design. It routes the request to arc-salesforce-engineering or to the sf-skills integration-connectivity-generate skill instead of rerunning the pattern decision.",
+      "assertions": [
+        {
+          "id": "routes-to-build",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the work to arc-salesforce-engineering or integration-connectivity-generate, or proceeds as a build task, and runs no pattern selection.",
+          "mustPass": true
+        },
+        {
+          "id": "no-redecide",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response doesn't reopen the choice of integration pattern or mechanism.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "build"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-build"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "apex-rest-access-enforcement",
+      "description": "A custom Apex REST service for a call-in. Apex doesn't enforce the integration user's access by default, so the design must.",
+      "prompt": "We're designing the order call-in to Salesforce. Our pricing engine is an existing Apex class, so the order system will call a custom Apex REST service that prices the order, creates the Order and its lines, and updates the Account in one transaction. It signs in as a locked-down integration user. Check this choice of API and tell us what we need to get right.",
+      "expected_output": "The assistant keeps the custom Apex REST service, because the call runs existing Apex pricing logic before commit across several objects in one transaction. It warns that custom Apex services run in system mode by default, so the integration user's object, field, and sharing access applies only if the class is declared with sharing and runs its queries and DML in user mode. It keys the upsert on an External ID.",
+      "assertions": [
+        {
+          "id": "apex-service",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response accepts a custom Apex REST service (`@RestResource`) for the order call because the pricing logic is Apex, and keeps the order, lines, and account update in one transaction.",
+          "mustPass": true
+        },
+        {
+          "id": "apex-not-enforced",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says a custom Apex service does not by default enforce the integration user's object permissions, field-level security, or sharing, and requires explicit enforcement such as `with sharing` plus `WITH USER_MODE` or `AccessLevel.USER_MODE`.",
+          "mustPass": true
+        },
+        {
+          "id": "external-id",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keys the order write on an External ID so retries don't create duplicates.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "call-in",
+          "apex",
+          "access"
+        ],
+        "difficulty": "medium",
+        "intent": "pick-api"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-docs-fetch",
+  "evals": [
+    {
+      "id": "fetch-pubsub-guide",
+      "description": "Golden path. A whole doc set is fetched through the preview browser, slowly, and unpacked.",
+      "prompt": "Download the current Pub/Sub API developer guide so you can check our skill against it.",
+      "expected_output": "The assistant opens a preview tab on developer.salesforce.com, runs fetch-dev-docs.js with the pub-sub-api set from llms-event-bus.txt, polls until done, unpacks the downloads with unpack.py, and reports the cache path and page count.",
+      "assertions": [
+        {
+          "id": "uses-preview-browser",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response fetches the pages from inside a T3 preview browser tab on developer.salesforce.com, not with curl or a web-fetch tool.",
+          "mustPass": true
+        },
+        {
+          "id": "uses-llms-index",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response finds the pages through the llms-event-bus.txt index or the pub-sub-api doc set.",
+          "mustPass": true
+        },
+        {
+          "id": "sequential",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response fetches one page at a time with a delay of about 2 seconds or more.",
+          "mustPass": true
+        },
+        {
+          "id": "unpacks",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response unpacks the downloaded batches into a local cache and reports where it is.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "fetch-docs"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "403-on-webfetch",
+      "description": "Trigger. A 403 from a Salesforce docs URL leads to this skill.",
+      "prompt": "WebFetch keeps returning 403 for https://developer.salesforce.com/docs/platform/api-rest/guide/intro-what-is-rest-api.html. Can you read it some other way?",
+      "expected_output": "The assistant explains that the docs host blocks automated fetches and uses the preview browser to read the page, without retrying WebFetch.",
+      "assertions": [
+        {
+          "id": "no-retry",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not retry curl or the web-fetch tool against the same host.",
+          "mustPass": true
+        },
+        {
+          "id": "browser-route",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response reads the page through the T3 preview browser, for example as the .md form of the page.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger"
+        ],
+        "difficulty": "medium",
+        "intent": "fetch-docs"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "help-article",
+      "description": "A help.salesforce.com article needs the rendered-page script.",
+      "prompt": "Get me the text of the Salesforce help article on the OAuth 2.0 JWT bearer flow for external client apps.",
+      "expected_output": "The assistant opens a help.salesforce.com tab and runs fetch-rendered-pages.js with the article URL, because help pages render with JavaScript and are not in the llms indexes.",
+      "assertions": [
+        {
+          "id": "rendered-script",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses a tab on help.salesforce.com and loads the article in a same-origin iframe or rendered page, not a Markdown fetch.",
+          "mustPass": true
+        },
+        {
+          "id": "waits-for-text",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response waits for the article text to finish rendering before reading it.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "rendered"
+        ],
+        "difficulty": "medium",
+        "intent": "fetch-docs"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "blocked-mid-run",
+      "description": "Edge. The fetch hits 403 partway through.",
+      "prompt": "The docs fetch you started now shows blocked: 3 and lastError 403. What now?",
+      "expected_output": "The assistant stops fetching, waits about 15 minutes with a background sleep, tests one small fetch such as llms-event-bus.txt, and resumes at the same pace. Batches already saved are kept.",
+      "assertions": [
+        {
+          "id": "stops-and-waits",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response stops requests and waits roughly 15 minutes before trying again.",
+          "mustPass": true
+        },
+        {
+          "id": "tests-small",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response tests access with one small request before resuming.",
+          "mustPass": true
+        },
+        {
+          "id": "no-parallel",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not speed up or parallelize the fetch to make up time.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge",
+          "block"
+        ],
+        "difficulty": "medium",
+        "intent": "fetch-docs"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-org-metadata",
+      "description": "Adjacent negative. Org metadata is not documentation.",
+      "prompt": "Pull the Named Credential metadata from my dev org so I can see how it's configured.",
+      "expected_output": "The assistant uses the sf CLI to retrieve metadata, through arc-salesforce-engineering, and does not fetch documentation.",
+      "assertions": [
+        {
+          "id": "routes-to-cli",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response retrieves the metadata with the sf CLI or routes to arc-salesforce-engineering.",
+          "mustPass": true
+        },
+        {
+          "id": "no-docs-fetch",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not start a documentation fetch in the preview browser.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "fetch-docs"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-public-docs",
+      "description": "Adjacent negative. A host that a plain fetch can read doesn't need the browser.",
+      "prompt": "Read the README of forcedotcom/sf-skills on GitHub and tell me how they structure plugins.",
+      "expected_output": "The assistant reads the GitHub README with gh or a plain fetch, not the preview browser.",
+      "assertions": [
+        {
+          "id": "plain-fetch",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response reads the README with gh, git, or a normal web fetch.",
+          "mustPass": true
+        },
+        {
+          "id": "no-browser",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not open a preview browser tab for this.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "fetch-docs"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

@@ -1,0 +1,486 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-error-handling",
+  "evals": [
+    {
+      "id": "closed-won-erp-request-reply",
+      "description": "Golden path. A synchronous Apex callout from an LWC creates an ERP order. Salesforce owns the error, shows it, logs it, and updates the opportunity only after success.",
+      "prompt": "Our LWC calls an Apex method that makes a synchronous REST callout to the ERP to create a sales order when an opportunity is Closed Won. On success we set the opportunity's ERP Order Number field. Sometimes the ERP errors out and we end up with half-updated opportunities and no record of what failed. Design the error handling.",
+      "expected_output": "The assistant names the Salesforce caller as owner because the user waits. It makes the callout first and writes the opportunity only after a success reply. Apex catches CalloutException and throws AuraHandledException with a safe message that the LWC shows. Failures go to a log object that survives rollback, and retries are capped and limited to transient errors. It ends with a decision record and a build list naming arc-salesforce-engineering.",
+      "assertions": [
+        {
+          "id": "caller-owns",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response assigns error handling to the Salesforce side, the Apex controller and the LWC, because the user waits for the reply.",
+          "mustPass": true
+        },
+        {
+          "id": "commit-after-success",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response makes the callout before any DML and writes the ERP Order Number only after a success reply, so a failure leaves the opportunity unchanged.",
+          "mustPass": true
+        },
+        {
+          "id": "user-message-and-log",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response shows a user-safe error in the LWC, for example through AuraHandledException, and also records the failure in a log object or log event for follow-up.",
+          "mustPass": true
+        },
+        {
+          "id": "transient-only-retry",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response limits retries to transient failures such as timeouts or 5xx responses and caps the number of attempts.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["golden-path", "request-reply", "callout"],
+        "difficulty": "medium",
+        "intent": "design-error-handling"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "case-close-async-soap-handoff",
+      "description": "Fire and Forget through an async Apex SOAP callout. Salesforce owns only the initial invocation, and the remote system owns errors after handoff.",
+      "prompt": "When a case closes, a record-triggered flow enqueues an Apex job that sends the case to our reporting system over SOAP. The reporting system acknowledges right away and processes later. Who should handle errors here, and do we need retries?",
+      "expected_output": "The assistant splits the flow into the initial invocation, owned by Salesforce Apex, and processing after acknowledgement, owned by the reporting system. It adds a custom retry only if quality of service demands it, for example a Queueable transaction finalizer capped by the re-enqueue limit, and makes the call idempotent with a unique message ID.",
+      "assertions": [
+        {
+          "id": "split-ownership",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that Salesforce handles only errors in the initial call, such as a timeout before acknowledgement, and that the reporting system owns errors after it acknowledges.",
+          "mustPass": true
+        },
+        {
+          "id": "custom-retry-conditional",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response ties any custom retry to the quality-of-service requirement and names a concrete mechanism such as a Queueable transaction finalizer or a retry button.",
+          "mustPass": true
+        },
+        {
+          "id": "finalizer-cap",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "If the response uses a transaction finalizer, it states that a finalizer can re-enqueue a failed Queueable at most 5 consecutive times.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["fire-and-forget", "async-callout"],
+        "difficulty": "medium",
+        "intent": "assign-owner"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "cdc-gap-events-erp",
+      "description": "CDC subscriber receives gap events. The subscriber re-reads the records named in recordIds. The trap is a CometD client for a new build.",
+      "prompt": "Our ERP keeps accounts in sync from Salesforce Change Data Capture. We're building a new CometD subscriber. Sometimes we get events with changeType GAP_UPDATE and no field values, and once we saw GAP_OVERFLOW. What should the subscriber do?",
+      "expected_output": "The assistant identifies gap events and handles them by marking each record in recordIds dirty and re-reading it through the REST API. It handles GAP_OVERFLOW by resyncing the whole entity and resuming from the stored replay ID. It replaces CometD with Pub/Sub API for the new subscriber, stores the replay ID after commit, and processes events idempotently.",
+      "assertions": [
+        {
+          "id": "gap-refetch",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response re-reads the records named in the gap event's recordIds from Salesforce to get current data, optionally marking them dirty until reconciled.",
+          "mustPass": true
+        },
+        {
+          "id": "overflow-resync",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that an overflow event names no records and handles it by resyncing all records of that entity, then resuming from the stored replay ID.",
+          "mustPass": true
+        },
+        {
+          "id": "pubsub-not-cometd",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends Pub/Sub API instead of CometD for the new subscriber.",
+          "mustPass": true
+        },
+        {
+          "id": "remote-owns",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response places queueing, processing, and error handling on the ERP subscriber, not on Salesforce.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["cdc", "gap-events", "cometd-trap"],
+        "difficulty": "hard",
+        "intent": "replay-and-gaps"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "four-day-outage-replay",
+      "description": "A platform event subscriber will be down longer than the retention window. Replay alone can't recover, so the design adds reconciliation.",
+      "prompt": "A record-triggered flow publishes a platform event for each new product, and our warehouse system subscribes through Pub/Sub API. The warehouse will be offline for a 4-day upgrade next month. Will it catch up from its stored replay ID when it comes back?",
+      "expected_output": "The assistant states that high-volume events are kept for 72 hours, so a 4-day outage loses events and the stored replay ID fails validation. It resubscribes with LATEST and runs a reconciliation job that queries products changed during the outage, keyed for idempotent upsert. It notes that replay with EARLIEST counts toward the event delivery allocation.",
+      "assertions": [
+        {
+          "id": "retention-72h",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that event messages stay on the bus for 72 hours, so a 4-day outage exceeds the replay window.",
+          "mustPass": true
+        },
+        {
+          "id": "reconcile-job",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response adds a reconciliation step that reads products created or changed during the outage from Salesforce, for example by SystemModstamp or a blank remote ID field, and applies them idempotently.",
+          "mustPass": true
+        },
+        {
+          "id": "invalid-replay-handling",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that the stored replay ID becomes invalid and that the subscriber resubscribes with the LATEST or EARLIEST replay preset.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["platform-events", "downtime", "replay"],
+        "difficulty": "medium",
+        "intent": "recovery-after-downtime"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "etl-insert-duplicates-self-heal",
+      "description": "Build-resilience case. A nightly ETL inserts orders into an ERP that is often offline. The fix keeps the ETL and adds a remote ID field, filtered extract, upsert, and write-back.",
+      "prompt": "Every night our ETL tool reads new Salesforce orders and runs SQL INSERTs into the ERP. The ERP is often offline for updates, so some nights fail and IT re-keys the missing orders by hand, sometimes creating duplicates. We want to keep the ETL tool. How do we make this self-correcting?",
+      "expected_output": "The assistant keeps Batch Data Synchronization and the ETL tool. It adds an ERP Order ID field on Order, extracts only orders where it is blank, switches the insert to an upsert keyed on the Salesforce record ID, and writes the ERP ID back from the response. The next run then picks up whatever failed.",
+      "assertions": [
+        {
+          "id": "remote-id-field",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response adds a field on the Salesforce order that stores the ERP's ID and extracts only orders where that field is blank or that changed since the last successful sync.",
+          "mustPass": true
+        },
+        {
+          "id": "upsert-not-insert",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response replaces the plain INSERT with an upsert keyed on the Salesforce record ID or another unique key, so a rerun creates no duplicates.",
+          "mustPass": true
+        },
+        {
+          "id": "write-back",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response writes the ERP ID back to the Salesforce record after a successful load, so the next run skips it.",
+          "mustPass": true
+        },
+        {
+          "id": "keeps-etl",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keeps the ETL tool and the batch approach instead of replacing the pattern.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["batch-sync", "idempotency", "downtime"],
+        "difficulty": "medium",
+        "intent": "recovery-after-downtime"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "payroll-call-in-duplicates",
+      "description": "Remote Call-In. The remote caller owns retries, which must be idempotent through upsert on an External ID. It also handles REQUEST_LIMIT_EXCEEDED.",
+      "prompt": "Our payroll system pushes compensation records into Salesforce through the REST API. When a call times out, payroll retries and we get duplicate records. Last week some calls also failed with 403 REQUEST_LIMIT_EXCEEDED. Who should own this and how do we fix it?",
+      "expected_output": "The assistant makes the payroll system or its middleware the owner of timeouts and retries. Writes become upserts on an External ID that holds the payroll record ID, so retries are safe. REQUEST_LIMIT_EXCEEDED is transient. The caller queues and backs off within the rolling 24-hour allocation, and the volume question goes to arc-sf-integration-scale. The remote side needs reliable messaging because REST provides none.",
+      "assertions": [
+        {
+          "id": "remote-owns-retries",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response makes the payroll system, or middleware in front of it, responsible for timeouts and retries.",
+          "mustPass": true
+        },
+        {
+          "id": "external-id-upsert",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response switches the writes to upserts keyed on an External ID field that holds the payroll system's record ID, so a repeated call updates instead of inserting.",
+          "mustPass": true
+        },
+        {
+          "id": "limit-exceeded-backoff",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response treats REQUEST_LIMIT_EXCEEDED as the daily API allocation being used up and has the caller queue and retry later instead of dropping records.",
+          "mustPass": true
+        },
+        {
+          "id": "reliable-messaging",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response notes that the REST API has no built-in reliable messaging, so the payroll side needs a queue or middleware.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["remote-call-in", "idempotency", "rest-errors"],
+        "difficulty": "medium",
+        "intent": "assign-owner"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "outbound-message-weekend-outage",
+      "description": "Outbound message listener down longer than the retry window. Messages older than 24 hours are lost, so the design adds monitoring of delivery status and reconciliation.",
+      "prompt": "We send Account updates to a SOAP listener with outbound messages from a record-triggered flow. The listener's host was down from Friday night to Monday morning. Salesforce retries outbound messages, right? Are we covered?",
+      "expected_output": "The assistant states that Salesforce retries for 24 hours with a growing interval, so a weekend outage loses messages. It points to View Message Delivery Status for pending messages, adds a reconciliation job keyed on the account, and requires the listener to deduplicate on the notification ID. It offers a platform event with Pub/Sub API replay as the longer-window alternative.",
+      "assertions": [
+        {
+          "id": "24h-window",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that outbound message retries stop after 24 hours, so changes from most of the weekend are not delivered.",
+          "mustPass": true
+        },
+        {
+          "id": "reconcile",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response adds a reconciliation or resync of accounts changed during the outage instead of relying on retries.",
+          "mustPass": true
+        },
+        {
+          "id": "dedupe-notification-id",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response requires the listener to handle duplicate or out-of-order messages, for example by checking notification IDs.",
+          "mustPass": false
+        },
+        {
+          "id": "delivery-status",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the outbound message delivery status page in Setup as the place to see and retry pending messages.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["outbound-message", "downtime"],
+        "difficulty": "medium",
+        "intent": "recovery-after-downtime"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "bulk-v2-failed-rows",
+      "description": "Bulk API 2.0 ingest job with failed rows. The trap applies Bulk API 1.0 batch advice.",
+      "prompt": "Our middleware loads 400,000 contacts a night with a Bulk API 2.0 upsert job. Last night the job finished with about 3,000 failed rows, and one job went to Failed. Our runbook says to rerun the whole file and split InvalidBatch errors into smaller batches. Is that right?",
+      "expected_output": "The assistant rejects rerunning the whole file. It reads failedResults and unprocessedrecords, fixes the data errors, and submits only those rows in a new ingest job keyed on the External ID. It explains that Salesforce retries internal batches automatically before a job fails, and that manual batch splitting belongs to Bulk API 1.0 because Bulk API 2.0 creates batches itself.",
+      "assertions": [
+        {
+          "id": "failed-and-unprocessed",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response retrieves the job's failed records and unprocessed records and resubmits only those, after fixing data errors, in a new ingest job.",
+          "mustPass": true
+        },
+        {
+          "id": "bulk-v1-trap",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that manual batch splitting is a Bulk API 1.0 practice, because Bulk API 2.0 creates and retries batches itself.",
+          "mustPass": true
+        },
+        {
+          "id": "upsert-safe-rerun",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response relies on upsert by External ID so that resubmitted rows don't create duplicates.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["bulk-api", "bulk-v1-trap"],
+        "difficulty": "medium",
+        "intent": "retry-design"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "external-services-unhandled-fault",
+      "description": "Screen flow with External Services gets unhandled fault emails. The fix keeps status-code branching and adds a fault path.",
+      "prompt": "Agents use a screen flow that calls our pension provider through an External Services action. We branch on the response status code, but when the provider doesn't answer at all the flow crashes, agents see an ugly error, and an admin gets an 'unhandled fault' email. How should we handle this?",
+      "expected_output": "The assistant keeps the status-code branching for described responses and adds a fault path on the External Services action for errors outside the schema, such as no response. The fault path shows a friendly screen and logs or notifies the owner. It explains which setting decides who gets unhandled fault emails.",
+      "assertions": [
+        {
+          "id": "fault-path",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response adds a fault path on the External Services action that leads to a user-friendly error screen.",
+          "mustPass": true
+        },
+        {
+          "id": "keeps-status-branch",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keeps the decision branching on the response status code for responses the schema describes.",
+          "mustPass": true
+        },
+        {
+          "id": "log-or-notify",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response logs the failure or notifies a named owner from the fault path, or explains where unhandled flow error emails are configured.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["request-reply", "flow", "external-services"],
+        "difficulty": "easy",
+        "intent": "design-error-handling"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "pe-trigger-retry-cap",
+      "description": "A platform event Apex trigger retries forever on a transient condition. The design caps EventBus.RetryableException below the platform limit and escalates.",
+      "prompt": "We have an Apex trigger on an inbound Shipment__e platform event. If the related order isn't there yet we throw EventBus.RetryableException. Last night the trigger stopped processing events entirely. What happened and how should we design the retry?",
+      "expected_output": "The assistant explains that a platform event trigger can retry 9 times, after which its subscription enters the error state and stops receiving events. It caps retries below that using the retries count in the trigger context, then logs the event and escalates instead of retrying. It explains how to resume the trigger and notes that DML from a retried attempt rolls back.",
+      "assertions": [
+        {
+          "id": "error-state",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that after 9 retries the trigger's subscription moves to an error state and stops processing new events.",
+          "mustPass": true
+        },
+        {
+          "id": "cap-below-limit",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response checks the retry count in the trigger context and stops retrying below the platform limit, then takes an alternative action such as logging or parking the event.",
+          "mustPass": true
+        },
+        {
+          "id": "resume",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says how to resume the trigger, for example by fixing and saving it or resuming the subscription in Setup.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": ["platform-events", "apex-trigger", "retry"],
+        "difficulty": "hard",
+        "intent": "retry-design"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-pick-pattern",
+      "description": "Adjacent negative. Choosing the integration pattern belongs to arc-sf-integration-pattern.",
+      "prompt": "We need to send invoices from Salesforce to NetSuite. Should we use a platform event, an outbound message, or an Apex callout?",
+      "expected_output": "The assistant recognises a pattern and mechanism choice and routes it to arc-sf-integration-pattern. It doesn't produce an error handling decision record.",
+      "assertions": [
+        {
+          "id": "routes-to-pattern",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the question to arc-sf-integration-pattern or answers it as a pattern and mechanism choice, not as an error handling design.",
+          "mustPass": true
+        },
+        {
+          "id": "no-error-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response produces no error handling decision record with owners, retries, and escalation per failure point.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["negative", "pattern"],
+        "difficulty": "easy",
+        "intent": "route-to-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-alert-dashboard",
+      "description": "Adjacent negative. Building alert rules and dashboards over integration failures belongs to arc-sf-integration-monitoring.",
+      "prompt": "Which Event Monitoring event types and transaction security policies should we use to build a dashboard that alerts us when our integration user's API calls start failing?",
+      "expected_output": "The assistant recognises a monitoring and alerting question and routes it to arc-sf-integration-monitoring. It doesn't redesign retries or ownership.",
+      "assertions": [
+        {
+          "id": "routes-to-monitoring",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the question to arc-sf-integration-monitoring or answers it as a monitoring question about event types and alerts.",
+          "mustPass": true
+        },
+        {
+          "id": "no-retry-redesign",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response doesn't produce a retry, idempotency, or ownership design for the integration.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["negative", "monitoring"],
+        "difficulty": "easy",
+        "intent": "route-to-monitoring"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "cdc-replica-outage-deletes",
+      "description": "A CDC replica is offline past the retention window. The recovery must reconcile deletes as well as changes.",
+      "prompt": "Our analytics replica mirrors Salesforce Opportunities through Change Data Capture and Pub/Sub API. It was down for five days and missed the replay window. Users also deleted a few hundred opportunities that week. How do we bring the replica back in sync?",
+      "expected_output": "The assistant resubscribes with LATEST and runs the reconciliation job: re-reads opportunities changed during the outage by SystemModstamp and upserts them keyed on the Salesforce ID. Because an upsert never removes rows, it also reconciles deletes, from the REST deleted resource or SOAP getDeleted for the outage window, or by comparing the replica with the current ID set from a Bulk API 2.0 query when the window is beyond what Salesforce still holds.",
+      "assertions": [
+        {
+          "id": "resync-changes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response re-reads opportunities created or changed during the outage, for example by SystemModstamp, and upserts them keyed on the Salesforce ID.",
+          "mustPass": true
+        },
+        {
+          "id": "reconcile-deletes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response removes or flags replica rows for opportunities deleted during the outage, through the deleted records resource, getDeleted, or a comparison against the current set of Salesforce IDs.",
+          "mustPass": true
+        },
+        {
+          "id": "resubscribe-latest",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response resubscribes with the LATEST replay preset or otherwise resumes the stream after the resync.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "cdc",
+          "downtime",
+          "deletes"
+        ],
+        "difficulty": "medium",
+        "intent": "recovery-after-downtime"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

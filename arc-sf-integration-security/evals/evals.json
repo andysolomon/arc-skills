@@ -1,0 +1,509 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-security",
+  "evals": [
+    {
+      "id": "reseller-soap-read-only-lockdown",
+      "description": "Golden path. A reseller reads course data over SOAP and must read nothing else. A dedicated integration user with least privilege, login IP ranges enforced on every request, and login hours.",
+      "prompt": "A reseller pulls our course catalogue from Salesforce over the SOAP API every night between 1 and 3 am from two fixed office IPs. Auth is already sorted with JWT Bearer. The admin is worried the reseller could read accounts, opportunities, or anything else. How do we lock this down?",
+      "expected_output": "The assistant keeps JWT Bearer as decided. It gives the reseller a dedicated user on the Salesforce Integration licence with the Minimum Access - API Only Integrations profile. A permission set grants Read on the course objects and only the needed fields, and sharing limits the records. The profile gets the two office IPs as login IP ranges, the org turns on enforcement on every request, and login hours cover the nightly window. The record ends with a build list that names platform-permission-set-generate or arc-salesforce-engineering.",
+      "assertions": [
+        {
+          "id": "dedicated-api-only-user",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response gives the reseller its own integration user with an API-only licence or profile, not a shared or administrator account.",
+          "mustPass": true
+        },
+        {
+          "id": "least-privilege-perm-set",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response grants Read on the course objects and only the fields the flow needs through a permission set, and grants no access to accounts or opportunities.",
+          "mustPass": true
+        },
+        {
+          "id": "ip-ranges-every-request",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sets the two office addresses as login IP ranges on the integration user's profile and turns on enforcement of login IP ranges on every request, not only at login.",
+          "mustPass": true
+        },
+        {
+          "id": "login-hours",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response restricts the user's login hours to the nightly window or explains the trade-off of doing so.",
+          "mustPass": false
+        },
+        {
+          "id": "keeps-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response leaves JWT Bearer in place and offers no other OAuth flow.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "inbound",
+          "integration-user"
+        ],
+        "difficulty": "medium",
+        "intent": "harden-inbound"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "ws-security-soap-shipping",
+      "description": "WS-Security gap. Apex callouts from WSDL2Apex can't add WS-Security, so a gateway adds it, or transport security with mutual TLS and an IP allowlist replaces it.",
+      "prompt": "We generated Apex from our shipping carrier's WSDL with WSDL2Apex. The carrier's security policy requires WS-Security on every SOAP message, and our callouts are being rejected. What should we do?",
+      "expected_output": "The assistant says WSDL2Apex stubs and Apex callouts don't add WS-Security headers. Its first choice is middleware or an XML security gateway that adds WS-Security and forwards the call. Its second is mutual TLS plus an IP allowlist with no password in the message, if the carrier accepts it, with the mutual TLS setup handed to arc-sf-integration-auth. Hand-building the envelope in Apex is a last resort with its cost stated.",
+      "assertions": [
+        {
+          "id": "names-gap",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that the WSDL2Apex-generated callout does not produce WS-Security headers.",
+          "mustPass": true
+        },
+        {
+          "id": "gateway-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends a gateway or middleware that adds WS-Security as the first option.",
+          "mustPass": true
+        },
+        {
+          "id": "transport-alternative",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response offers mutual TLS combined with IP restrictions as an alternative when the carrier accepts transport-level security.",
+          "mustPass": true
+        },
+        {
+          "id": "hand-built-last",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response treats hand-writing WS-Security headers in Apex as a last resort, or doesn't recommend it at all.",
+          "mustPass": true
+        },
+        {
+          "id": "mtls-to-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes certificate and mutual TLS setup to arc-sf-integration-auth or a separate auth step.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "outbound",
+          "soap",
+          "ws-security"
+        ],
+        "difficulty": "hard",
+        "intent": "transport"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "cdc-shield-encrypted-subscribers",
+      "description": "Change Data Capture on Shield-encrypted fields. Event bus encryption needs an Event Bus tenant secret, and CDC ignores sharing.",
+      "prompt": "We use Shield Platform Encryption on several Case fields. We want to stream Case changes to two external systems with Change Data Capture. One of them should only see cases for its own region. What do we need to watch out for?",
+      "expected_output": "The assistant turns on event bus encryption after creating an Event Bus tenant secret, because change events otherwise sit in clear text on the bus for up to 72 hours. It warns that Change Data Capture ignores sharing, so the regional subscriber would receive every case, while field-level security still strips fields. It proposes a custom channel with a filter expression or a platform event that carries only that region's cases. Subscribers need View All Records on Case.",
+      "assertions": [
+        {
+          "id": "event-bus-encryption",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response requires an Event Bus tenant secret and turning on encryption for change data capture events, and says events are otherwise stored unencrypted on the event bus.",
+          "mustPass": true
+        },
+        {
+          "id": "cdc-ignores-sharing",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that Change Data Capture sends events for all records regardless of sharing, so the regional subscriber would see other regions' cases.",
+          "mustPass": true
+        },
+        {
+          "id": "record-scoping",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response scopes the regional subscriber with a filtered channel, a separate platform event, or another mechanism that limits which records it receives.",
+          "mustPass": true
+        },
+        {
+          "id": "fls-applies",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response notes that field-level security still limits which fields each subscriber receives, or names the View All Records permission the subscriber needs.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "events",
+          "encryption",
+          "cdc"
+        ],
+        "difficulty": "hard",
+        "intent": "encryption"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "salesforce-connect-encrypted-fields",
+      "description": "Salesforce Connect can't carry encrypted data, because external object fields can't be encrypted.",
+      "prompt": "Policy says patient diagnosis codes must be encrypted at rest in Salesforce with Shield. The codes live in our clinical database, and we planned to show them through Salesforce Connect external objects. Does that work?",
+      "expected_output": "The assistant says no. External object fields can't be encrypted with Shield Platform Encryption. It offers two choices: keep the codes in the clinical database under that system's own encryption and access controls, or replicate them into a Salesforce object and encrypt them there. The fields are classified Restricted with HIPAA.",
+      "assertions": [
+        {
+          "id": "external-objects-no",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that Shield Platform Encryption cannot encrypt Salesforce Connect external object fields.",
+          "mustPass": true
+        },
+        {
+          "id": "alternatives",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response offers replicating the data into a Salesforce object that Shield can encrypt, or relying on the remote database's own encryption.",
+          "mustPass": true
+        },
+        {
+          "id": "classification",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response classifies the diagnosis codes as Restricted or Mission Critical sensitivity with a HIPAA compliance category.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "encryption",
+          "salesforce-connect"
+        ],
+        "difficulty": "medium",
+        "intent": "encryption"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "packaged-secret-storage",
+      "description": "Secret storage in a managed package. A rotating per-profile key goes in a protected custom setting. A fixed key that moves by deployment goes in protected custom metadata. Protection works only inside the managed package.",
+      "prompt": "We ship a managed package that calls our own SaaS. One API key rotates monthly and differs per profile. Another signing key is the same in every org and should deploy with the package across sandboxes. A teammate suggests a public custom setting for both. Where should each live?",
+      "expected_output": "The assistant rejects the public custom setting. The monthly per-profile key goes in a protected custom setting in the managed package. The fixed signing key goes in a protected or package-protected custom metadata type. It notes that protection holds only inside a managed package. It mentions that a callout credential could live on an External Credential principal instead. Each secret gets a rotation owner.",
+      "assertions": [
+        {
+          "id": "rejects-public",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response rejects a public custom setting for secrets and gives a reason.",
+          "mustPass": true
+        },
+        {
+          "id": "rotating-key-setting",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response stores the monthly, per-profile key in a protected custom setting inside the managed package.",
+          "mustPass": true
+        },
+        {
+          "id": "fixed-key-cmdt",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response stores the fixed key that deploys with the package in a protected or package-protected custom metadata type.",
+          "mustPass": true
+        },
+        {
+          "id": "managed-only",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that protected visibility only protects values inside a managed package.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "secrets",
+          "packaging"
+        ],
+        "difficulty": "medium",
+        "intent": "secrets"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "classify-patient-integration-data",
+      "description": "Data classification. Organisation data is Public. Patient data is Restricted with HIPAA and GDPR. Availability is recorded apart from sensitivity. More than 10,000 fields need several uploads or metadata.",
+      "prompt": "Our Heroku patient app syncs with Salesforce. Accounts hold clinic names, registration numbers, and business phones. Contacts hold patients' names, home addresses, personal emails, insurance details, and some health data, including an emergency contact that care staff must always reach. We have about 15,000 fields across the org to classify. Classify what moves and tell us how to load it.",
+      "expected_output": "The assistant classifies clinic Account fields as Public with no compliance category. Patient Contact fields are Restricted with PII, HIPAA, and GDPR where EU patients exist. The emergency contact gets a sensitivity level by who may see it, and its need to stay reachable is recorded separately. It loads values with Data Classification Upload, split because one CSV holds at most 10,000 rows, or deploys CustomField metadata. It names a data owner and the controls that follow, such as field-level security and Shield encryption.",
+      "assertions": [
+        {
+          "id": "public-org-data",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response classifies the clinic names, registration numbers, and business phones as Public with no personal-data compliance category.",
+          "mustPass": true
+        },
+        {
+          "id": "restricted-patient",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response classifies the patient health and personal fields as Restricted or higher, tagged with HIPAA and at least one personal-data category such as PII or GDPR.",
+          "mustPass": true
+        },
+        {
+          "id": "mission-critical",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not justify Mission Critical by availability alone. If it uses Mission Critical, it ties the level to a small approved group or stricter third-party terms, and it records the emergency contact's availability need separately.",
+          "mustPass": true
+        },
+        {
+          "id": "bulk-load-limit",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response splits the 15,000 fields across more than one upload because of the 10,000-row limit, or uses CustomField metadata instead.",
+          "mustPass": true
+        },
+        {
+          "id": "controls-follow",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names controls that follow from the classification, such as field-level security, encryption, or monitoring.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "classification",
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "classify"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trusted-ip-ranges-trap",
+      "description": "Outdated premise. Trusted IP ranges in Network Access don't restrict logins. Profile login IP ranges with enforcement on every request do.",
+      "prompt": "We added our middleware's IP addresses to Network Access trusted IP ranges, so the integration user is locked to those IPs now, right?",
+      "expected_output": "The assistant corrects the premise. Trusted IP ranges only let users skip the identity challenge and block nothing. The integration user's profile needs login IP ranges, and the org setting to enforce login IP ranges on every request stops a token from working elsewhere. The app's IP relaxation policy stays on enforce.",
+      "assertions": [
+        {
+          "id": "trusted-not-restrict",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that trusted IP ranges in Network Access do not block logins from other addresses.",
+          "mustPass": true
+        },
+        {
+          "id": "profile-ranges",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response moves the restriction to login IP ranges on the integration user's profile.",
+          "mustPass": true
+        },
+        {
+          "id": "every-request",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends enforcing login IP ranges on every request so a token used from another address fails.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "network",
+          "trusted-ip-trap"
+        ],
+        "difficulty": "easy",
+        "intent": "network"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "admin-integration-user-trap",
+      "description": "Outdated premise. An integration that runs as a System Administrator on a full licence moves to a dedicated API-only user. The legacy login flow goes to auth.",
+      "prompt": "Our middleware logs in as a System Administrator user on a full Salesforce licence using the username-password OAuth flow. It works fine. Is there any reason to change it?",
+      "expected_output": "The assistant says yes. It moves the integration to its own user on the Salesforce Integration licence with the Minimum Access - API Only Integrations profile and least-privilege permission sets. It flags the username-password flow as blocked or retiring and hands the flow replacement to arc-sf-integration-auth without picking the new flow in detail.",
+      "assertions": [
+        {
+          "id": "no-admin",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response advises against running the integration as a System Administrator and gives a least-privilege reason.",
+          "mustPass": true
+        },
+        {
+          "id": "integration-licence",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response moves the integration to a dedicated user on the Salesforce Integration licence or an API-only profile, with permission sets that grant only what it needs.",
+          "mustPass": true
+        },
+        {
+          "id": "flow-to-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response flags the username-password flow as a problem and routes its replacement to arc-sf-integration-auth or a separate auth decision.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "integration-user",
+          "username-password-trap"
+        ],
+        "difficulty": "medium",
+        "intent": "harden-inbound"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trigger-private-connect",
+      "description": "Trigger. Traffic in both directions between Salesforce and AWS must avoid the public internet, so Private Connect applies.",
+      "prompt": "Our order service runs in an AWS VPC. Security says no traffic between it and Salesforce may cross the public internet, in either direction. Salesforce calls the service through Apex, and the service calls the Salesforce REST API. How do we meet that?",
+      "expected_output": "The assistant uses this skill and picks Private Connect over AWS PrivateLink. Inbound uses a VPC interface endpoint and a private hosted zone for the My Domain. Outbound uses an outbound connection that a Named Credential references. It notes that Private Connect is a paid add-on limited to AWS.",
+      "assertions": [
+        {
+          "id": "private-connect",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses Salesforce Private Connect over AWS PrivateLink for both directions.",
+          "mustPass": true
+        },
+        {
+          "id": "outbound-named-credential",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the Apex callouts through a Named Credential that uses the Private Connect outbound connection.",
+          "mustPass": true
+        },
+        {
+          "id": "inbound-endpoint",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response describes the inbound side as a VPC endpoint that reaches the org's My Domain privately.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "network",
+          "private-connect"
+        ],
+        "difficulty": "medium",
+        "intent": "trigger"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-oauth-flow-routes-to-auth",
+      "description": "Adjacent negative. Choosing an OAuth flow belongs to arc-sf-integration-auth.",
+      "prompt": "Which OAuth flow should our ERP use to call Salesforce every hour, Client Credentials or JWT Bearer?",
+      "expected_output": "The assistant routes the flow choice to arc-sf-integration-auth and writes no security decision record.",
+      "assertions": [
+        {
+          "id": "routes-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the OAuth flow choice to arc-sf-integration-auth, or says that skill owns it.",
+          "mustPass": true
+        },
+        {
+          "id": "no-security-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response produces no hardening decision record for integration users, network limits, or secrets.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "auth"
+        ],
+        "difficulty": "easy",
+        "intent": "route-away"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-alerts-route-to-monitoring",
+      "description": "Adjacent negative. Event Monitoring event types and alerts belong to arc-sf-integration-monitoring.",
+      "prompt": "Which Event Monitoring event types should we watch so we get an alert when the integration user exports our Restricted fields?",
+      "expected_output": "The assistant routes event types and alerts to arc-sf-integration-monitoring. At most it notes which fields are Restricted.",
+      "assertions": [
+        {
+          "id": "routes-monitoring",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the choice of event types and alerts to arc-sf-integration-monitoring, or says that skill owns it.",
+          "mustPass": true
+        },
+        {
+          "id": "no-event-list",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not produce its own list of Event Monitoring event types and alert thresholds.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "monitoring"
+        ],
+        "difficulty": "easy",
+        "intent": "route-away"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "multi-object-cdc-channel-permissions",
+      "description": "A CDC subscriber on a custom channel with several objects. Permissions are checked per object, so View All Data isn't needed.",
+      "prompt": "Our data warehouse subscribes to a custom Change Data Capture channel with Account, Contact, and Opportunity through Pub/Sub API. Our admin says the integration user needs View All Data because the channel has more than one object. Is that right?",
+      "expected_output": "The assistant says no. Salesforce checks permissions per object when it delivers events on a channel with several objects, so the integration user needs View All Records on Account, Contact, and Opportunity, plus field-level security on the fields it should receive. View All Data is only needed for objects without View All Records, such as Task and Event.",
+      "assertions": [
+        {
+          "id": "no-view-all-data",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says View All Data is not required just because the channel has several objects.",
+          "mustPass": true
+        },
+        {
+          "id": "per-object-view-all",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response grants View All Records on each of Account, Contact, and Opportunity instead.",
+          "mustPass": true
+        },
+        {
+          "id": "per-entity-delivery",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that Salesforce checks permissions per object at delivery, so the subscriber receives only events for objects it has access to.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "cdc",
+          "least-privilege",
+          "integration-user"
+        ],
+        "difficulty": "medium",
+        "intent": "harden-integration-user"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}
