@@ -44,7 +44,7 @@ Read this file at step 2. Each row maps a monitoring need to the Event Log File 
 
 ## Event bus usage
 
-Event Monitoring has no event type for platform event publishing and delivery volumes. Query the `PlatformEventUsageMetric` object instead. Turn on Enhanced Usage Metrics to get daily, hourly, and 15-minute segments. Without it, data covers the last 24 hours and daily history.
+Event Monitoring has no event type for platform event publishing and delivery volumes. Query the `PlatformEventUsageMetric` object instead. Turn on Enhanced Usage Metrics to get daily, hourly, and 15-minute segments. Without it, data covers the last 24 hours and daily history. The data covers Pub/Sub API and CometD clients, `empApi` components, and event relays.
 
 ## Rules for every row
 
@@ -59,4 +59,5 @@ Event Monitoring has no event type for platform event publishing and delivery vo
 
 - EventLogFile object and supported event types: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_eventlogfile.htm
 - Object reference, Winter '27, with every event type and Event Log Object: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/object_reference.pdf
-- Platform event usage metrics: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
+- Platform event usage metrics: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-limits-usage-metric.html
+- Enhanced Usage Metrics: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-monitor-enhanced-usage.html

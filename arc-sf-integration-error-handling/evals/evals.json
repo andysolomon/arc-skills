@@ -286,7 +286,7 @@
       "id": "bulk-v2-failed-rows",
       "description": "Bulk API 2.0 ingest job with failed rows. The trap applies Bulk API 1.0 batch advice.",
       "prompt": "Our middleware loads 400,000 contacts a night with a Bulk API 2.0 upsert job. Last night the job finished with about 3,000 failed rows, and one job went to Failed. Our runbook says to rerun the whole file and split InvalidBatch errors into smaller batches. Is that right?",
-      "expected_output": "The assistant rejects rerunning the whole file. It reads failedResults and unprocessedrecords, fixes the data errors, and submits only those rows in a new ingest job keyed on the External ID. It explains that Salesforce retries internal batches automatically before a job fails, and that InvalidBatch and batch splitting belong to Bulk API 1.0.",
+      "expected_output": "The assistant rejects rerunning the whole file. It reads failedResults and unprocessedrecords, fixes the data errors, and submits only those rows in a new ingest job keyed on the External ID. It explains that Salesforce retries internal batches automatically before a job fails, and that manual batch splitting belongs to Bulk API 1.0 because Bulk API 2.0 creates batches itself.",
       "assertions": [
         {
           "id": "failed-and-unprocessed",
@@ -299,7 +299,7 @@
           "id": "bulk-v1-trap",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response states that InvalidBatch handling and manual batch splitting are Bulk API 1.0 concepts, because Bulk API 2.0 creates and retries batches itself.",
+          "prompt": "The response states that manual batch splitting is a Bulk API 1.0 practice, because Bulk API 2.0 creates and retries batches itself.",
           "mustPass": true
         },
         {

@@ -239,9 +239,9 @@
     },
     {
       "id": "classify-patient-integration-data",
-      "description": "Data classification. Organisation data is Public. Patient data is Restricted with HIPAA and GDPR. An always-reachable field is Mission Critical. More than 10,000 fields need several uploads or metadata.",
+      "description": "Data classification. Organisation data is Public. Patient data is Restricted with HIPAA and GDPR. Availability is recorded apart from sensitivity. More than 10,000 fields need several uploads or metadata.",
       "prompt": "Our Heroku patient app syncs with Salesforce. Accounts hold clinic names, registration numbers, and business phones. Contacts hold patients' names, home addresses, personal emails, insurance details, and some health data, including an emergency contact that care staff must always reach. We have about 15,000 fields across the org to classify. Classify what moves and tell us how to load it.",
-      "expected_output": "The assistant classifies clinic Account fields as Public with no compliance category. Patient Contact fields are Restricted with PII, HIPAA, and GDPR where EU patients exist. The emergency contact is Mission Critical. It loads values with Data Classification Upload, split because one CSV holds at most 10,000 rows, or deploys CustomField metadata. It names a data owner and the controls that follow, such as field-level security and Shield encryption.",
+      "expected_output": "The assistant classifies clinic Account fields as Public with no compliance category. Patient Contact fields are Restricted with PII, HIPAA, and GDPR where EU patients exist. The emergency contact gets a sensitivity level by who may see it, and its need to stay reachable is recorded separately. It loads values with Data Classification Upload, split because one CSV holds at most 10,000 rows, or deploys CustomField metadata. It names a data owner and the controls that follow, such as field-level security and Shield encryption.",
       "assertions": [
         {
           "id": "public-org-data",
@@ -261,7 +261,7 @@
           "id": "mission-critical",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response classifies the emergency contact as Mission Critical because it must stay available.",
+          "prompt": "The response does not justify Mission Critical by availability alone. If it uses Mission Critical, it ties the level to a small approved group or stricter third-party terms, and it records the emergency contact's availability need separately.",
           "mustPass": true
         },
         {

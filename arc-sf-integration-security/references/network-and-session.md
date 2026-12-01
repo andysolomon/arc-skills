@@ -6,13 +6,13 @@ Read this at step 4 for every inbound leg, and for every person-facing app that 
 
 | Control | What it does | Decide |
 |---|---|---|
-| Login IP ranges on the profile | Salesforce denies a login from any address outside the ranges once the profile has one range. Deleting every range removes the restriction. | Set the client's egress ranges when the client calls from fixed addresses. The ranges apply to every user on the profile, so integrations from different networks need separate profiles. |
-| **Enforce login IP ranges on every request** in Session Settings | Checks the login IP ranges on each request, including requests from client apps. Without it, Salesforce checks only at login, so a stolen token works from anywhere. | Turn it on when any integration profile has ranges. It is org-wide, so first confirm every profile's ranges cover its users. CRM Analytics also needs the Salesforce IP ranges in those profiles. |
+| Login IP ranges on the profile | Salesforce denies a login from any address outside the ranges once the profile has one range. Deleting every range removes the restriction. | Set the client's egress ranges when the client calls from fixed addresses. The ranges apply to every user on the profile, so integrations from different networks need separate profiles. One profile's ranges can cover at most `login-ip-ranges-ipv4-max` IPv4 addresses. |
+| **Enforce login IP ranges on every request** in Session Settings | Checks the login IP ranges on each request, including requests from client apps. Without it, Salesforce checks only at login, so a stolen token works from anywhere. | Turn it on when any integration profile has ranges. It is org-wide, so first confirm every profile's ranges cover its users. If the CRM Analytics Integration or Security User profile has ranges, add every Salesforce IP range and 10.0.0.0/8 to it. |
 | Trusted IP ranges in Network Access | Lets users log in from these addresses without an identity challenge. It blocks nothing. | Never use it as an allowlist. |
 | Login hours on the profile | Salesforce denies logins outside the hours. A person who is logged in when the hours end can view the current page but can't act. | Set them only when the integration runs in a fixed window. Check current docs for what happens to an API session already open when the hours end. |
-| **Lock sessions to the IP address from which they originated** in Session Settings | Ties a session to its login address, which stops a hijacked session from working elsewhere | Turn it on when clients keep one egress address. A client behind rotating egress addresses breaks. |
+| **Lock sessions to the IP address from which they originated** in Session Settings | Ties a session to its login address, which stops a hijacked session from working elsewhere. It is org-wide. | Leave it off when any client uses Pub/Sub API or Private Connect. Pub/Sub API calls fail with it on, and Private Connect doesn't support it. Otherwise turn it on when clients keep one egress address. A client behind rotating egress addresses breaks. |
 
-When the client runs on a cloud platform without fixed egress addresses, it can't use login IP ranges. Use mutual TLS from `arc-sf-integration-auth`, or Private Connect, instead.
+When the client runs on a cloud platform without fixed egress addresses, it can't use login IP ranges. Use mutual TLS from `arc-sf-integration-auth`, or Private Connect, instead. An inbound Private Connect connection gets source IP addresses that don't change after provisioning, so they can become the login IP ranges.
 
 ## App policies handed over from auth
 
@@ -21,7 +21,7 @@ When the client runs on a cloud platform without fixed egress addresses, it can'
 | Policy | Decide |
 |---|---|
 | IP Relaxation | Keep the default, **Enforce IP restrictions**, for every integration. Use **Enforce IP restrictions, but relax for refresh tokens** only for a person-facing mobile app. Never pick **Relax IP restrictions** for a machine client. The JWT Bearer and SAML bearer flows always enforce IP restrictions, whatever the policy says. |
-| Session timeout | Access tokens last as long as the session timeout. Use the shortest timeout the client tolerates. A machine client mints a new token when the old one expires. |
+| Session timeout | Access tokens last as long as the session timeout. JWT-based access tokens take their timeout from the app policies instead. Use the shortest timeout the client tolerates. A machine client mints a new token when the old one expires. |
 | Permitted users | Already set by auth to admin pre-authorized. Confirm the permission set grants the app only to the integration user. |
 
 ## MFA
@@ -37,14 +37,20 @@ The old **Waive Multi-Factor Authentication for Exempt Users** permission no lon
 
 ## Private Connect
 
-Private Connect routes traffic between Salesforce and an AWS VPC over AWS PrivateLink instead of the public internet. It is a paid add-on and works with AWS only. Check current docs for the regions and for Government Cloud.
+Private Connect routes traffic between Salesforce and an AWS VPC over AWS PrivateLink instead of the public internet. It is a paid add-on and works with AWS only. Each provisioned connection needs its own licence. Check current docs for the regions and for Government Cloud.
 
 | Direction | How it works | Record |
 |---|---|---|
-| Inbound, AWS to Salesforce | An interface endpoint in the VPC uses the service name from the Private Connect setup page. A Route 53 private hosted zone maps the org's My Domain to that endpoint. Salesforce creates an inbound connection from the endpoint ID. | VPC, region, endpoint ID, and the private hosted zone |
-| Outbound, Salesforce to AWS | The AWS endpoint service allows the Salesforce IAM role. Salesforce creates an outbound connection from the endpoint service name. The Named Credential sets its outbound network connection, which makes it a private endpoint Named Credential. Apex, External Services, and Salesforce Connect callouts through it stay private. | Endpoint service name and the Named Credential that uses it |
+| Inbound, AWS to Salesforce | An interface endpoint in the VPC uses the service name from the Private Connect setup page. A Route 53 private hosted zone maps the org's My Domain to that endpoint. An admin creates the inbound connection in Setup from the endpoint ID. | VPC, region, endpoint ID, and the private hosted zone |
+| Outbound, Salesforce to AWS | The AWS endpoint service allows the Salesforce IAM role. An admin creates the outbound connection in Setup from the endpoint service name. The Named Credential sets its outbound network connection, which makes it a private endpoint Named Credential. Apex, External Services, and Salesforce Connect callouts through it stay private. | Endpoint service name and the Named Credential that uses it |
 
 A connection carries traffic only in Ready status. Wait `private-connect-ready-wait` after Ready before the first callout.
+
+Record these limits for each leg:
+
+- Inbound Private Connect accepts only the standard HTTPS port. It can't carry inbound mutual TLS on `inbound-mtls-port`, so a leg uses one or the other.
+- Apex Continuation callouts and locked sessions don't work over Private Connect.
+- Each direction may carry `private-connect-hourly-data` per hour on the base licence. Outbound traffic stops at the cap until the next hour. The inbound cap is contractual, so someone monitors it.
 
 ## Sources
 
@@ -58,3 +64,4 @@ A connection carries traffic only in Ready status. Wait `private-connect-ready-w
 - Private Connect inbound: https://help.salesforce.com/apex/HTViewHelpDoc?id=private_connect_inbound_aws.htm
 - Private Connect outbound: https://help.salesforce.com/apex/HTViewHelpDoc?id=sf.private_connect_outbound_aws.htm&language=en_us
 - Private Connect considerations: https://help.salesforce.com/apex/HTViewHelpDoc?id=sf.private_connect_considerations.htm&language=en_US
+- Pub/Sub API and locked sessions: https://developer.salesforce.com/docs/platform/pub-sub-api/guide/considerations.html

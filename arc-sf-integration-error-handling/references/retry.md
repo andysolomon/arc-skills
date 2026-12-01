@@ -8,7 +8,7 @@ Read this file at step 3. First take the built-in retry for the mechanism. Then 
 |---|---|---|---|
 | Outbound message | Delivery until the listener acknowledges. The wait between attempts grows exponentially up to `outbound-message-max-retry-interval`. Messages can arrive more than once and out of order. | `outbound-message-retry-window`. Treat an older message as lost. | A listener that deduplicates on the notification ID. A reconciliation job for outages longer than the window. |
 | Bulk API 2.0 ingest job | Internal batches that don't finish within `bulk-v2-batch-processing-time` | `bulk-v2-batch-retries`, then the whole job moves to `Failed` | A client that reads failed and unprocessed rows and submits them in a new job |
-| Bulk API 2.0 query job | Internal retries | Check current docs. On a retry error, narrow the SOQL filter. | Nothing else |
+| Bulk API 2.0 query job | Internal retries | `bulk-v2-query-retries`, then the job fails. Add filter criteria and resubmit. On a timeout, remove `ORDER BY` first. | Nothing else |
 | Platform event Apex trigger | Nothing by default. The trigger asks for a resend by throwing `EventBus.RetryableException`. | `platform-event-trigger-max-retries`, then the subscription enters the error state | The retry condition and a cap below the limit |
 | Platform event or CDC, external subscriber | Nothing. The subscriber resubscribes from its stored replay ID. | `event-retention-hours` | See [replay-and-gaps.md](replay-and-gaps.md) |
 | Apex callout | Nothing | None | A custom retry from the next table |
@@ -48,7 +48,7 @@ A row-lock error such as `UNABLE_TO_LOCK_ROW` is transient. Retry it after a sho
 - Read rows that never ran from `/services/data/vXX.X/jobs/ingest/<jobId>/unprocessedrecords/`.
 - Fix the data errors. Submit the fixed rows and the unprocessed rows in a new ingest job.
 - A job that exceeds `bulk-v2-records-per-24h` stops processing and fails. Resume in a new job after the window frees.
-- `InvalidBatch` and batch-splitting advice belong to Bulk API 1.0. They don't apply to Bulk API 2.0.
+- Batch-splitting advice belongs to Bulk API 1.0. Bulk API 2.0 creates the batches for you.
 
 ### Apex callout
 
@@ -71,8 +71,10 @@ Use exponential backoff with a random delay for every custom retry. Stop at a fi
 
 ## Sources
 
-- Outbound message delivery, in the SOAP API Developer Guide: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/apex_api.pdf
-- REST API status codes and error responses: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_rest.pdf
-- Bulk API 2.0 ingest, failed results, and unprocessed records: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_asynch.pdf
-- Platform event trigger retries and checkpoints: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
-- Transaction finalizers and `BatchApexErrorEvent`, in the Apex Developer Guide: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_apex_developer_guide.pdf
+- Outbound message delivery, in the SOAP API Developer Guide: https://developer.salesforce.com/docs/platform/api/guide/sforce-api-om-outboundmessaging-notifications.html
+- REST API status codes and error responses: https://developer.salesforce.com/docs/platform/api-rest/guide/errorcodes.html
+- Bulk API 2.0 ingest, failed results, and unprocessed records: https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-0-ingest.html
+- Bulk API 2.0 batch retries and query retries: https://developer.salesforce.com/docs/platform/api-asynch/guide/datafiles-understanding-bulk2-ingest.html and https://developer.salesforce.com/docs/platform/salesforce-app-limits-cheatsheet/guide/salesforce-app-limits-platform-bulkapi.html
+- Platform event trigger retries and checkpoints: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-subscribe-apex-refire.html and https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-subscribe-compare-checkpoint-retryable.html
+- Transaction finalizers and `BatchApexErrorEvent`, in the Apex Developer Guide: https://developer.salesforce.com/docs/platform/apex-dev/references/apex-dev/apex-transaction-finalizers.html
+- Callout timeouts and pending work before a callout: https://developer.salesforce.com/docs/platform/apex-dev/references/apex-dev/apex-callouts-timeouts.html

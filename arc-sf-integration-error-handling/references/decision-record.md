@@ -36,7 +36,7 @@ Read this file at step 7. Fill every section. Write "none" instead of deleting a
 | 2 | <log object, log platform event with Publish Immediately, and its trigger> | Salesforce | integration-connectivity-generate for the event, arc-salesforce-engineering for the object and trigger | <survives rollback> |
 | 3 | <Queueable with finalizer, fault paths, LWC error handling> | Salesforce | arc-salesforce-engineering | |
 | 4 | <CDC channel and enrichment> | Salesforce | integration-eventing-cdc-configure | |
-| 5 | <managed event subscription> | Salesforce | integration-eventing-subscription-configure | Beta, check current docs |
+| 5 | <managed event subscription> | Salesforce | integration-eventing-subscription-configure | Beta as of 2026-12-01 |
 | 6 | <subscriber replay store, gap handling, idempotent upsert> | Remote or middleware | <remote team> | |
 
 ## Hand-offs

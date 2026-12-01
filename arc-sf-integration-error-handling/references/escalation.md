@@ -45,14 +45,16 @@ Salesforce owns these errors, because Salesforce makes the callout.
 
 - Run **Validate and Sync** on the external data source after every change on the remote side.
 - Writes from Apex through `Database.insertAsync()`, `updateAsync()`, or `deleteAsync()` run in a background queue. Check their result in `BackgroundOperation`.
-- OData adapters have an hourly callout limit. Read the org's value from `HourlyODataCallout` in the REST API `limits` resource, and check current docs for the default.
+- OData adapters have an hourly callout limit. Read the org's value from `HourlyODataCallout` in the REST API `limits` resource. Check current docs for the default, because the REST API guide shows only a sample org's value.
 - Each page of OData results is one callout. Filter queries so results fit in one page, and cache data that seldom changes in Apex.
 - The Integration Patterns guide names the free Salesforce Connect Validator for testing common queries against an OData producer.
 
 ## Sources
 
 - Flow fault paths: https://trailhead.salesforce.com/content/learn/modules/flow-implementation-2/handle-flow-errors-with-fault-paths
-- Publish behavior and platform event trigger error state: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
-- Outbound message delivery status: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/apex_api.pdf
+- Publish Immediately behavior: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-considerations-decoupled-processes.html
+- Platform event trigger error state and its email: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-subscribe-apex-email-notifications.html
+- Outbound message delivery status: https://developer.salesforce.com/docs/platform/api/guide/sforce-api-om-outboundmessaging-setting-up.html
 - Transaction finalizers, `BatchApexErrorEvent`, and Salesforce Connect writes from Apex: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_apex_developer_guide.pdf
 - Salesforce Connect error handling: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/integration_patterns_and_practices.pdf
+- REST API `limits` resource and `HourlyODataCallout`: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-limits.html

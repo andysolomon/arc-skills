@@ -278,15 +278,15 @@
     },
     {
       "id": "inbound-mutual-tls",
-      "description": "Inbound mutual TLS. It needs Support to turn the feature on, a client certificate from a public CA, a permission on an API-only user, and the mutual TLS port.",
+      "description": "Inbound mutual TLS. It may need Salesforce to turn the feature on, a client certificate from a public CA, a permission on an API-only user, and the mutual TLS port.",
       "prompt": "Our clinical-research system will push sensitive results into Salesforce over the REST API. The CTO wants both sides to verify each other at the TLS layer, not just a bearer token. What do we need?",
-      "expected_output": "The assistant keeps an OAuth flow for the API call and adds inbound mutual TLS. Salesforce Support turns on the Mutual Authentication Certificate option. The admin uploads the client's certificate, signed by a public CA with the Client Authentication EKU. The API-only integration user gets Enforce SSL/TLS Mutual Authentication. The client connects to the My Domain host on port 8443 with its full chain. The record notes expiry and rotation.",
+      "expected_output": "The assistant keeps an OAuth flow for the API call and adds inbound mutual TLS. If the Mutual Authentication Certificate option is missing, Salesforce turns it on. The admin uploads the client's certificate, signed by a public CA with the Client Authentication EKU. The API-only integration user gets Enforce SSL/TLS Mutual Authentication. The client connects to the My Domain host on port 8443 with its full chain. The record notes expiry and rotation.",
       "assertions": [
         {
           "id": "mtls-steps",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response says Salesforce Support must turn on mutual authentication, an admin uploads a CA-signed client certificate, and an API-only user gets the Enforce SSL/TLS Mutual Authentication permission.",
+          "prompt": "The response says Salesforce may need to turn on the mutual authentication option, an admin uploads a CA-signed client certificate, and an API-only user gets the Enforce SSL/TLS Mutual Authentication permission.",
           "mustPass": true
         },
         {
@@ -402,7 +402,7 @@
       "id": "trigger-handheld-device-flow",
       "description": "Trigger. A device has no browser, and the Device flow works only through a local External Client App.",
       "prompt": "Our warehouse uses small handheld scanners with no web browser. Staff need to look up Salesforce work orders on them as themselves. How should the scanners sign in?",
-      "expected_output": "The assistant uses this skill and picks the OAuth Device flow, where the user enters a code on another device. It notes that the flow now works only through a local External Client App with a localhost callback.",
+      "expected_output": "The assistant uses this skill and picks the OAuth Device flow, where the user enters a code on another device. It notes that the flow now works only through a local External Client App with a supported callback URL, such as https://localhost, and no other OAuth flow.",
       "assertions": [
         {
           "id": "device-flow",
@@ -415,7 +415,7 @@
           "id": "device-restriction",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response limits the Device flow to a local External Client App with a localhost callback and says Connected Apps can no longer use it.",
+          "prompt": "The response limits the Device flow to a local External Client App with a supported callback URL, such as https://localhost, and says Connected Apps can no longer use it.",
           "mustPass": true
         }
       ],

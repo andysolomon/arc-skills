@@ -7,9 +7,9 @@ Read this file at step 5 when a flow subscribes to platform events or Change Dat
 | Subscriber | How it resumes | Store |
 |---|---|---|
 | Pub/Sub API client | Calls `Subscribe` with the `CUSTOM` replay preset and the stored replay ID | The replay ID of the last processed event or the last keepalive message, whichever came later. Store it as bytes, because replay IDs are opaque. |
-| Pub/Sub API managed subscription | Calls `ManagedSubscribe` with the subscription's name. Salesforce stores each committed replay ID. | Nothing on the client. Commit after each processed batch, empty batches included. Managed subscriptions are Beta, so check current docs before you rely on them. |
+| Pub/Sub API managed subscription | Calls `ManagedSubscribe` with the subscription's name. Salesforce stores each committed replay ID. | Nothing on the client. Commit after each processed batch, empty batches included. Managed subscriptions are still Beta in the current Pub/Sub API guide. |
 | CometD client, existing integrations only | Subscribes with the stored replay ID | The replay ID of the last processed event |
-| Apex trigger or flow | Salesforce tracks the position for you | Nothing. Replay from an earlier point isn't available to these subscribers. |
+| Apex trigger or flow | Salesforce tracks the position for you | Nothing. You can resume a suspended trigger from the earliest retained event or from the tip, but not from a chosen replay ID. |
 | LWC through `lightning/empApi` | Resubscribes after `onError` | Nothing. Load current data when the page reconnects, because delivery to the page isn't guaranteed. |
 
 Rules for every external subscriber:
@@ -35,7 +35,7 @@ A replay with `EARLIEST` redelivers up to three days of events. Each delivery to
 Change Data Capture sends a gap event instead of a change event when it can't build the change event. Causes include these conditions:
 
 - The change event exceeds `cdc-gap-event-size`.
-- A custom field type conversion runs.
+- Some field type conversions of custom fields run.
 - An internal error stops the change event.
 - A change is applied straight to the database, outside an application server transaction. Archiving activities is one example.
 
@@ -50,7 +50,7 @@ Handle a gap event with these steps:
 
 ## Overflow events
 
-One transaction with more than `cdc-overflow-threshold` changes produces change events for the first changes and one overflow event per entity for the rest. Each changed field counts as one change. An overflow event has `changeType` `GAP_OVERFLOW` and an empty record ID, so it names no records.
+One transaction with more than `cdc-overflow-threshold` changes produces change events for the first changes and one overflow event per entity for the rest. A create, delete, or undelete counts as one change. In an update, each changed field counts as one. An overflow event has `changeType` `GAP_OVERFLOW` and an empty record ID, so it names no records.
 
 Handle an overflow event with these steps:
 
@@ -76,8 +76,12 @@ Use this table only for an existing CometD client. Move new subscribers to Pub/S
 
 ## Sources
 
-- Gap events, overflow events, and transaction-based replication: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_change_data_capture.pdf
-- Event retention, stream resets, and replay: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
+- Gap events: https://developer.salesforce.com/docs/platform/change-data-capture/guide/cdc-other-events-gap.html
+- Overflow events: https://developer.salesforce.com/docs/platform/change-data-capture/guide/cdc-other-events-overflow.html
+- Transaction-based replication: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_change_data_capture.pdf
+- Event retention: https://developer.salesforce.com/docs/platform/pub-sub-api/guide/event-message-durability.html
+- Stream resets: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-api-considerations.html
+- Resuming a suspended trigger: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-get-subscribers-apex.html
 - Pub/Sub API `Subscribe` and replay presets: https://developer.salesforce.com/docs/platform/pub-sub-api/references/methods/subscribe-rpc.html
 - Pub/Sub API retries after an error: https://developer.salesforce.com/docs/platform/pub-sub-api/guide/retry-rpc-calls.html
 - Pub/Sub API managed event subscriptions: https://developer.salesforce.com/docs/platform/pub-sub-api/guide/managed-sub.html

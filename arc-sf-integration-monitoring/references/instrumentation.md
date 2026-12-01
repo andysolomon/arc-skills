@@ -7,7 +7,7 @@ Read this file at step 5, when no event type in [event-types.md](event-types.md)
 | Technique | How | Where it shows up |
 |---|---|---|
 | Request identifier header | The client sends `X-SFDC-REQUEST-ID` with a 32-character OpenTelemetry trace ID or a 22-character alphanumeric ID. | The request identifier field of every Event Monitoring log for that call. Query the logs by that value to see all work the call caused. |
-| ApiEvent additional info | The client sends headers named `x-sfdc-addinfo-<name>`, such as `x-sfdc-addinfo-correlation_id`. Names use letters, digits, and underscores, from 2 to 29 characters after the prefix. Values stop at 255 characters. | The `AdditionalInfo` JSON field on `ApiEvent`, for query calls only |
+| ApiEvent additional info | The client sends headers named `x-sfdc-addinfo-<name>`, such as `x-sfdc-addinfo-correlation_id`. Names use letters, digits, and underscores, from 2 to 29 characters after the prefix. Values stop at 255 characters. Only the first 30 valid names are stored. | The `AdditionalInfo` JSON field on `ApiEvent`, for query calls only |
 
 Ask the remote team to send the request identifier on every call. It joins the remote system's logs to Salesforce logs without matching on timestamps.
 
@@ -38,7 +38,7 @@ The `EventSettings` field `enablePlatformTracing` controls Platform Tracing, whi
 ## Sources
 
 - Request identifier for log correlation, in the EventLogFile object: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_eventlogfile.htm
-- ApiEvent AdditionalInfo: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
+- ApiEvent AdditionalInfo: https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-apievent.html
 - Lightning Logger event type: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_eventlogfile_lightninglogger.htm
 - lightning/logger module: https://developer.salesforce.com/docs/component-library/bundle/lightning-logger/documentation
 - EventSettings metadata: https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_eventsettings.htm

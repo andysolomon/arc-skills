@@ -1,6 +1,6 @@
 # Large data volumes: loads, purges, and extracts
 
-Read this file at step 5 if a flow loads, deletes, or extracts more than `bulk-api-threshold-records` records in a run, or if target objects hold millions of rows. Every limit is cited by its `id` in [limits.md](limits.md). The source for most rules is Salesforce's [Best Practices for Deployments with Large Data Volumes](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_large_data_volumes_bp.pdf) and the [Bulk API 2.0 Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_asynch.pdf).
+Read this file at step 5 if a flow loads, deletes, or extracts more than `bulk-api-threshold-records` records in a run, or if target objects hold millions of rows. Every limit is cited by its `id` in [limits.md](limits.md). The source for most rules is Salesforce's [Best Practices for Deployments with Large Data Volumes](https://developer.salesforce.com/docs/platform/salesforce-large-data-volumes-bp/guide/ldv-deployments-introduction.html) and the [Bulk API 2.0 Developer Guide](https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-0.html).
 
 ## Thresholds that break at scale
 

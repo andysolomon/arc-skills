@@ -10,12 +10,12 @@ Read this when a leg signs a JWT, Salesforce acts as SAML identity provider, or 
 | Outbound JWT, JWT Bearer, or Client Credentials with JWT Assertion | Salesforce, in Certificate and Key Management | Given to the remote identity provider | Self-signed or CA-signed, as the remote side requires. |
 | Salesforce as SAML identity provider | Salesforce | Metadata given to each service provider | Self-signed is common. Use CA-signed when the service provider requires it. |
 | Outbound mutual TLS, where Salesforce proves itself to the remote server | Salesforce | Client certificate on the Named Credential | Production uses CA-signed with the Client Authentication extended key usage. Self-signed is for internal or test networks only. |
-| Inbound mutual TLS, where the client proves itself to Salesforce | Client | Uploaded as a Mutual Authentication Certificate | CA-signed by a public CA with the Client Authentication extended key usage. Salesforce does not accept a private PKI. |
+| Inbound mutual TLS, where the client proves itself to Salesforce | Client | Uploaded as a Mutual Authentication Certificate | CA-signed with the Client Authentication extended key usage. A public CA certificate must chain to a root listed at `/cacerts.jsp` on the instance. Check current docs before using a private CA. |
 
 ## Inbound mutual TLS steps to record
 
-1. Salesforce Support turns on the Mutual Authentication Certificate option. The option is hidden until then.
-2. Upload the client's CA-signed certificate.
+1. If Certificate and Key Management shows no Upload Mutual Authentication Certificate option, ask Salesforce to turn it on.
+2. Upload the client's CA-signed certificate. Since `mtls-client-cert-separate-hierarchy`, a public CA client certificate can't also carry the server authentication EKU.
 3. Give the integration's API-only user the "Enforce SSL/TLS Mutual Authentication" permission through a permission set.
 4. The client connects to the My Domain host on the mutual TLS port, `inbound-mtls-port`, and presents its certificate with the full chain. Salesforce refuses a user who has the permission and presents no certificate.
 
@@ -23,7 +23,7 @@ Mutual TLS adds transport identity. The OAuth flow from [inbound-oauth.md](inbou
 
 ## Expiry and rotation
 
-A self-signed certificate that Salesforce generates expires after a fixed lifetime set by its key size. The lifetimes are `salesforce-self-signed-cert-lifetime-2048` and `salesforce-self-signed-cert-lifetime-4096`. The key size can't change after you save the certificate. The CA sets the lifetime of a CA-signed certificate.
+A self-signed certificate that Salesforce generates expires after a fixed lifetime set by its key size. The lifetimes are `salesforce-self-signed-cert-lifetime-2048` and `salesforce-self-signed-cert-lifetime-4096`. The key size can't change after you save the certificate. The CA sets the lifetime of a CA-signed certificate. For public CAs, the cap is `public-ca-cert-max-lifespan`, so plan rotation more often.
 
 For every certificate, the decision record names an owner and a rotation step. Rotation creates the replacement, updates every app, Named Credential, and SSO setting that refers to the old certificate, and then deletes the old certificate.
 

@@ -8,9 +8,9 @@ Pick the first row that matches.
 
 | Integration needs | Licence | Profile | Notes |
 |---|---|---|---|
-| API access only, which covers REST, SOAP, Bulk API 2.0, GraphQL, and Pub/Sub API | Salesforce Integration | `Minimum Access - API Only Integrations` | The licence adds the Salesforce API Integration permission set licence. The profile turns on API Enabled and API Only User, and you can't turn API Only User off. The profile grants no object access. Enterprise, Unlimited, Performance, and Developer editions include a few of these licences. Check **Company Information** for the count. |
+| API access only, which covers REST, SOAP, Bulk API 2.0, GraphQL, and Pub/Sub API | Salesforce Integration | `Minimum Access - API Only Integrations` | The licence adds the Salesforce API Integration permission set licence. The profile turns on API Enabled and API Only User, and you can't turn API Only User off. The profile grants no object permissions, but its users still reach objects open to all users. Enterprise, Unlimited, Performance, and Developer editions include a limited number of these licences. Check **Company Information** for the count. |
 | A permission set licence that the Integration licence can't hold, such as some industry cloud licences | Salesforce | A minimum-access custom profile with API Only User | Check current docs for the licence pairing before you buy. |
-| A person must also sign in to the UI as this user | Separate the two. The person gets their own user. | | An API-only user can't open the UI. |
+| A person must also sign in to the UI as this user | Separate the two. The person gets their own user. | | An API-only user can't open the UI, except once to register for MFA. |
 | An older org shows `Salesforce API Only System Integrations` | Salesforce Integration | Move to `Minimum Access - API Only Integrations` | The older profile is deprecated and missing from new orgs. |
 
 Give each integration its own user. One user per integration keeps permissions narrow, makes login history readable, and lets you freeze one integration without stopping the others.
@@ -52,8 +52,8 @@ Grant every permission through permission sets or a permission set group, never 
 
 - Give integration users API only access: https://help.salesforce.com/s/articleView?id=platform.integration_user.htm&language=en_US&type=5
 - Least-privilege API profile: https://help.salesforce.com/s/articleView?id=release-notes.rn_api_new_user_profile.htm&language=en_US&release=248&type=5
-- Change Data Capture subscriber permissions: https://developer.salesforce.com/docs/atlas.en-us.change_data_capture.meta/change_data_capture/cdc_security_perms.htm
-- Change Data Capture field-level security: https://developer.salesforce.com/docs/atlas.en-us.change_data_capture.meta/change_data_capture/cdc_security_field.htm
+- Change Data Capture subscriber permissions: https://developer.salesforce.com/docs/platform/change-data-capture/guide/cdc-security-perms.html
+- Change Data Capture field-level security: https://developer.salesforce.com/docs/platform/change-data-capture/guide/cdc-security-field.html
 - Platform event permissions: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-considerations.html
 - User external credentials permissions: https://help.salesforce.com/s/articleView?id=xcloud.nc_user_external_credentials_permissions.htm&type=5
 - Enforce user mode in Apex: https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_enforce_usermode.htm

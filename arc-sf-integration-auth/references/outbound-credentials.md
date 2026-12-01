@@ -21,7 +21,7 @@ Read this for every leg where Salesforce calls a remote system through an Apex c
 
 | Remote accepts | External Credential protocol | Principal types |
 |---|---|---|
-| OAuth 2.0 with a person who consents once in a browser | OAuth 2.0, Browser Flow, with an Auth. Provider for the remote identity provider | Named or Per User |
+| OAuth 2.0 with a person who consents once in a browser | OAuth 2.0, Browser Flow, with an External Auth Identity Provider or Auth. Provider for the remote identity provider | Named or Per User |
 | OAuth 2.0 machine-to-machine with a client ID and secret | OAuth 2.0, Client Credentials with Client Secret | Named |
 | OAuth 2.0 machine-to-machine with a signed JWT client assertion | OAuth 2.0, Client Credentials with JWT Assertion, signed by a Salesforce certificate | Named, set automatically |
 | OAuth 2.0 JWT bearer grant | OAuth 2.0, JWT Bearer Flow | Named or Per User |
@@ -59,3 +59,4 @@ The `alchemy-salesforce` provider can manage these resources as code instead of 
 - Legacy Named Credentials: https://help.salesforce.com/s/articleView?id=sf.named_credentials_legacy_about.htm&type=5
 - ExternalCredential metadata: https://developer.salesforce.com/docs/platform/api-metadata/references/meta-types/metadata-externalcredential.html
 - Named Credentials developer guide: https://developer.salesforce.com/docs/platform/named-credentials/guide/get-started.html
+- External Credential with an external auth identity provider: https://developer.salesforce.com/docs/platform/named-credentials/guide/nc-populate-external-credentials.html

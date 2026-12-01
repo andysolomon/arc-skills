@@ -36,7 +36,7 @@ Give each flow an error design. It lists where the flow can fail, who owns each 
 - **The owner follows the pattern and the failure point.** Salesforce owns the errors it can see before handoff. The remote system owns everything after it accepts the work.
 - **Retry transient errors only.** Fix a validation, permission, or data error before you resubmit it. Never resubmit it unchanged.
 - **Every retried write is idempotent.** Key it on an External ID or a unique message ID.
-- **Callout before DML, commit after success.** Apex can't call out after uncommitted DML in the same transaction.
+- **Callout before DML, commit after success.** Apex can't call out after DML or other pending work in the same transaction.
 - **Current platform only.** New event subscribers use Pub/Sub API. Handle CometD error codes only for existing clients. Use record-triggered Flow, not Workflow Rules or Process Builder. New inbound clients use OAuth, not SOAP `login()`, so `arc-sf-integration-auth` owns session-expiry fixes.
 - **Numbers come from [references/limits.md](references/limits.md) by `id`.** Write any other limit as "check current docs".
 - **Stay in lane.** Send pattern changes to `arc-sf-integration-pattern`, throughput and load sizing to `arc-sf-integration-scale`, and alerts and dashboards to `arc-sf-integration-monitoring`.

@@ -21,7 +21,7 @@ Read this file at step 2. Fill the systems table, name the landscape type, then 
 | Ground to cloud | On-premises systems, and goes to Salesforce | One middleware layer that makes the real-time calls into Salesforce, instead of each application calling on its own. ETL with Bulk API 2.0 for batch volume. Delta processing for any on-premises copy of Salesforce data. |
 | Cloud to cloud | Another cloud service or another Salesforce org | Middleware or iPaaS for routing, transformation, and errors. Between orgs, the REST API, Pub/Sub API, or the Salesforce Connect cross-org adapter. |
 
-[Private Connect](https://developer.salesforce.com/blogs/2022/11/salesforce-private-connect-for-aws-is-available-worldwide) links a Hyperforce org to AWS over AWS PrivateLink, inbound and outbound. Record it when a remote system is reachable only on a private network.
+[Private Connect](https://help.salesforce.com/apex/HTViewHelpDoc?id=sf.private_connect_considerations.htm&language=en_US) links a Hyperforce org to an AWS VPC over AWS PrivateLink, inbound and outbound. It is a paid license, and each license covers one connection in each direction. Record it when a remote system is reachable only on a private network.
 
 ## Flow table
 
@@ -65,9 +65,10 @@ Flag each one you find as a constraint in the record, with its replacement.
 | Found in the landscape | Status | Replacement to record |
 |---|---|---|
 | Workflow Rules or Process Builder | Retired | Record-triggered Flow |
-| PushTopic or generic streaming | Legacy. Salesforce adds no features. | Change Data Capture or platform events |
+| PushTopic or generic streaming | Legacy. Salesforce adds no features, and Pub/Sub API doesn't support them. | Change Data Capture or platform events |
 | CometD or EMP Connector as an external subscriber | Pub/Sub API replaces it for new subscribers | Pub/Sub API client |
 | Salesforce to Salesforce | Salesforce is retiring it. Check current docs for the date. | REST API, Pub/Sub API, the Salesforce Connect cross-org adapter, or middleware |
-| Username-password OAuth or SOAP `login()` | Blocked by default or retiring | The flow that `arc-sf-integration-auth` picks |
-| Standard-volume platform events | Retire in Summer '27 | High-volume platform events |
+| Username-password OAuth or SOAP `login()` | Off by default in newer orgs, and retiring. Connected Apps lose the username-password flow on February 20, 2027, per `oauth-username-password-retirement`. SOAP `login()` retires in Summer '27, per `soap-login-retirement`. | The flow that `arc-sf-integration-auth` picks |
+| Standard-volume platform events | Retire in Summer '27, per `standard-volume-pe-retirement`. Pub/Sub API doesn't support them. | High-volume platform events |
+| Salesforce Connect cross-org adapter that signs in with a password or legacy OAuth 2.0 | Support ended in Summer '26. Connections must move to named credentials by Spring '27. | Named Credential with an External Credential |
 | Remote site setting with a secret in code or a custom setting | Superseded | Named Credential with an External Credential |

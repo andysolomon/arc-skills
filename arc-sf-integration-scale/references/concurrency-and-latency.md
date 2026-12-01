@@ -16,7 +16,7 @@ Reduce the risk with these changes, in this order:
 
 1. Shorten the Apex. Use selective SOQL filters on indexed fields, fewer queries, and bulk DML.
 2. Move work that the user doesn't need to see to async Apex or a platform event.
-3. Use a Continuation for a user-facing callout that takes seconds. The Apex Developer Guide says continuation requests aren't subject to the long-running limit, because the app server releases the request while the callout runs.
+3. Use a Continuation for a user-facing callout that takes seconds. The Apex Developer Guide says continuation requests aren't subject to the long-running limit. The app server hands the callout to a separate Continuation server and returns.
 
 ## Continuation
 

@@ -8,10 +8,10 @@ Read this file at step 3 if the pattern is Remote Call-In or the load side of Ba
 |---|---|---|
 | Plain CRUD, query, or upsert from a JSON client, and the caller wants the result now | REST API | Synchronous and lightweight, with no contract to generate |
 | Up to 200 records in one request, with optional all-or-none | REST sObject Collections | One API request instead of 200 (`rest-sobject-collections-records`) |
-| Several dependent operations in one round trip, such as creating a parent and then a child with the parent's ID | REST Composite or Composite Graph | The output of one subrequest feeds the next. The request is all-or-none and counts as one API request. |
+| Several dependent operations in one round trip, such as creating a parent and then a child with the parent's ID | REST Composite or Composite Graph | The output of one subrequest feeds the next. The request counts as one API request. Set `allOrNone` on Composite to roll back on any error. Each graph in Composite Graph is always all-or-none. |
 | More than about 2,000 records per run, or hundreds of thousands to millions | Bulk API 2.0 | Asynchronous CSV jobs with per-row results. Salesforce creates the batches for you. |
 | The client is contract-first SOAP, or needs a SOAP-only call such as `convertLead()` | SOAP API, with the Enterprise WSDL for one org or the Partner WSDL for many | Typed contract, with the same data access as REST |
-| The client needs related records across several objects, shaped in one request | GraphQL API | One round trip, and the client picks the fields. Mutations are generally available from API v66.0. |
+| The client needs related records across several objects, shaped in one request | GraphQL API | One round trip, and the client picks the fields. Check current docs for the API version that supports mutations. |
 | The remote system must react to Salesforce changes but can't expose an endpoint | Pub/Sub API subscription to CDC or platform events | The remote system pulls a stream and can replay within `event-retention-hours` |
 | The remote system reports a business event for Salesforce to handle asynchronously | Publish a platform event through REST, SOAP, Bulk, or Pub/Sub API | Decoupled. Publishing through Pub/Sub API doesn't consume `api-daily-requests`. |
 | One call must touch several objects in one transaction, or validate and transform before commit | Apex REST service (`@RestResource`) or Apex SOAP web service (`webservice` methods) | Custom transaction boundary. You own the code, so prefer Composite when Composite can do the job. |
@@ -27,13 +27,13 @@ Three APIs are out of scope for an integration decision. Tooling API is for deve
 - **Upserts.** Key every call-in and load on an External ID field so retries are idempotent.
 - **Access.** Every inbound API runs as the authenticated user and enforces that user's object and field permissions. Give the integration its own user and permission set.
 - **Event subscribers.** New external subscribers use Pub/Sub API, which has gRPC over HTTP/2, flow control, replay, and clients in 11 supported languages. CometD Streaming API is for existing clients. EMP Connector is deprecated sample code. PushTopic and generic events are legacy.
-- **Authentication.** Every inbound client authenticates with OAuth 2.0 against the org's My Domain URL. Salesforce is retiring username-password OAuth and SOAP `login()`, and `login()` retires in Summer '27. `arc-sf-integration-auth` chooses the OAuth flow.
+- **Authentication.** Every inbound client authenticates with OAuth 2.0 against the org's My Domain URL. Salesforce retires the username-password OAuth flow for connected apps on February 20, 2027, and SOAP `login()` in Summer '27. `arc-sf-integration-auth` chooses the OAuth flow.
 
 ## API budget
 
 Run these steps at step 5 for every inbound flow:
 
-1. Count requests per day for each flow. The count is records per day divided by records per request, plus queries and retries. A Composite or sObject Collections request counts as one request.
+1. Count requests per day for each flow. The count is records per day divided by records per request, plus queries and retries. A Composite or sObject Collections request counts as one request. A Composite Batch request counts each subrequest.
 2. Add the org's current API usage from System Overview or the `limits` resource.
 3. Compare the total with `api-daily-requests` for the org's edition and licenses.
 4. Above about 70% of the allocation, change the design or plan add-on calls. The 70% figure is a working margin, not a Salesforce number. Design changes include Bulk API 2.0, Composite, scheduling, and caching. At the limit, the client queues and retries later instead of failing records.

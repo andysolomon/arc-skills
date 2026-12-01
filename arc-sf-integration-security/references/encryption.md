@@ -22,8 +22,8 @@ Shield Platform Encryption is a paid add-on. `platform-encryption-configure` dec
 
 ## Event bus encryption
 
-1. Create a tenant secret of type **Event Bus** on the Key Management page. Salesforce refuses to turn on event encryption without one, through Setup or Metadata API.
-2. Turn on **Encrypt change data capture events and platform events** on the Encryption Policy page. One setting covers both kinds of event.
+1. Create a tenant secret of type **Event Bus** on the Key Management page, or upload your own key. The encryption setting appears only after that secret exists.
+2. Turn on **Encrypt Change Data Capture Events and Platform Events** in the Encryption Policy section of the Encryption Settings page. One setting covers both kinds of event.
 3. Salesforce then encrypts the whole payload before storage and decrypts it on delivery. Once the setting is on, it encrypts the fields of every tracked object, not only the encrypted fields.
 
 Key rotation doesn't re-encrypt stored events. Salesforce decrypts them with the archived key. If you destroy a key, stored events encrypted with it can't be decrypted or delivered. Record that consequence before anyone destroys a key during the retention window.

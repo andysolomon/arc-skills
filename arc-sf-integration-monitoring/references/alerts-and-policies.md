@@ -48,6 +48,7 @@ A nightly ETL loads Accounts through Bulk API 2.0. The team wants failed records
 
 - Read the daily `BulkApi2` Event Log File. Report `JOB_ID`, `JOB_STATUS`, `RECORDS_PROCESSED`, and `RECORDS_FAILED` per `USER_ID` per day.
 - `BulkApi2` has no Event Log Object. For a same-day alert, read the hourly file.
+- `BulkApi2JobEvent` is a beta platform event for Bulk API 2.0 query jobs only. It reports nothing about ingest jobs like this load.
 - Track usage against `bulk-v2-records-per-24h` and `bulk-batches-per-24h` from the `limits` resource. Bulk API 2.0 ingest jobs create batches, so they count toward the batch allocation.
 - Per-record failure details stay in the job's failed results. `arc-sf-integration-error-handling` decides who reprocesses them.
 
@@ -69,7 +70,8 @@ The integration user should log in only from the middleware's address range.
 
 ## Sources
 
-- TransactionSecurityPolicy object: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/object_reference.pdf
+- TransactionSecurityPolicy object: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_transactionsecuritypolicy.htm
 - EventSettings metadata, including bypassMeteringBlock: https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_eventsettings.htm
 - Real-Time Event Monitoring and transaction security: https://trailhead.salesforce.com/content/learn/modules/realtime-event-monitoring/get-to-know-realtime-events-and-transaction-security
-- ApiEvent fields and SOQL rules: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
+- ApiEvent fields and SOQL rules: https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-apievent.html
+- BulkApi2JobEvent (beta): https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-bulkapi2jobevent.html

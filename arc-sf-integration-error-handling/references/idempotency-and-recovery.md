@@ -14,7 +14,7 @@ Read this file at step 4 for every write that a retry, a replay, or a rerun can 
 
 | Direction | Mechanism | Make it idempotent with |
 |---|---|---|
-| Into Salesforce | REST, SOAP, or Bulk API 2.0 | Upsert on an External ID field. A REST upsert returns 201 for a create and 200 or 204 for an update. A 300 means duplicate keys. |
+| Into Salesforce | REST, SOAP, or Bulk API 2.0 | Upsert on an External ID field. A REST upsert returns 201 for a create. An update returns 200 in API version 46.0 and later, and 204 before that. A 300 means duplicate keys. |
 | Into Salesforce | Apex REST or Apex SOAP service | Look up the record by External ID before you create it. Then the remote caller can retry safely. |
 | Into Salesforce | Platform event published by the remote system | Carry the remote message ID in an event field. The subscriber upserts on it or skips a seen ID. |
 | Out of Salesforce | Apex callout or External Services | Send a unique message ID, such as the Salesforce record ID plus a version. The remote system upserts on it. |
@@ -27,7 +27,7 @@ Read this file at step 4 for every write that a retry, a replay, or a rerun can 
 2. Check the reply. On failure, show the error and write nothing in Salesforce.
 3. On success, write the result in DML. Store the remote ID from the reply.
 
-Apex throws a `CalloutException` when a callout follows uncommitted DML in the same transaction. When the record must be saved first, save it in one transaction. Then make the callout in a second transaction from the LWC or from a Queueable. Never give the user two buttons, one to save and one to sync, because users skip the second.
+Apex throws a `CalloutException` when a callout follows pending work in the same transaction. DML, an enqueued async job, scheduled Apex, and a sent email all count. When the record must be saved first, save it in one transaction. Then make the callout in a second transaction from the LWC or from a Queueable. Never give the user two buttons, one to save and one to sync, because users skip the second.
 
 ## Recovery after the remote system was down
 
@@ -60,6 +60,6 @@ Keep the ETL tool and Batch Data Synchronization. Apply the reconciliation job: 
 ## Sources
 
 - Idempotent design and error handling per pattern: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/integration_patterns_and_practices.pdf
-- REST API upsert responses: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_rest.pdf
-- Callouts after DML, in the Apex Developer Guide: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_apex_developer_guide.pdf
-- Outbound message content and duplicates: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/apex_api.pdf
+- Upsert responses by API version: https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-0-upsert.html
+- Callouts after DML, in the Apex Developer Guide: https://developer.salesforce.com/docs/platform/apex-dev/references/apex-dev/apex-callouts-timeouts.html
+- Outbound message content and duplicates: https://developer.salesforce.com/docs/platform/api/guide/sforce-api-om-outboundmessaging-notifications.html

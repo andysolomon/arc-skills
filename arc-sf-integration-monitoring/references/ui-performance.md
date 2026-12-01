@@ -16,5 +16,5 @@ When the slow part is the callout, the `ApexCallout` `TIME` column or the `Exter
 
 ## Sources
 
-- LightningUriEvent fields: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
+- LightningUriEvent fields: https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-lightningurievent.html
 - Lightning and UI telemetry event types: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/object_reference.pdf

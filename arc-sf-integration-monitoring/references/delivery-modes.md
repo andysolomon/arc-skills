@@ -7,11 +7,13 @@ Read this file at step 3. Pick one mode per monitoring need. The mode sets how f
 | Mode | Freshness | Retention | How you read it | Pick when |
 |---|---|---|---|---|
 | Event Log File, daily | `elf-daily-delay` | `elf-retention-licensed`, or `elf-free-types-retention` without a license | SOQL on `EventLogFile` filtered by `EventType` and `LogDate`, then download the base64 CSV in `LogFile`. The Event Log File Browser in Setup and the Event Monitoring Analytics app also read it. | A trend report, a daily failure report, or a feed into an external SIEM or BI tool. It is the complete record. |
-| Event Log File, hourly | `elf-hourly-delay` | Same as daily | Same query with `Interval = 'Hourly'`. Late events arrive in a new file for the same hour with a higher `Sequence`. | A report that must be fresher than a day and can tolerate gaps. Reconcile against the daily file. |
+| Event Log File, hourly | `elf-hourly-delay` | Same as daily. One REST API guide page still says 30 days, so confirm in the org. | Same query with `Interval = 'Hourly'`. Late events arrive in a new file for the same hour with a higher `Sequence`. | A report that must be fresher than a day and can tolerate gaps. Reconcile against the daily file. |
 | Event Log Object | Near real time | `elo-history` | SOQL on the `<Name>EventLog` object. Each query spans at most `elo-query-window`, filtered on `Timestamp`. | A threshold check that runs every few minutes, or interactive investigation, for an EventType that has an Event Log Object. |
 | Stored real-time event | Captured as the action happens | `rtem-stored-retention` | SOQL on the storage object, a big object for most events. Big objects filter only on their index fields. `ApiEvent` filters only on `EventDate` and `EventIdentifier`. Scan other fields with batch Apex or Bulk API. | Long history of logins, API queries, or threat detections beyond Event Log File retention. |
-| Streamed real-time event | Seconds | None after delivery. The subscriber keeps what it needs. | A Pub/Sub API client subscribed to `/event/<StreamName>`. A custom platform event channel can group several monitoring events into one stream. | An external monitor or SIEM must react within seconds. |
+| Streamed real-time event | Seconds | None after delivery. The subscriber keeps what it needs. | A Pub/Sub API client subscribed to `/event/<StreamName>`. A custom platform event channel can group several monitoring events into one stream, within `rtem-custom-channels` and `rtem-channel-members`. | An external monitor or SIEM must react within seconds. |
 | Transaction security policy | Evaluated during the user's action | None. Notifications and the stored event remain. | Condition Builder or an Apex class that implements `TxnSecurity.EventCondition`. See [alerts-and-policies.md](alerts-and-policies.md). | A person must be told the moment one action matches a condition, for an event that supports policies. |
+
+Real-Time Event Monitoring events count toward neither the event publishing nor the event delivery allocation. System protection limits still apply.
 
 Every mode except the no-cost Event Log File types needs Shield or the Event Monitoring add-on. The reader also needs these permissions:
 
@@ -32,7 +34,7 @@ Turn on storage and streaming per event in Event Manager in Setup, or deploy the
 | `BulkApiResultEvent` | `BulkApiResultEventStore` | yes | Downloads of Bulk API results |
 | `LoginEventStream` | `LoginEvent` | yes | Every login, with `SourceIp`, `LoginType`, `Status`, `UserId`, `TlsProtocol` |
 | `LoginAsEventStream` | `LoginAsEvent` | yes | An admin logging in as another user |
-| `LogoutEventStream` | `LogoutEvent` | no | Logouts |
+| `LogoutEventStream` | `LogoutEvent` | no | UI logouts. A session timeout records nothing unless Force logout on session timeout is on. |
 | `CredentialStuffingEvent` | `CredentialStuffingEventStore` | yes | A successful login during a credential stuffing attack |
 | `SessionHijackingEvent` | `SessionHijackingEventStore` | yes | A session taken over with a stolen session identifier |
 | `LoginAnomalyEvent` | `LoginAnomalyEventStore` | yes | Logins that look malicious |
@@ -40,7 +42,7 @@ Turn on storage and streaming per event in Event Manager in Setup, or deploy the
 | `FileEvent` | `FileEventStore` | yes | File downloads, previews, and uploads |
 | `ReportEventStream` | `ReportEvent` | yes | Report runs |
 | `ListViewEventStream` | `ListViewEvent` | yes | List view access, including through the API |
-| `LightningUriEventStream` | `LightningUriEvent` | no | Lightning page loads. See [ui-performance.md](ui-performance.md). |
+| `LightningUriEventStream` | `LightningUriEvent` | no | Record creates, views, updates, and deletes in Lightning Experience, with page load time. See [ui-performance.md](ui-performance.md). |
 | `ConcurLongRunApexErrEvent` | none | no | A request refused at the concurrent long-running Apex limit. Stream only. |
 | none | `IdentityVerificationEvent` | no | Identity verification challenges. Storage only. |
 | none | `IdentityProviderEventStore` | no | SAML and OpenID Connect logins where Salesforce is identity provider. Storage only. |
@@ -49,7 +51,7 @@ The Policy column comes from the `EventName` values that the `TransactionSecurit
 
 ## ApiEvent coverage
 
-`ApiEvent` records user-initiated query calls: `query()`, `queryMore()`, and `count()`. Its `Operation` picklist also lists `DeleteHard` and `DeleteSoft`. It records no create, update, or upsert. Its `ElapsedTime` measures query execution only, without the network time to return results. It skips Tooling API calls and calls from the Salesforce mobile app.
+`ApiEvent` records user-initiated query calls: `query()`, `queryMore()`, and `count()`. Its `Operation` picklist also lists `DeleteHard` and `DeleteSoft`. It records no create, update, or upsert. Its `ElapsedTime` measures query execution only, without the network time to return results. It skips Tooling API calls and calls from the Salesforce mobile app. Its `ConnectedAppId` is null when the call reused an active token, so filter on `UserId` as well.
 
 So `ApiEvent` can't measure a slow write. For write latency use the `RestApi` event type, or `ApexRestApi` for a custom endpoint, and its `RUN_TIME` column.
 
@@ -67,9 +69,15 @@ New subscribers use Pub/Sub API. EMP Connector was CometD sample code, and older
 
 ## Sources
 
-- Using Event Monitoring, REST API Developer Guide: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/using_resources_event_log_files.htm
-- Hourly event log files: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/event_log_file_hourly_overview.htm
-- Real-Time Event Monitoring objects, ApiEvent, and subscription channels: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf
-- TransactionSecurityPolicy EventName values: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/object_reference.pdf
-- RealTimeEventSettings and EventSettings metadata: https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_meta.pdf
+- Using Event Monitoring, REST API Developer Guide: https://developer.salesforce.com/docs/platform/api-rest/guide/using-resources-event-log-files.html
+- Hourly event log files: https://developer.salesforce.com/docs/platform/api-rest/guide/event-log-file-hourly-overview.html
+- Real-Time Event Monitoring objects: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-objects-monitoring.html
+- ApiEvent: https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-apievent.html
+- Custom channels for monitoring events: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-subscribe-custom-channels.html
+- Which events count toward allocations: https://developer.salesforce.com/docs/platform/platform-events/guide/platform-events-limits-which-events.html
+- TransactionSecurityPolicy EventName values: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_transactionsecuritypolicy.htm
+- RealTimeEventSettings metadata: https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_realtimeeventsettings.htm
+- EventSettings metadata: https://developer.salesforce.com/docs/atlas.en-us.api_meta.meta/api_meta/meta_eventsettings.htm
+- LogoutEvent: https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-logoutevent.html
+- ConcurLongRunApexErrEvent: https://developer.salesforce.com/docs/platform/platform-events/guide/sforce-api-objects-concurlongrunapexerrevent.html
 - Event Log Objects: https://trailhead.salesforce.com/content/learn/modules/event-log-objects-quick-look/query-event-log-data-for-security-and-performance-insights
