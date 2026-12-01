@@ -1,0 +1,23 @@
+# Limits
+
+Read this file at step 5, when you test each constraint and each non-functional figure against the platform. Cite a limit by its `id` in the requirements record. Write a value that is not in this table as "check current docs", never as a remembered number.
+
+Values are defaults for an org without add-on licenses. Many allocations scale with edition, licenses, or purchased add-ons. For an existing org, read the live values and current consumption from the REST API `limits` resource at `/services/data/vXX.X/limits`.
+
+| id | limit | value | source | checked |
+|---|---|---|---|---|
+| apex-callouts-per-transaction | HTTP or web service callouts in one Apex transaction | 100 | https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm | 2026-12-01 |
+| apex-callout-timeout-max | Largest timeout you can set on one callout | 120 seconds (120,000 ms) | https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_callouts_timeouts.htm | 2026-12-01 |
+| apex-callout-cumulative-timeout | Total callout time across one Apex transaction | 120 seconds | https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm | 2026-12-01 |
+| event-retention-hours | How long high-volume platform event and change event messages stay on the event bus for replay | 72 hours | https://developer.salesforce.com/docs/atlas.en-us.platform_events.meta/platform_events/platform_events_intro_emp.htm | 2026-12-01 |
+| platform-event-publish-per-hour | Event messages published per hour by any method, without an add-on | 250,000 (Performance, Unlimited, Enterprise); 50,000 (Developer) | https://developer.salesforce.com/docs/atlas.en-us.platform_events.meta/platform_events/platform_event_limits.htm | 2026-12-01 |
+| event-delivery-per-24h | Event messages delivered in 24 hours to API subscribers, which are Pub/Sub API, CometD, empApi, and event relay subscribers. Platform events and change events share the allocation, and it sums across subscribers. Deliveries to Apex triggers and flows don't count. | 50,000 (Performance, Unlimited); 25,000 (Enterprise); 10,000 (Developer) | https://developer.salesforce.com/docs/atlas.en-us.platform_events.meta/platform_events/platform_event_limits.htm | 2026-12-01 |
+| cdc-selected-entities | Objects you can select for Change Data Capture without the add-on | 5 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_change_data_capture.pdf | 2026-12-01 |
+| outbound-message-retry-window | How long Salesforce keeps retrying an unacknowledged outbound message before dropping it | 24 hours | https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_om_outboundmessaging_notifications.htm | 2026-12-01 |
+| api-daily-requests | Inbound REST, SOAP, Bulk, and Bulk 2.0 API requests per rolling 24 hours in Enterprise, Unlimited, and Performance editions | 100,000 + (licenses x calls per license type) + purchased add-ons; a Salesforce license adds 1,000 (Enterprise) or 5,000 (Unlimited, Performance) | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |
+| api-daily-requests-developer | Inbound API requests per rolling 24 hours, Developer Edition | 15,000 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |
+| api-concurrent-long-requests | Concurrent inbound API requests lasting 20 seconds or longer | 25 (production and sandbox); 5 (Developer and trial) | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |
+| soap-records-per-call | Records per SOAP API create, update or delete call | 200 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/integration_patterns_and_practices.pdf | 2026-12-01 |
+| rest-sobject-collections-records | Records per REST sObject Collections create, update, upsert, or delete request | 200 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_rest.pdf | 2026-12-01 |
+| bulk-api-threshold-records | Record count above which Salesforce recommends Bulk API 2.0 over bulkified REST or SOAP. Salesforce gives it as guidance and doesn't enforce it. | 2,000 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |
+| bulk-v2-records-per-24h | Records uploaded by Bulk API 2.0 ingest jobs per rolling 24 hours | 150,000,000 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |

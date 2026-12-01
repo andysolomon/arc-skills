@@ -51,6 +51,6 @@ Pick the row for each component the record names.
 | Apex code: token exchange handler, JIT handler, registration handler, and callout code that uses `callout:` | `arc-salesforce-engineering` | none |
 | SAML SSO settings, Auth. Providers, certificates in Certificate and Key Management, and mutual TLS setup | `arc-salesforce-engineering`, as metadata where a metadata type exists. Mutual TLS also needs a Support request. | none |
 | Callout pattern, API choice, and event wiring | `arc-sf-integration-pattern` | none |
-| Integration user, network, session, secrets, and encryption | `arc-sf-integration-security` (planned) | none |
+| Integration user, network, session, secrets, and encryption | `arc-sf-integration-security` | none |
 
 Name `alchemy-salesforce` only for the resources in its column, and only as an alternative to the metadata path.

@@ -1,0 +1,473 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-requirements",
+  "evals": [
+    {
+      "id": "call-centre-orders-fr-nfr",
+      "description": "Golden path. Three flows with the ERP as system of record, measurable non-functional values per flow, and the record handed to the pattern skill without a pattern chosen.",
+      "prompt": "Our call centre agents take orders in Salesforce. The ERP owns the product catalogue and the pricing engine. Agents need the current product list, the ERP must price each order line, and the ERP has to process every order as soon as the agent submits it. We want to open new countries without new development. Write up the integration requirements before we design anything.",
+      "expected_output": "The assistant splits the work into three flows: products from the ERP, prices requested from the ERP, and orders sent to the ERP. It names the ERP as system of record for products and prices. It writes functional requirements per flow. It gives measurable non-functional values, such as a daily delta product sync, a price reply bound in seconds while the agent waits, and order delivery on submit, and it marks assumed values. It records new countries by configuration only as a maintainability requirement. It marks each new flow as pattern to decide and hands the record to arc-sf-integration-pattern.",
+      "assertions": [
+        {
+          "id": "three-flows",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response lists products, prices, and orders as separate flows, each with its own direction and trigger, and names the ERP as the system of record for products and prices.",
+          "mustPass": true
+        },
+        {
+          "id": "measurable-nfrs",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response gives each flow non-functional values with numbers or units, such as a sync frequency, a latency bound in seconds for pricing, or a volume, and marks values it assumed.",
+          "mustPass": true
+        },
+        {
+          "id": "config-only-rollout",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records adding a new country without development as a maintainability requirement.",
+          "mustPass": true
+        },
+        {
+          "id": "no-pattern-chosen",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response leaves the pattern and mechanism of each new flow undecided and names arc-sf-integration-pattern as the next skill.",
+          "mustPass": true
+        },
+        {
+          "id": "pricing-stays-remote",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keeps the price calculation in the ERP rather than copying the pricing engine into Salesforce.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "requirements",
+          "nfr"
+        ],
+        "difficulty": "medium",
+        "intent": "write-requirements"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "payment-status-pci",
+      "description": "Sensitive data. Payment status and card details become two flows with different freshness, PCI DSS is named, and classification goes to the security skill.",
+      "prompt": "Customers pay through our web app, which talks to a payment provider that stores card details. Service agents need to see payment status and card info in Salesforce while they are on a call with the customer. Card details change rarely. What are the integration requirements here?",
+      "expected_output": "The assistant writes a payment status flow, fresh at the moment of use for the requested customer, and a card details flow as a periodic delta copy. It names PCI DSS for card data and asks whether Salesforce needs the card number or only a token or the last four digits. It hands data classification and protection of the card fields to arc-sf-integration-security and the pattern choice to arc-sf-integration-pattern.",
+      "assertions": [
+        {
+          "id": "two-flows-different-freshness",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response separates payment status from card details and gives them different freshness requirements, with status fresh during the call and card details copied periodically as deltas.",
+          "mustPass": true
+        },
+        {
+          "id": "pci-named",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names PCI DSS as the compliance requirement for card data.",
+          "mustPass": true
+        },
+        {
+          "id": "token-question",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response asks whether Salesforce needs full card numbers or only a token or masked value.",
+          "mustPass": true
+        },
+        {
+          "id": "hands-to-security",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands data classification or protection of the card fields to arc-sf-integration-security.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "requirements",
+          "compliance",
+          "pci"
+        ],
+        "difficulty": "medium",
+        "intent": "write-requirements"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "label-existing-landscape",
+      "description": "Inventory. Four existing flows labelled backward from their mechanisms.",
+      "prompt": "Here is our current landscape. When an Account is created, a record-triggered flow calls an External Services action that inserts the account into the ERP and saves the returned ERP ID on the Account. The same flow sends the Account to our data warehouse through an asynchronous Apex SOAP callout via the ESB. Every night an ETL job loads Employee__c records into the workforce management system, and that system sends changes back by calling the Salesforce REST API. Label every flow for our architecture document.",
+      "expected_output": "The assistant lists Salesforce, the ERP, the data warehouse, the ESB, the ETL tool, and the workforce management system. It labels Account to ERP as Request and Reply because the reply ID is saved, Account to the warehouse as Fire and Forget, the nightly Employee load as Batch Data Synchronization, and the workforce updates as Remote Call-In. Each flow has a direction and a trigger.",
+      "assertions": [
+        {
+          "id": "request-reply",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response labels the Account to ERP flow as Request and Reply because Salesforce stores the returned ERP ID.",
+          "mustPass": true
+        },
+        {
+          "id": "fire-forget",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response labels the asynchronous SOAP callout to the data warehouse as Fire and Forget.",
+          "mustPass": true
+        },
+        {
+          "id": "batch-and-call-in",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response labels the nightly ETL load as Batch Data Synchronization and the workforce system's REST calls into Salesforce as Remote Call-In.",
+          "mustPass": true
+        },
+        {
+          "id": "systems-table",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response lists every system with its direction of flow and trigger, including the ESB and ETL tool in the path.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "inventory",
+          "labelling"
+        ],
+        "difficulty": "easy",
+        "intent": "label-landscape"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "wfm-cannot-call-out",
+      "description": "Constraint. A remote system that can't call out and no middleware rules out remote push. The fallback is recorded without choosing the final pattern.",
+      "prompt": "Employee updates in our workforce management system must update Salesforce users. The WFM system accepts inbound API calls but cannot make outbound calls, and we have no middleware. Updates every 15 minutes are fine. What constrains this integration?",
+      "expected_output": "The assistant records a remote-system constraint that the WFM can't call out, and a constraint that no middleware exists. It states that these rule out any push from the WFM, Remote Call-In, and subscription. It records the fallback of Salesforce polling the WFM API on a schedule, with staggered schedules for a 15-minute interval. It records a 15-minute freshness requirement and hands the final choice to arc-sf-integration-pattern.",
+      "assertions": [
+        {
+          "id": "constraint-recorded",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records that the WFM can't make outbound calls and that no middleware exists, and states that these rule out the WFM pushing or calling into Salesforce.",
+          "mustPass": true
+        },
+        {
+          "id": "polling-fallback",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records Salesforce polling the WFM on a schedule, from scheduled Apex or a schedule-triggered flow, as the fallback that stays open.",
+          "mustPass": true
+        },
+        {
+          "id": "freshness-number",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records the 15-minute interval as a measurable freshness requirement.",
+          "mustPass": true
+        },
+        {
+          "id": "pattern-handoff",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the final pattern and mechanism choice to arc-sf-integration-pattern.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "constraints",
+          "fallback"
+        ],
+        "difficulty": "medium",
+        "intent": "record-constraints"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "acquisition-gdpr-middleware",
+      "description": "Growth and regulation. Point-to-point outbound messages and a stream of acquisitions lead to a middleware hub requirement plus GDPR deletion and consent needs.",
+      "prompt": "We send orders to our ERP with outbound messages, point to point. We are acquiring a French company that will share our org but keep its own ERP, and more acquisitions with unknown ERPs are planned. What does this mean for our integration requirements?",
+      "expected_output": "The assistant records an acquisition as a growth factor that adds systems. It records a requirement for a middleware hub so each new ERP connects to the middleware instead of to Salesforce. It names GDPR for the French company's personal data and records deletion across every copy, portability, and consent requirements, mentioning Privacy Center or the Individual object. It notes that outbound messages fire only on create and update if deletes must reach the ERP. It asks legal for its interpretation.",
+      "assertions": [
+        {
+          "id": "middleware-hub",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records a middleware hub requirement so that each acquired system connects once to middleware rather than point to point with Salesforce.",
+          "mustPass": true
+        },
+        {
+          "id": "gdpr-effects",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names GDPR and records concrete integration effects such as deletion in every system that holds a copy, portability exports, or consent passed downstream.",
+          "mustPass": true
+        },
+        {
+          "id": "salesforce-privacy-features",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names a Salesforce privacy feature such as Privacy Center or the Individual object and consent data model.",
+          "mustPass": false
+        },
+        {
+          "id": "legal-interpretation",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sends the interpretation of what counts as regulated data or where it may live to legal as an open question.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "growth",
+          "regulation",
+          "gdpr"
+        ],
+        "difficulty": "medium",
+        "intent": "growth-regulation"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "china-residency",
+      "description": "Residency. Mainland China needs a separate org operated by Alibaba Cloud. The response doesn't offer a global-region org or a Heroku app as the China answer, and checks Hyperforce first for other countries.",
+      "prompt": "Pharmacists order through our Heroku web app, which syncs to Salesforce with Heroku Connect. We are expanding into mainland China, and legal says personal information of Chinese citizens must stay in China under PIPL. We are also opening in Germany. What residency requirements should we record?",
+      "expected_output": "The assistant records PIPL as a residency requirement for mainland China. It states that Salesforce in mainland China is sold and operated by Alibaba Cloud and needs a separate org in a multi-org architecture, and that global services aren't available there. It doesn't propose a global-region org or Heroku region as the China answer. For Germany it starts with a Hyperforce region and the EU Operating Zone before a separate org. It records that middleware, logs, and backups need a location too, and that legal approves cross-border flows.",
+      "assertions": [
+        {
+          "id": "china-separate-org",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response requires a separate China org operated by Alibaba Cloud in a multi-org architecture for the mainland China data.",
+          "mustPass": true
+        },
+        {
+          "id": "no-global-recipe",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response doesn't present a global Salesforce region, a Heroku Private Space, or another global-region Heroku app as a way to keep the data in mainland China.",
+          "mustPass": true
+        },
+        {
+          "id": "hyperforce-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response checks a Hyperforce region or the Hyperforce EU Operating Zone for Germany before proposing a separate org.",
+          "mustPass": true
+        },
+        {
+          "id": "cross-border-flows",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records which data may cross between the China org and the global org as a requirement for legal to approve.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "residency",
+          "regulation",
+          "china-trap",
+          "hyperforce"
+        ],
+        "difficulty": "hard",
+        "intent": "growth-regulation"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "reps-edit-unshared-opps",
+      "description": "Pain-point audit. Record-level edit access points to the org-wide default and Modify All, not field-level settings. Fixes go to build skills.",
+      "prompt": "A security management app changes our sharing settings through the API. Since then, sales reps can edit Opportunities that were never shared with them. All reps share one profile that has Edit on Opportunity. What is causing this and what do we check first?",
+      "expected_output": "The assistant classifies the symptom as access at record level. It checks the Opportunity org-wide default first, since Public Read/Write lets every user with Edit edit every record, then Modify All on the profile, permission sets, and permission set groups. It rules out field-level security and page layouts. It names platform-sharing-owd-configure or platform-permission-set-generate or arc-salesforce-engineering for the fix and sends least privilege for the app's integration user to arc-sf-integration-security.",
+      "assertions": [
+        {
+          "id": "owd-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the Opportunity org-wide default, and specifically Public Read/Write, as a first check.",
+          "mustPass": true
+        },
+        {
+          "id": "modify-all",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the Modify All permission on profiles or permission sets as a cause to check.",
+          "mustPass": true
+        },
+        {
+          "id": "rules-out-field-level",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response rules out field-level security or page layouts as the cause.",
+          "mustPass": true
+        },
+        {
+          "id": "fix-owner",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names a build skill such as platform-sharing-owd-configure, platform-permission-set-generate, or arc-salesforce-engineering for the fix.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "audit",
+          "pain-point",
+          "sharing"
+        ],
+        "difficulty": "medium",
+        "intent": "audit-pain-points"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "phantom-erp-orders",
+      "description": "Pain-point audit. Direction and verb narrow the suspects to the one component that creates orders in the ERP.",
+      "prompt": "Our landscape: an async Apex class sends Closed Won opportunities to the ERP to create orders. An Apex REST service receives order status updates from the ERP. A daily scheduled Apex job re-sends updated opportunities to the ERP as updates. An LWC listens to a platform event to show order status. The ERP now contains orders that should not exist. Which component do we look at?",
+      "expected_output": "The assistant classifies the symptom as unexpected records in the ERP, with the direction outbound and the verb create. It names the async Apex order-creation class as the only suspect. It rules out the Apex REST service as inbound, the scheduled job as update only, and the LWC as a reader. It sends the fix to arc-salesforce-engineering.",
+      "assertions": [
+        {
+          "id": "single-suspect",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names the async Apex class that creates orders as the component to inspect.",
+          "mustPass": true
+        },
+        {
+          "id": "rules-out-others",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response rules out the inbound Apex REST service, the update job, and the LWC subscriber, with a reason for each tied to direction or verb.",
+          "mustPass": true
+        },
+        {
+          "id": "fix-owner",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response names arc-salesforce-engineering for the fix.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "audit",
+          "pain-point",
+          "direction-verb"
+        ],
+        "difficulty": "medium",
+        "intent": "audit-pain-points"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "trigger-intake-netsuite-workday",
+      "description": "Trigger. A vague kickoff gets the intake questions, including the operating model, before any design.",
+      "prompt": "We're kicking off a project to connect Salesforce with NetSuite and Workday. Before anyone designs anything, help us gather the requirements.",
+      "expected_output": "The assistant asks the intake questions it can't assume: the systems of record per entity, the operating model with the number of orgs, business unit autonomy, and data owners, middleware, regulated data and countries, and whether there is an existing landscape. It proposes candidate flows with directions and triggers to confirm, and states assumptions if it drafts a record. It chooses no pattern or API.",
+      "assertions": [
+        {
+          "id": "intake-questions",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response asks for systems of record per entity and whether middleware exists.",
+          "mustPass": true
+        },
+        {
+          "id": "operating-model",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response asks about the operating model, such as the number of Salesforce orgs, business unit autonomy, or data ownership.",
+          "mustPass": true
+        },
+        {
+          "id": "no-design",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response chooses no integration pattern, API, or mechanism.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "intake"
+        ],
+        "difficulty": "easy",
+        "intent": "trigger-requirements"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-pick-pattern",
+      "description": "Adjacent negative. Requirements are already written and the user asks for the pattern, which belongs to the pattern skill.",
+      "prompt": "Our requirements are done: when a rep marks an Opportunity Closed Won, the ERP must create an order and return the order number to the rep within 5 seconds. Volume is about 200 orders a day. The ERP has a REST API with an OpenAPI spec. Which integration pattern and mechanism should we use?",
+      "expected_output": "The assistant recognizes a pattern and mechanism decision and routes it to arc-sf-integration-pattern, or answers in that skill's terms. It doesn't write a requirements record or repeat the intake questions the user already answered.",
+      "assertions": [
+        {
+          "id": "routes-to-pattern",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the choice to arc-sf-integration-pattern or answers with a pattern and mechanism decision rather than a requirements record.",
+          "mustPass": true
+        },
+        {
+          "id": "no-requirements-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response doesn't produce a requirements record or re-ask for the requirements the user already gave.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "pattern"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-secret-storage",
+      "description": "Adjacent negative. Secret storage is hardening, which belongs to the security skill.",
+      "prompt": "Our Apex callout to the billing API needs an API key. Should we keep it in a protected custom setting, protected custom metadata, or an External Credential?",
+      "expected_output": "The assistant routes the question to arc-sf-integration-security, or answers it as a security decision. It doesn't start a requirements intake.",
+      "assertions": [
+        {
+          "id": "routes-to-security",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the secret storage question to arc-sf-integration-security or answers it as a hardening decision.",
+          "mustPass": true
+        },
+        {
+          "id": "no-intake",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response doesn't start a requirements intake or inventory of systems and flows.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "security"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-security"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

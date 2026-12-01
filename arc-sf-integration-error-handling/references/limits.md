@@ -1,0 +1,23 @@
+# Limits
+
+Read this file at step 7, and whenever a step cites a limit `id`. Cite a limit by its `id` in the decision record. Write a value that is not in this table as "check current docs", never as a remembered number.
+
+Values are defaults for an org without add-on licenses. Before you rely on a value that scales with edition or licenses, read the org's live value from the REST API `limits` resource at `/services/data/vXX.X/limits`.
+
+| id | limit | value | source | checked |
+|---|---|---|---|---|
+| apex-callout-timeout-default | Timeout of one callout when none is set | 10 seconds | https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_callouts_timeouts.htm | 2026-12-01 |
+| apex-callout-timeout-max | Largest timeout you can set on one callout | 120 seconds (120,000 ms) | https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_callouts_timeouts.htm | 2026-12-01 |
+| apex-callout-cumulative-timeout | Total callout time across one Apex transaction | 120 seconds | https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm | 2026-12-01 |
+| event-retention-hours | How long high-volume platform event and change event messages stay on the event bus for replay | 72 hours | https://developer.salesforce.com/docs/atlas.en-us.platform_events.meta/platform_events/platform_events_intro_emp.htm | 2026-12-01 |
+| event-delivery-per-24h | Event messages delivered in 24 hours to API subscribers, which are Pub/Sub API, CometD, empApi, and event relay subscribers. Platform events and change events share the allocation, and it sums across subscribers. Deliveries to Apex triggers and flows don't count. | 50,000 (Performance, Unlimited); 25,000 (Enterprise); 10,000 (Developer) | https://developer.salesforce.com/docs/atlas.en-us.platform_events.meta/platform_events/platform_event_limits.htm | 2026-12-01 |
+| outbound-message-retry-window | How long Salesforce keeps retrying an unacknowledged outbound message before dropping it | 24 hours | https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_om_outboundmessaging_notifications.htm | 2026-12-01 |
+| api-daily-requests | Inbound REST, SOAP, Bulk, and Bulk 2.0 API requests per rolling 24 hours in Enterprise, Unlimited, and Performance editions | 100,000 + (licenses x calls per license type) + purchased add-ons; a Salesforce license adds 1,000 (Enterprise) or 5,000 (Unlimited, Performance) | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |
+| bulk-v2-records-per-24h | Records uploaded by Bulk API 2.0 ingest jobs per rolling 24 hours | 150,000,000 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf | 2026-12-01 |
+| outbound-message-max-retry-interval | Longest wait between two delivery attempts of one outbound message. The wait grows exponentially up to this value. | 2 hours | https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_om_outboundmessaging_notifications.htm | 2026-12-01 |
+| bulk-v2-batch-processing-time | Time one internal Bulk API 2.0 ingest batch has to finish before it fails and Salesforce retries it | 5 minutes | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_asynch.pdf | 2026-12-01 |
+| bulk-v2-batch-retries | Automatic retries of a failed internal Bulk API 2.0 ingest batch before the whole job moves to Failed | 20 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_asynch.pdf | 2026-12-01 |
+| platform-event-trigger-max-retries | Retries of a platform event Apex trigger through EventBus.RetryableException before its subscription enters the error state | 9 retries, 10 runs in all | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/platform_events.pdf | 2026-12-01 |
+| queueable-finalizer-reenqueue-max | Consecutive times a transaction finalizer can re-enqueue a failed Queueable job. The count resets when the job completes without an unhandled exception. | 5 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_apex_developer_guide.pdf | 2026-12-01 |
+| cdc-gap-event-size | Change event size above which Change Data Capture sends a gap event instead of the change event | 1 MB | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_change_data_capture.pdf | 2026-12-01 |
+| cdc-overflow-threshold | Changes in one transaction after which Change Data Capture sends one overflow event per entity instead of change events. Each changed field counts as one change. | 100,000 | https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_change_data_capture.pdf | 2026-12-01 |

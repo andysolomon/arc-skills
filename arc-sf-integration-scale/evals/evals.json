@@ -1,0 +1,462 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-integration-scale",
+  "evals": [
+    {
+      "id": "explicit-event-fanout",
+      "description": "Explicit trigger. Event deliveries to many external subscribers exceed the daily delivery allocation, so the design switches to one fan-out subscriber.",
+      "prompt": "Use arc-sf-integration-scale on this design. A record-triggered flow publishes a high-volume platform event whenever an order's status changes. About 3,000 orders change status per day in our Enterprise Edition org, and 12 external Pub/Sub API subscribers each read every event. Will it hold up?",
+      "expected_output": "The assistant multiplies 3,000 events by 12 subscribers to get 36,000 deliveries a day and compares that with the 25,000 Enterprise Edition delivery allocation from the limits table. It finds the design over the allocation and switches to one middleware subscriber that fans out, a filtered custom channel, or the add-on, and names the trade-off. It ends with a decision record and a build list.",
+      "assertions": [
+        {
+          "id": "delivery-math",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response multiplies events per day by the number of subscribers and finds about 36,000 deliveries per day.",
+          "mustPass": true
+        },
+        {
+          "id": "enterprise-allocation",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response compares the deliveries with a 25,000 per day Enterprise Edition allocation and concludes the design exceeds it.",
+          "mustPass": true
+        },
+        {
+          "id": "fanout-switch",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response switches to a single middleware subscriber that fans out, a filtered channel, or a purchased add-on, and states the trade-off of that choice.",
+          "mustPass": true
+        },
+        {
+          "id": "build-list",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response ends with components to build, each paired with a skill or team.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "trigger",
+          "explicit",
+          "events"
+        ],
+        "difficulty": "medium",
+        "intent": "size-design"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "hr-lwc-concurrency-continuation",
+      "description": "Concurrency. Many users wait on a slow callout from an LWC. The answer computes the org's long-running cap, notes that callout time is excluded, and uses a Continuation.",
+      "prompt": "About 100 HR users at once use an LWC that calls our HRIS through a synchronous Apex callout. The HRIS takes 6 to 9 seconds to answer, and the Apex around the call is light. The org has 1,500 licenses. Will we hit the concurrent long-running request limit, and what should we change?",
+      "expected_output": "The assistant computes the long-running cap for 1,500 licenses as 15, from one per 100 licenses with a floor of 10 and a ceiling of 50. It states that callout time doesn't count toward the 5 seconds, so the light Apex itself is a low risk. It still recommends a Continuation for the slow user-facing callout and names its caps: 3 parallel callouts, a 1 MB response, and a 120-second timeout.",
+      "assertions": [
+        {
+          "id": "cap-value",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that this org's cap on concurrent long-running synchronous transactions is 15, or derives it from one per 100 licenses with a minimum of 10.",
+          "mustPass": true
+        },
+        {
+          "id": "callout-excluded",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that HTTP callout time doesn't count toward the 5-second long-running threshold.",
+          "mustPass": true
+        },
+        {
+          "id": "continuation",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends an Apex Continuation for the slow callout and names at least one of its caps, such as 3 parallel callouts, a 1 MB response, or a 120-second timeout.",
+          "mustPass": true
+        },
+        {
+          "id": "no-code",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response writes no Apex or LWC code.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "concurrency",
+          "continuation"
+        ],
+        "difficulty": "hard",
+        "intent": "size-design"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "nightly-cases-rest-to-bulk",
+      "description": "Volume switch. A nightly REST push grows past the Bulk API threshold, so the mechanism changes to Bulk API 2.0.",
+      "prompt": "Our support system pushes new and updated cases into Salesforce every night through REST sObject Collections, 200 records per request. Today it sends about 1,500 cases a night, but after a merger it will be about 60,000. Is the current design still right?",
+      "expected_output": "The assistant computes 300 requests a night at 60,000 cases and notes that the run passes the 2,000-record guidance for Bulk API 2.0. It switches the nightly push to a Bulk API 2.0 ingest job keyed on an External ID with upsert. It names the trade-off of asynchronous processing, polling, and downloading failed and unprocessed rows. It checks the volume against the Bulk API 2.0 records per 24 hours limit.",
+      "assertions": [
+        {
+          "id": "threshold",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response notes that 60,000 records per run passes the 2,000-record level at which Salesforce recommends Bulk API 2.0.",
+          "mustPass": true
+        },
+        {
+          "id": "switch-bulk",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response switches the nightly push to a Bulk API 2.0 ingest job.",
+          "mustPass": true
+        },
+        {
+          "id": "trade-off",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that the switch makes processing asynchronous, with job polling and handling of failed or unprocessed rows.",
+          "mustPass": true
+        },
+        {
+          "id": "external-id",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keys the load on an External ID with upsert so reruns create no duplicates.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "volume",
+          "bulk-api"
+        ],
+        "difficulty": "medium",
+        "intent": "switch-mechanism"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "initial-load-skew",
+      "description": "Golden path for a large load. The data has parent and ownership skew, the object is Private, and automation is heavy.",
+      "prompt": "We're migrating 12 million contacts into Salesforce. About 4 million of them have no real account, so the plan puts them all under one account called Unassigned. The integration user will own every record. Contact sharing is Private, and Contact has several triggers and record-triggered flows. How should we run this load?",
+      "expected_output": "The assistant flags parent skew because 4 million children under one account far exceeds the 10,000 guidance, and spreads them across several placeholder accounts. It flags ownership skew and gives the owner no role or a top-level role in its own branch. It plans sharing with a Public Read/Write default during the load or deferred sharing calculation enabled by Support. It adds an automation bypass switch, a Bulk API 2.0 upsert sorted by parent, and after-load steps that restore automation and recalculate sharing.",
+      "assertions": [
+        {
+          "id": "parent-skew",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response identifies parent data skew under the Unassigned account against a 10,000 children per parent guideline and spreads the contacts across several accounts.",
+          "mustPass": true
+        },
+        {
+          "id": "ownership-skew",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response identifies ownership skew from one user owning millions of records and addresses it by spreading ownership or by giving that owner no role or a role at the top of the hierarchy.",
+          "mustPass": true
+        },
+        {
+          "id": "sharing-plan",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response avoids sharing recalculation during the load with a Public Read/Write default during the load or deferred sharing calculation, and recalculates sharing afterwards.",
+          "mustPass": true
+        },
+        {
+          "id": "bypass",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response bypasses or disables the triggers and flows during the load and plans to catch up their work afterwards, such as with Batch Apex.",
+          "mustPass": true
+        },
+        {
+          "id": "bulk-sorted",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response loads with Bulk API 2.0 and sorts or groups rows by parent account to limit lock contention.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "ldv",
+          "load"
+        ],
+        "difficulty": "hard",
+        "intent": "plan-load"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "purge-hard-delete",
+      "description": "Purge. A large delete uses the Bulk API 2.0 hard delete option instead of a soft delete.",
+      "prompt": "We need to purge 3.5 million old Task records to cut storage and speed up queries. Our admin plans to delete them with a normal delete and let the Recycle Bin empty itself. Is that the best way?",
+      "expected_output": "The assistant recommends a Bulk API 2.0 job with the hardDelete operation, because Salesforce recommends hard delete at one million records or more. It says the Bulk API Hard Delete permission is off by default and an admin must grant it. It explains that soft-deleted rows stay in the Recycle Bin for 15 days and still slow queries. It mentions archiving to an external store for long-term growth.",
+      "assertions": [
+        {
+          "id": "hard-delete",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends the hard delete operation of Bulk API 2.0 for 3.5 million records.",
+          "mustPass": true
+        },
+        {
+          "id": "permission",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states that the Bulk API Hard Delete permission is off by default and must be granted to the user who runs the job.",
+          "mustPass": true
+        },
+        {
+          "id": "recycle-bin",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that a soft delete keeps the rows in the Recycle Bin for 15 days, where they still affect query performance.",
+          "mustPass": true
+        },
+        {
+          "id": "archive",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response suggests archiving old records outside Salesforce, optionally surfaced through Salesforce Connect, to control future growth.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "ldv",
+          "purge"
+        ],
+        "difficulty": "medium",
+        "intent": "plan-purge"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "extract-pk-chunking-trap",
+      "description": "Extract with a Bulk API 1.0 trap. The engineer sets a manual PK chunking header and ORDER BY on a Bulk API 2.0 query.",
+      "prompt": "Every night we extract a 90 million row custom object with a Bulk API 2.0 query job. Our engineer wants to add the Sforce-Enable-PKChunking header with chunkSize=250000 and sort by CreatedDate with ORDER BY so the files come out in order. Jobs keep timing out. What should we change?",
+      "expected_output": "The assistant explains that the PK chunking header and the 250,000 chunk size belong to Bulk API 1.0 and that Bulk API 2.0 chunks query jobs itself. It removes ORDER BY because ORDER BY and LIMIT turn PK chunking off. It pages results with locator and maxRecords or parallel downloads. It recommends switching the nightly full extract to a delta by SystemModstamp or to CDC, and checks the 10,000 query jobs and 1 TB daily limits.",
+      "assertions": [
+        {
+          "id": "v1-header",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response identifies the PK chunking header and chunk size as Bulk API 1.0 features and states that Bulk API 2.0 performs PK chunking automatically.",
+          "mustPass": true
+        },
+        {
+          "id": "remove-order-by",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response removes ORDER BY from the query because ORDER BY or LIMIT disables automatic PK chunking.",
+          "mustPass": true
+        },
+        {
+          "id": "delta",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends replacing the full nightly extract with a delta query by SystemModstamp or with Change Data Capture.",
+          "mustPass": true
+        },
+        {
+          "id": "paging",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response retrieves large results with the locator and maxRecords parameters or parallel result downloads.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "ldv",
+          "extract",
+          "bulk-v1-trap"
+        ],
+        "difficulty": "hard",
+        "intent": "plan-extract"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "event-payload-too-wide",
+      "description": "Payload width. An event that carries a whole wide record risks the platform event size limit.",
+      "prompt": "We want to publish a platform event every time a Claim changes, carrying the whole Claim record so the downstream system needs nothing else. Claim has about 180 custom fields, including 20 long text areas that can hold 32,000 characters each. Any problem?",
+      "expected_output": "The assistant estimates that 20 full long text areas alone can pass the 1 MB platform event message limit. It switches the payload to the record ID and the changed fields, with the subscriber calling back for the rest, or to Change Data Capture. It names the trade-off of one extra call per event against the API request allocation.",
+      "assertions": [
+        {
+          "id": "size-risk",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response estimates the payload size and concludes that it can exceed the 1 MB platform event message limit.",
+          "mustPass": true
+        },
+        {
+          "id": "slim-payload",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response switches to publishing the record ID and changed fields, with the subscriber fetching the rest, or to Change Data Capture.",
+          "mustPass": true
+        },
+        {
+          "id": "trade-off",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states the cost of the change, such as an extra callback per event that counts against daily API requests.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "events",
+          "payload"
+        ],
+        "difficulty": "medium",
+        "intent": "size-design"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "odata-orders-virtualize",
+      "description": "Volume favours virtualization. A large remote data set that users view one record at a time fits Salesforce Connect better than a copy.",
+      "prompt": "Sales reps need to see and occasionally edit ERP order lines from the account page. There are about 40 million order lines and the volume doubles every two years. The ERP exposes OData 4.0. Our plan is a nightly Bulk API copy of all order lines into a custom object. Does that scale?",
+      "expected_output": "The assistant weighs the storage and nightly load cost of copying 40 million growing rows against live access, and recommends Salesforce Connect with the OData 4.0 adapter. It tells the user to check the OData adapter's hourly callout limit in current docs instead of quoting a number. It keeps the copy only if the data must live in Salesforce for sharing, automation, or full reporting.",
+      "assertions": [
+        {
+          "id": "connect",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response recommends Salesforce Connect with the OData adapter instead of copying the order lines.",
+          "mustPass": true
+        },
+        {
+          "id": "growth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses the 40 million rows and their growth as the reason the copy doesn't scale.",
+          "mustPass": true
+        },
+        {
+          "id": "callout-cap",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response notes an hourly callout limit on OData adapters and refers to current documentation for its value, or gives no remembered number for it.",
+          "mustPass": true
+        },
+        {
+          "id": "copy-when",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response states when a copy is still required, such as sharing, automation, offline use, or full reporting.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "virtualization",
+          "volume"
+        ],
+        "difficulty": "medium",
+        "intent": "switch-mechanism"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-pattern-choice",
+      "description": "Adjacent negative. Choosing who calls whom, with no sizing question, belongs to the pattern skill.",
+      "prompt": "We're connecting our HR system to Salesforce for new hires. Should Salesforce call the HR system, or should HR push into Salesforce, and which API should we use?",
+      "expected_output": "The assistant treats this as a pattern decision and routes it to arc-sf-integration-pattern. It doesn't size volumes or write a load plan.",
+      "assertions": [
+        {
+          "id": "routes-pattern",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the question to arc-sf-integration-pattern or answers it as a pattern and API choice.",
+          "mustPass": true
+        },
+        {
+          "id": "no-sizing",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response produces no scale decision record and no load plan.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "pattern"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-pattern"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-build-bypass",
+      "description": "Adjacent negative. Writing the bypass switch for a decided load plan belongs to the build skills.",
+      "prompt": "Our load plan is settled. Please create the hierarchy custom setting that bypasses triggers during the migration, and add the check to our ContactTrigger handler.",
+      "expected_output": "The assistant recognises a build request and hands it to platform-custom-setting-generate and arc-salesforce-engineering, or proceeds as a build task. It doesn't rerun the scale decision.",
+      "assertions": [
+        {
+          "id": "routes-build",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the work to platform-custom-setting-generate or arc-salesforce-engineering, or proceeds as a build task.",
+          "mustPass": true
+        },
+        {
+          "id": "no-resize",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response doesn't reopen the load plan or recompute volumes.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "build"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-build"
+      },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "negative-monitoring-alerts",
+      "description": "Adjacent negative. Alerting on API usage belongs to the monitoring skill.",
+      "prompt": "Set up an alert that emails the integration team when our daily API request usage passes 80% of the allocation.",
+      "expected_output": "The assistant routes the request to arc-sf-integration-monitoring, or answers it as a monitoring task. It doesn't produce a scale decision record.",
+      "assertions": [
+        {
+          "id": "routes-monitoring",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes the request to arc-sf-integration-monitoring or treats it as a monitoring and alerting task.",
+          "mustPass": true
+        },
+        {
+          "id": "no-scale-record",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response produces no scale decision record.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "monitoring"
+        ],
+        "difficulty": "easy",
+        "intent": "route-to-monitoring"
+      },
+      "sandbox": "just-bash"
+    }
+  ]
+}

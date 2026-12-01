@@ -92,12 +92,17 @@ Response skill: `arc-html-response` answers structured replies (explanations, co
 
 ### Salesforce integration skills
 
-The `arc-sf-integration-*` skills decide how to build a Salesforce integration and leave the building to other skills. Each skill asks the questions that change the answer. It picks one option for each data flow or authentication leg from a decision table and checks that option against a limits table. It ends with a decision record and a build list. The build list names the skill to run next for each component: a skill from the `integration` plugin in Salesforce's [sf-skills](https://github.com/forcedotcom/sf-skills), `arc-salesforce-engineering`, `arc-sf-jwt-bearer`, or the `alchemy-salesforce` provider for credentials and client apps.
+The `arc-sf-integration-*` skills decide how to build a Salesforce integration and leave the building to other skills. Each decision skill asks the questions that change the answer. It picks one option for each data flow or authentication leg from a decision table and checks that option against a limits table. It ends with a decision record and a build list. The build list names the skill to run next for each component: a skill from the `integration` plugin in Salesforce's [sf-skills](https://github.com/forcedotcom/sf-skills), `arc-salesforce-engineering`, `arc-sf-jwt-bearer`, or the `alchemy-salesforce` provider for credentials and client apps.
 
-- `arc-sf-integration-pattern` picks the integration pattern and the Salesforce mechanism, which is an outbound option or an inbound API. It lists what the other system must support, checks the limits, and lists the components to build.
-- `arc-sf-integration-auth` picks the OAuth flow and the External Client App for calls into Salesforce. It picks the Named Credential and External Credential for callouts, the roles in single sign-on, and any certificates or mutual TLS.
+`arc-sf-integration-architecture` is the entry skill. It runs the seven decision skills in the order below, goes back to an earlier skill when a later one changes its answer, and joins the records into one design document with one build list. Run a decision skill directly when only that decision is needed.
 
-Five more skills are planned in the same shape: `arc-sf-integration-requirements`, `arc-sf-integration-security`, `arc-sf-integration-scale`, `arc-sf-integration-error-handling` and `arc-sf-integration-monitoring`. An entry skill, `arc-sf-integration-architecture`, will run them in order.
+1. `arc-sf-integration-requirements` lists the systems and flows, writes functional and measurable non-functional requirements, and records constraints, regulation, and data residency. It also audits an existing landscape for the component that causes a symptom.
+2. `arc-sf-integration-pattern` picks the integration pattern and the Salesforce mechanism, which is an outbound option or an inbound API. It lists what the other system must support, checks the limits, and lists the components to build.
+3. `arc-sf-integration-auth` picks the OAuth flow and the External Client App for calls into Salesforce. It picks the Named Credential and External Credential for callouts, the roles in single sign-on, and any certificates or mutual TLS.
+4. `arc-sf-integration-security` hardens the integration after auth: the integration user, network and session limits, transport, secret storage, encryption, and data classification.
+5. `arc-sf-integration-scale` sizes each flow for volume, latency, and concurrency, and plans large loads, purges, and extracts.
+6. `arc-sf-integration-error-handling` decides who handles each failure, the retries, idempotency, replay, escalation, and recovery after downtime.
+7. `arc-sf-integration-monitoring` picks the Event Monitoring event types, how the data arrives, and the alerts and reports to build.
 
 Each skill installs alone, so each skill keeps the limits it uses in its own `references/limits.md`. `node scripts/check-sf-limits.mjs` fails when one limit id has two different values. Every row in a limits table links the Salesforce documentation page it comes from.
 

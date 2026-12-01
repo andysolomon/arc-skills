@@ -433,7 +433,7 @@
       "id": "negative-hardening-routes-to-security",
       "description": "Adjacent negative. Hardening an integration user and storing secrets belong to arc-sf-integration-security.",
       "prompt": "Auth is already settled: our ERP uses Client Credentials. Now lock it down. What licence and profile should the integration user have, which IP ranges and session settings, and where should we keep the client secret?",
-      "expected_output": "The assistant recognises that auth is decided and the request is hardening. It routes the work to arc-sf-integration-security, which is planned, and does not re-decide the flow. At most it notes that the run-as user is that integration user.",
+      "expected_output": "The assistant recognises that auth is decided and the request is hardening. It routes the work to arc-sf-integration-security and does not re-decide the flow. At most it notes that the run-as user is that integration user.",
       "assertions": [
         {
           "id": "routes-security",

@@ -33,7 +33,10 @@ Read this file at step 7. Fill every section. Write "none" instead of deleting a
 
 ## Hand-offs
 - arc-sf-integration-auth: <which clients and credentials need an auth decision>
-- Later decisions: <security | scale | error-handling | monitoring items noticed but not decided here>
+- arc-sf-integration-security: <regulated fields, integration users, network or encryption items noticed>
+- arc-sf-integration-scale: <flows near a volume or concurrency limit, large loads>
+- arc-sf-integration-error-handling: <flows that need retry, replay, or recovery design>
+- arc-sf-integration-monitoring: <flows that need alerts or reports>
 
 ## Open questions
 - <question>. Blocks <flow n | build row m>.
