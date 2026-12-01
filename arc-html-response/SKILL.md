@@ -27,6 +27,7 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
    - You write an animation or a loop the kit doesn't have, or a figure must not move: [motion.md](motion.md).
    - The user asks for art or a cover for a page they will present, or the core idea has a gesture a Hairline figure can show: [illustrations.md](illustrations.md). Otherwise the page has no illustration.
    - The page is about an interface, or the user asks for a UI still or an animated product demo: [stills.md](stills.md). Otherwise the page shows no product UI.
+   - The user asks for the explainer-card look, or for a numbered series of concepts to post as images: [explainer-cards.md](explainer-cards.md). It starts from [explainer-card.html](explainer-card.html) instead of the template. Otherwise the page keeps `arc-design`'s look.
    - A click must change what the page shows and CSS can't do it (a strict Back-and-Next walk, a sortable table): [scripted.md](scripted.md). Tabs, toggles and step-lit figures stay static.
    - The page puts options in front of the user to pick from: [decisions.md](decisions.md). Not for a yes or no you ask before building.
 
@@ -133,6 +134,7 @@ The template sets this up:
 - **This section is the page's look step.** `arc-design`'s steps 1 and 2 are routing, already done once you are in this skill; don't repeat them or add its routing sentence. Its step 3 is met by the template's token block, the page's copy of the tokens, and the token check in step 5. Its step 4 applies to what you built yourself: before hand-building a part the kit lacks, read its Taste rules section, and its Motion section when the part moves. Its reviews are optional for a page. Name one only when you ran it, in the packet or in a `.note`, never in the chat reply.
 - **Spec-like, not a landing page.** A plain headline sized as a heading, not a hero. Figures, tables and lists over decorative card chrome. No marketing voice, no em dashes.
 - **The look is `arc-design`'s:** dark first, one pink accent, green, red and yellow for status only, Geist first with system fonts behind it. Don't change a token's value on a page.
+- **One opt-in exception: explainer cards.** When [explainer-cards.md](explainer-cards.md) applies, its light, blue-accent `--xc-*` tokens replace the template's for that page only. Everything else in this section still holds.
 - **Colors as tokens on `:root`.** Don't name your own tokens after T3's theme variables (`--card`, `--muted`, `--accent`, `--border`…): `--card: var(--card, …)` is a cycle and silently breaks, and overriding them restyles the thread. Read T3's values as fallbacks instead, like the template's `--surface: var(--card, #0e0e11)`.
 - **Readable at 390px wide:** single column under 720px, no horizontal page scroll, 16px side gutter. Give tables of three or more columns `class="stack-sm"` so rows stack on phones instead of squeezing. The header row is hidden when rows stack, so a cell that means nothing without its column gets `data-label="<column>"`.
 - **External links** get `target="_blank" rel="noopener noreferrer"`.

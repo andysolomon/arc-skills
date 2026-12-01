@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explainer Card</title>
+<meta name="color-scheme" content="light">
+<style>
+/* Explainer cards: see explainer-cards.md. Values are CSS px on a 1080x1350 card (the source at 2x).
+   Folio and label greys are darkened from the source to pass 4.5:1. Light only. */
+:root{
+  --xc-paper:#ffffff;      /* page */
+  --xc-panel:#f5f6f1;      /* figure panel + takeaway strip */
+  --xc-rule:#dadad2;       /* panel border, dashed strip rule */
+  --xc-crop:#c4c3be;       /* corner crop marks */
+  --xc-ink:#141412;        /* headline, lede, strip text (measured #131311 to #151513) */
+  --xc-body:#42433d;       /* body sans */
+  --xc-dim:#72736c;        /* kicker line */
+  --xc-label:#6e6f69;      /* mono labels inside the figure (source #7a7b76, 3.93:1) */
+  --xc-folio:#757670;      /* [ 01 / 07 ] (source #979891, 2.91:1) */
+  --xc-handle:#757670;     /* footer handle */
+  --xc-accent:#2d5be4;     /* the one accent */
+  --xc-tint:#f0f2fe;       /* accent tint fill */
+  --xc-mute:#b8b8b0;       /* neutral data marks */
+  --xc-box:#cacac2;        /* neutral inner-box border */
+  --xc-serif:"Instrument Serif","Iowan Old Style","Charter","Georgia",serif;
+  --xc-sans:"Inter","Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --xc-mono:"DM Mono","IBM Plex Mono","Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--xc-paper)}
+.card{position:relative;width:1080px;height:1350px;margin:0 auto;padding:84px 70px 0;background:var(--xc-paper);color:var(--xc-ink);font-family:var(--xc-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+/* corner crop marks: 16px arms, 1px, inset 28px */
+.crop{position:absolute;width:16px;height:16px;border:0 solid var(--xc-crop)}
+.crop.tl{top:28px;left:28px;border-width:1px 0 0 1px}
+.crop.tr{top:28px;right:28px;border-width:1px 1px 0 0}
+.crop.bl{bottom:28px;left:28px;border-width:0 0 1px 1px}
+.crop.br{bottom:28px;right:28px;border-width:0 1px 1px 0}
+.folio{position:absolute;top:44px;left:0;right:0;text-align:center;font:400 13px/1 var(--xc-mono);letter-spacing:.15em;color:var(--xc-folio);white-space:pre}
+/* figure panel */
+.panel{height:554px;background:var(--xc-panel);border:1px solid var(--xc-rule);border-radius:16px;padding:29.5px 0 0;text-align:center}
+.panel-title{font:500 21px/1 var(--xc-mono);letter-spacing:.065em;text-transform:uppercase;margin:0;color:var(--xc-ink)}
+.panel svg{display:block;width:100%;height:auto;margin-top:10px}
+.panel svg text{font-family:var(--xc-mono);font-size:13px;letter-spacing:.1em;text-anchor:middle}
+.panel svg .lc{letter-spacing:.06em}
+.t-ink{fill:var(--xc-ink)} .t-lbl{fill:var(--xc-label)} .t-acc{fill:var(--xc-accent)}
+.f-mute{fill:var(--xc-mute)}
+.s-acc{fill:none;stroke:var(--xc-accent);stroke-width:2} .s-acc.dash{stroke-dasharray:6 4}
+.s-base{stroke:var(--xc-ink);stroke-width:2} .s-div{stroke:var(--xc-label);stroke-width:1;stroke-dasharray:4 4}
+/* headline */
+h1{font:400 72px/1 var(--xc-serif);letter-spacing:-.02em;margin:39.5px 0 0;color:var(--xc-ink)}
+h1 .n{color:var(--xc-accent)}
+.kicker{font:400 23px/1.2 var(--xc-sans);color:var(--xc-dim);margin:25px 0 0}
+.lede{font:400 38.5px/45px var(--xc-serif);letter-spacing:-.005em;margin:10px 0 0;color:var(--xc-ink)}
+.body{margin-top:14px;font:400 17px/26px var(--xc-sans);color:var(--xc-body)}
+.body p{margin:0 0 7px}
+.body.cols{columns:2;column-gap:34px} .body.cols p{break-inside:avoid}
+.body .em{font:italic 400 22px/30px var(--xc-serif);color:var(--xc-accent);margin-top:-1px}
+/* takeaway strip */
+/* bottom edge fixed at 1246px on every slide; it grows upward one serif line (34.5px) per extra line */
+.strip{position:absolute;left:70px;right:70px;bottom:104px;display:flex;align-items:baseline;gap:16px;padding:16.5px 22px 17px;background:var(--xc-panel);border-top:1px dashed var(--xc-rule)}
+.strip b{font:400 13px/1 var(--xc-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--xc-accent);flex:none;position:relative;top:1.5px}
+.strip span{font:400 30px/1.15 var(--xc-serif);letter-spacing:-.02em;color:var(--xc-ink)}
+/* footer */
+.foot{position:absolute;left:70px;right:70px;top:1278px;height:30px;display:flex;align-items:center;justify-content:center}
+.brand{font:500 20px/1 var(--xc-sans);color:var(--xc-ink);display:flex;align-items:center;gap:10px}
+.brand i{display:inline-block;width:22px;height:16px;border-radius:3px;background:var(--xc-ink)}
+.handle{position:absolute;right:0;font:400 17.5px/1 var(--xc-sans);color:var(--xc-handle)}
+/* phones: drop the fixed 4:5 frame, keep the tokens */
+@media (max-width:720px){
+  .card{width:auto;height:auto;padding:64px 16px 32px}
+  .panel{height:auto;padding-bottom:16px}
+  h1{font-size:44px} .lede{font-size:26px;line-height:31px} .kicker{font-size:17px}
+  .strip,.foot{position:static;height:auto;margin-top:24px}
+  .strip{padding:14px 16px;align-items:baseline} .strip span{font-size:22px}
+  .handle{position:static;margin-left:auto}
+  .body.cols{columns:1}
+  .crop{display:none} .folio{top:24px} .panel-title{font-size:15px}
+}
+</style>
+</head>
+<body>
+<main class="card">
+  <!-- figure-plan (one line per claim, names from figure-catalog.md)
+  claim: placeholder, what is spent vs what is still a choice | considered: dd:bar, dd:waterfall, kit:stacked | pick: dd:bar | hero
+  -->
+  <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+  <div class="folio">[ 01 / 07 ]</div>
+
+  <section class="panel" aria-label="Figure">
+    <p class="panel-title">Placeholder Figure</p>
+    <svg viewBox="0 0 940 470" role="img" aria-labelledby="xc-t xc-d">
+      <title id="xc-t">Placeholder bar figure</title>
+      <desc id="xc-d">Illustrative: three neutral grey bars on the left, two dashed accent outline bars on the right, split by a dashed divider labelled NOW.</desc>
+      <text class="t-ink" x="470" y="40">NOW</text>
+      <line class="s-div" x1="470" y1="50" x2="470" y2="380"/>
+      <path class="s-acc" d="M200 92 Q320 52 430 112"/>
+      <path class="s-acc" d="M422 104 l12 9 -14 3"/>
+      <text class="t-acc lc" x="300" y="58">placeholder annotation</text>
+      <rect class="f-mute" x="110" y="270" width="64" height="90"/>
+      <rect class="f-mute" x="200" y="210" width="64" height="150"/>
+      <rect class="f-mute" x="290" y="140" width="64" height="220"/>
+      <rect class="s-acc dash" x="560" y="200" width="64" height="160"/>
+      <rect class="s-acc dash" x="650" y="130" width="64" height="230"/>
+      <line class="s-base" x1="80" y1="360" x2="860" y2="360"/>
+      <text class="t-lbl" x="232" y="400">LABEL A</text>
+      <text class="t-lbl lc" x="232" y="422">sub · label · here</text>
+      <text class="t-acc" x="637" y="400">LABEL B</text>
+      <text class="t-acc lc" x="637" y="422">your choice</text>
+    </svg>
+  </section>
+
+  <h1><span class="n">1.</span> Placeholder Headline</h1>
+  <p class="kicker">This idea suggests that</p>
+  <p class="lede">[Placeholder lede] One serif sentence states the claim in plain words and wraps to a second line.</p>
+  <div class="body">
+    <p>[Placeholder] A short sans example line sets up the situation.</p>
+    <p>[Placeholder] A second line adds the next beat, one sentence per paragraph, no bullets.</p>
+    <p>[Placeholder] A third line turns the example toward the mechanism the figure shows.</p>
+    <p>[Placeholder] A fourth line names the cost of getting it wrong.</p>
+    <p class="em">[Placeholder] The italic accent line lands the takeaway.</p>
+  </div>
+
+  <div class="strip"><b>Do this</b><span>[Placeholder] One serif sentence: the action to take.</span></div>
+
+  <footer class="foot"><span class="brand"><i aria-hidden="true"></i>Brand</span><span class="handle">@handle</span></footer>
+</main>
+</body>
+</html>
