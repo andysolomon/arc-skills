@@ -92,12 +92,14 @@ Response skill: `arc-html-response` answers structured replies (explanations, co
 
 ### Salesforce integration skills
 
-The `arc-sf-integration-*` skills make the architect's decisions for a Salesforce integration and hand the build to other skills. Each one asks what decides the case, picks one option per data flow or auth leg against a decision table, checks the result against a limits table, and ends with a decision record and a build list that names the skill to run next: Salesforce's [sf-skills](https://github.com/forcedotcom/sf-skills) `integration` plugin, `arc-salesforce-engineering`, `arc-sf-jwt-bearer`, or the `alchemy-salesforce` provider for credentials and client apps.
+The `arc-sf-integration-*` skills decide how to build a Salesforce integration and leave the building to other skills. Each skill asks the questions that change the answer. It picks one option for each data flow or authentication leg from a decision table and checks that option against a limits table. It ends with a decision record and a build list. The build list names the skill to run next for each component: a skill from the `integration` plugin in Salesforce's [sf-skills](https://github.com/forcedotcom/sf-skills), `arc-salesforce-engineering`, `arc-sf-jwt-bearer`, or the `alchemy-salesforce` provider for credentials and client apps.
 
-- `arc-sf-integration-pattern`: the integration pattern, the Salesforce mechanism (outbound option or inbound API), what the other system must support, a limits check and the components to build.
-- `arc-sf-integration-auth`: the OAuth flow and External Client App for calls into Salesforce, the Named and External Credential for callouts, SSO roles, and certificates or mutual TLS.
+- `arc-sf-integration-pattern` picks the integration pattern and the Salesforce mechanism, which is an outbound option or an inbound API. It lists what the other system must support, checks the limits, and lists the components to build.
+- `arc-sf-integration-auth` picks the OAuth flow and the External Client App for calls into Salesforce. It picks the Named Credential and External Credential for callouts, the roles in single sign-on, and any certificates or mutual TLS.
 
-Planned, in the same shape: `requirements`, `security`, `scale`, `error-handling`, `monitoring`, and an entry skill, `arc-sf-integration-architecture`, that runs them in order. Each skill installs alone, so a limit it needs lives in its own `references/limits.md`; `node scripts/check-sf-limits.mjs` fails when the same limit id has different values in two skills. The rules are written from current Salesforce documentation, with sources in each limits table.
+Five more skills are planned in the same shape: `arc-sf-integration-requirements`, `arc-sf-integration-security`, `arc-sf-integration-scale`, `arc-sf-integration-error-handling` and `arc-sf-integration-monitoring`. An entry skill, `arc-sf-integration-architecture`, will run them in order.
+
+Each skill installs alone, so each skill keeps the limits it uses in its own `references/limits.md`. `node scripts/check-sf-limits.mjs` fails when one limit id has two different values. Every row in a limits table links the Salesforce documentation page it comes from.
 
 ### Mode skills
 
