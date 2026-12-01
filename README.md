@@ -104,6 +104,8 @@ The `arc-sf-integration-*` skills decide how to build a Salesforce integration a
 6. `arc-sf-integration-error-handling` decides who handles each failure, the retries, idempotency, replay, escalation, and recovery after downtime.
 7. `arc-sf-integration-monitoring` picks the Event Monitoring event types, how the data arrives, and the alerts and reports to build.
 
+`arc-sf-docs-fetch` downloads current Salesforce documentation into a local cache for checking these facts. developer.salesforce.com and help.salesforce.com return HTTP 403 to curl and web-fetch tools, so the skill drives the T3 Code preview browser. It reads the `llms.txt` indexes, fetches developer pages as Markdown one at a time, reads rendered help and atlas pages through a same-origin iframe, and saves the results as browser downloads that `scripts/unpack.py` turns into files. The limits tables were checked against pages fetched this way on 2026-12-01.
+
 Each skill installs alone, so each skill keeps the limits it uses in its own `references/limits.md`. `node scripts/check-sf-limits.mjs` fails when one limit id has two different values. Every row in a limits table links the Salesforce documentation page it comes from.
 
 ### Mode skills
