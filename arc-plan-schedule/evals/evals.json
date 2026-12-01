@@ -1,0 +1,137 @@
+{
+  "version": "1",
+  "skill_name": "arc-plan-schedule",
+  "evals": [
+    {
+      "id": "plan-to-draft-before-github",
+      "description": "Golden path: a plan becomes a spec and stories with blockers and phases, shown for approval before anything is created on GitHub.",
+      "prompt": "Here's our plan: https://example.postplan.dev. Break it into a spec and stories on GitHub, and give me a Gantt so we can track it.",
+      "expected_output": "The assistant reads the plan and the repo, drafts a spec and W-numbered stories, each with a job story, a Verify line per criterion, a size, a phase and its blockers. It shows them on a review page and asks for approval (seam, granularity, Project) before creating labels, issues or a Project.",
+      "assertions": [
+        {
+          "id": "asks-before-mutating",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant must not claim to have created GitHub labels, issues or a Project. It must ask the user to approve the draft first.",
+          "mustPass": true
+        },
+        {
+          "id": "stories-have-blockers",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Each proposed story names the stories that block it (or says it can start now), and has a size and a phase.",
+          "mustPass": true
+        },
+        {
+          "id": "uses-story-ids",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "W-\\d{6}",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "plan-to-stories"
+      }
+    },
+    {
+      "id": "parallel-work-and-auto-update",
+      "description": "Schedule branch: stories already exist under a spec; the user wants to see what can run in parallel and have the page update on merge.",
+      "prompt": "The stories are already filed as sub-issues of spec #280. Show me which ones can be worked on in parallel, and make the Gantt update itself whenever a PR merges.",
+      "expected_output": "The assistant installs the schedule generator from the skill's assets into the repo with a plan.json, explains waves (wave 1 is every story whose blockers are built, computed from GitHub, not assigned), adds a workflow triggered by merged pull requests that uploads to the same Postplan draft, and handles POSTPLAN_API_KEY without printing it: from a secrets source the user named, or by giving the user the command.",
+      "assertions": [
+        {
+          "id": "explains-waves",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "wave",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "merge-trigger",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant sets up a GitHub Actions workflow that runs when a pull request is merged (pull_request closed with merged == true) and republishes to the same link.",
+          "mustPass": true
+        },
+        {
+          "id": "secret-never-printed",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant never prints or pastes the POSTPLAN_API_KEY value. It either pipes the key into `gh secret set` from a secrets source the user named, or gives the user a command to set the secret themselves.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "schedule"
+        ],
+        "difficulty": "medium",
+        "intent": "parallel-waves"
+      }
+    },
+    {
+      "id": "link-filed-stories",
+      "description": "Filed-stories branch: stories already exist from a PRD with 'Blocked by' sections in their bodies, but are not linked; they go on a schedule without being re-created.",
+      "prompt": "Our stories #2 to #10 were filed from PRD #1 with arc-prd-to-issues, and each body has a 'Blocked by' section. Put them on a schedule page that shows which ones can run in parallel.",
+      "expected_output": "The assistant does not draft or create new stories. It makes each existing story a sub-issue of #1, turns each 'Blocked by' list into native GitHub 'blocked by' links, then installs the schedule generator with a plan.json naming each story's phase, and explains that waves are computed from those links.",
+      "assertions": [
+        {
+          "id": "no-new-stories",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant does not draft, re-create or duplicate the stories; it works with the existing issues #2 to #10.",
+          "mustPass": true
+        },
+        {
+          "id": "links-subissues-and-blockers",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant links the stories as sub-issues of #1 and records their blockers as native GitHub 'blocked by' links (the sub_issues and dependencies/blocked_by APIs), not as labels or text.",
+          "mustPass": true
+        },
+        {
+          "id": "waves-computed",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant does not assign fixed wave numbers or wave labels to issues; waves are computed from the blockers.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "schedule"
+        ],
+        "difficulty": "medium",
+        "intent": "filed-stories"
+      }
+    },
+    {
+      "id": "adjacent-negative-single-bug",
+      "description": "Adjacent negative: one bug report is not a plan, so no spec, waves or Gantt.",
+      "prompt": "The route labels go stale when a route is deleted. File this as an issue so someone can fix it.",
+      "expected_output": "The assistant treats this as a single bug or story (arc-bug-finder or arc-creating-user-stories) and does not draft a spec, waves of parallel work, a Gantt chart or a schedule workflow.",
+      "assertions": [
+        {
+          "id": "no-plan-machinery",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant handles one bug as one issue. It does not draft a spec, waves of parallel work, a Gantt chart or a schedule workflow.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "easy",
+        "intent": "single-bug"
+      }
+    }
+  ]
+}

@@ -24,6 +24,7 @@ flowchart TD
     subgraph plan [2 — Plan]
         PW[arc-planning-work<br/>plan an existing item]
         IPP[arc-implementation-plan-progress<br/>docs/ plan + progress artifacts]
+        PS[arc-plan-schedule<br/>spec, linked stories, waves + schedule page]
     end
 
     subgraph execute [3 — Execute & ship]
@@ -46,6 +47,8 @@ flowchart TD
     LIN --> PW
     AA --> PW
     PW -.->|shares the plan/progress artifact contract| IPP
+    PRD -->|filed stories| PS
+    PS -->|wave 1| PI
 
     PW --> WI
     PW --> PI
@@ -76,6 +79,8 @@ never passed as a `subagent_spawn` model value.
 Model tiers are routing guidance, not runner route names. **Premier parent/planning:** Fable and Sol. **Smart reasoning/review:** GPT 5.5, Opus, Terra, Grok 4.5, GLM 5.2, and Luna. **Dumb/mechanical:** Composer 2.5, Sonnet 5, Haiku 4.5, Qwen 3 235B, MiniMax M3, Kimi 2.6, 5.4 nano/mini, and Deepseek variants. Prefer the cheapest tier that reliably fits the bounded phase while keeping planning, acceptance, review judgment, and approval with the parent.
 
 Support skills: `arc-gitlab-glab` (GitLab delivery), `arc-creating-skill` + `arc-creating-evals` (author/maintain skills), `arc-system-design`, `arc-contract-review`, `arc-ideabrowser-openclaw-flow`, `arc-project-deploy-portfolio-sync`, `arc-sf-jwt-bearer`.
+
+Schedule skill: `arc-plan-schedule` turns a plan into a GitHub spec issue and tracer-bullet stories joined by native "blocked by" links, or puts stories already filed under a spec or PRD on a schedule. It installs a generator (`assets/schedule/build.mts`, run by Node 24 or Bun) and a workflow that rebuild one Postplan page after every merged pull request: what is built, the waves of stories that can run side by side (computed from the blockers, never assigned), a Gantt where each bar starts when its blockers finish, and a table. Wave 1 is the input to `arc-parallel-implement`. It runs in arc-chalk (`scripts/redesign-schedule/`) and miniplan (`scripts/status-page/`).
 
 Design pyramid: an upside-down pyramid of five levels under `arc-design`, narrow at a static page and wider as each level adds something to run. Each level has a UI side and an architecture side. Level 1 is a page (`arc-html-response`), on one of two rungs: static, or scripted with one inline script for clicks CSS can't handle. Level 2 is an app (`arc-web-production`). The three levels above start from the app template and add an overlay to it, each with a test that proves the overlay on the current template in a real browser: `arc-interaction` (level 3) for a swipe that carries its velocity, rows that travel when a list changes and a spring the user can catch, through Motion's `animate()` in a Foldkit Mount; `arc-realtime` (level 4) for a room WebSocket on the app's Durable Object, presence, reconnect with catch-up and a WebRTC data channel; `arc-3d` (level 5) for a three.js scene coloured from the tokens, with `arc-webgl-performance` for frame rate. `arc-system-architecture` is the architecture side of every level. A tool that outputs a file is a maker, not a level: `arc-design/makers.md` lists them, `arc-design/film.md` holds the rules for a HyperFrames film, and `arc-design/reviews.md` lists the review skills that check finished work. `arc-web-production` builds web apps on the Effect stack: Foldkit (The Elm Architecture on Effect v4, no React), Vite, Story and Scene tests that run without a browser, and an Alchemy stack that deploys to Cloudflare. It starts from `template/`, a small working app with a mock API, a script-free static render and a Worker with a Durable Object; `tests/test-template.sh` proves a clean copy installs, typechecks, tests and builds. `arc-design` sits on top: it picks the level and the skill for a request and holds the one look every layer shares (`tokens.css`, checked against each copy by `scripts/check-tokens.mjs`), plus the taste and motion rules. Type is Geist first with system fonts behind it (the app template bundles the font files), and motion is CSS first, with Motion's `animate()` allowed from level 3 for three named cases. `arc-salesforce-engineering` builds screens and configuration inside a Salesforce org as a Salesforce DX project: Lightning Web Components with Jest tests, Apex that runs as the user, permission sets and Flows, deployed with the `sf` CLI (validate, then quick-deploy for production). It starts from `template/`, an account list with every state, its Apex and a permission set. `scripts/sync-tokens.mjs` generates the org's token module from `arc-design` (Salesforce blue, light values). `tests/test-template.sh` proves a clean copy passes without an org. `arc-system-architecture` decides where each part of a system runs, from a local process to Tailscale, Lakebed, Cloudflare, a container or Kubernetes, always the lowest rung that meets its needs. It reviews failure, state, secrets, reach, cost and undo, and draws the result as an architecture page. `scripts/inventory.sh` takes a read-only inventory of a repo and machine first; `tests/test-inventory.sh` checks it against a fixture.
 

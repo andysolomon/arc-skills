@@ -1,0 +1,15 @@
+{
+  "title": "Redesign Schedule",
+  "kicker": "chalk · redesign schedule",
+  "repo": { "owner": "andysolomon", "name": "arc-chalk" },
+  "spec": 280,
+  "draft": "",
+  "phases": {
+    "0": "Prove it",
+    "1": "Foundation"
+  },
+  "stories": [
+    { "issue": 281, "phase": 0, "short": "Atom read at drag speed" },
+    { "issue": 283, "phase": 1, "short": "New shell behind a flag" }
+  ]
+}
