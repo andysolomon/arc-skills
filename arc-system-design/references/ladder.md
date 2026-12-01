@@ -1,14 +1,10 @@
-# Example Ladders — rung sequences to adapt
+# Example ladders
 
-These are **templates**, not prescriptions. Adapt rungs to the user's chosen
-systems, stack, and scope decisions; record the agreed ladder in the project's
-`docs/progress.md`. The invariants: one concept per rung, and a rung is done
-only when the code runs, was exercised with real requests, reviewed, and its
-lesson extracted.
+These are starting points. Adapt the rungs to the user's chosen systems, stack, and scope decisions, and record the agreed ladder in the project's `docs/progress.md`. The invariants stay: one concept per rung, and a rung is done only when the code runs, was exercised with real requests, reviewed, and its lesson extracted.
 
 ---
 
-## Ladder 1 — CRUD app (e.g. todo/notes app) — the warm-up
+## Ladder 1. CRUD app (for example a todo or notes app), the warm-up
 
 | Rung | Build | Concept taught |
 |------|-------|----------------|
@@ -20,9 +16,9 @@ lesson extracted.
 | 5 | Token/session auth middleware + scope every query by owner | authZ; stateless auth across N servers; privacy enforced in the query |
 | 6 | Validation + error-handling middleware; consistent error shape | robustness; 4xx vs 5xx; never leak internals |
 | 7 | Search/filter query params + the indexes that serve them; EXPLAIN | query design; index selection |
-| 8 | Scale-out lab: run 2 app instances behind a real load balancer (e.g. nginx in Docker); discuss read replicas, caching vs read-your-writes, when (not yet) to shard | horizontal scaling made literal — the diagram becomes real |
+| 8 | Scale-out lab: run 2 app instances behind a real load balancer (e.g. nginx in Docker); discuss read replicas, caching vs read-your-writes, when (not yet) to shard | horizontal scaling made literal. The diagram becomes real |
 
-## Ladder 2 — Social feed (e.g. Twitter-style) — the fan-out problem
+## Ladder 2. Social feed (for example Twitter-style), the fan-out problem
 
 | Rung | Build | Concept taught |
 |------|-------|----------------|
@@ -36,7 +32,7 @@ lesson extracted.
 | 7 | Rate limiting (token bucket) | abuse prevention |
 | 8 | Optional: SSE/WebSocket live timeline | push protocols |
 
-## Ladder 3 — Media streaming (e.g. video service) — pipelines and CDNs
+## Ladder 3. Media streaming (for example a video service), pipelines and CDNs
 
 | Rung | Build | Concept taught |
 |------|-------|----------------|
@@ -45,6 +41,6 @@ lesson extracted.
 | 2 | Blob storage for media files (filesystem or MinIO); metadata in DB, bytes in blobs | the separation principle in code |
 | 3 | Transcoding pipeline: queue + worker pool producing renditions (480p/720p/1080p) | async batch pipelines, decoupled from playback |
 | 4 | HLS-style manifest endpoint + chunk serving with HTTP Range | adaptive streaming mechanics; why HTTP/CDN-friendly |
-| 5 | Watch progress endpoint — write-heavy, buffered/eventually consistent | write-heavy store; eventual consistency by design |
+| 5 | Watch progress endpoint, write-heavy, buffered and eventually consistent | write-heavy store; eventual consistency by design |
 | 6 | Signed/expiring URLs for chunks | abuse prevention; CDN auth model |
 | 7 | Scale talk-through: CDN/edge placement for every box | the CDN as hero |

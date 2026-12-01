@@ -6,6 +6,8 @@
  * screen. Neither test runs three.js. What the canvas shows is test/scene.browser.mjs.
  */
 import assert from "node:assert/strict"
+import { existsSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 import { Option } from "effect"
 import { AsyncData, Scene, Story } from "foldkit"
 import { emptyApp, init, type Model, update, view } from "../src/app.ts"
@@ -16,6 +18,49 @@ import { barsOf, canRender, layoutOf, tickStep } from "../src/scene/data.ts"
 import { SceneMessage, SceneStatus } from "../src/scene/model.ts"
 import { HostScene } from "../src/scene/mount.ts"
 import { parseEase, parseMs, parseRgb } from "../src/scene/tokens.ts"
+
+// Level 3 puts Mounts on the notes list. A Scene throws at the next interaction, and at the
+// end, if any of them is unresolved. This file is also the level-5-only test, where those
+// Mounts are not on disk, so the import is a variable and the steps are empty then.
+const gestureSpec: string = "../src/mounts.ts"
+const modelSpec: string = "../src/model.ts"
+type Gesture = {
+  MoveRows: unknown
+  SwipeNote: (args: { noteId: string }) => unknown
+  DrawEmptyFigure: unknown
+  Message: {
+    CompletedMoveRows: () => unknown
+    CompletedAttachSwipe: () => unknown
+    CompletedDrawEmptyFigure: () => unknown
+  }
+}
+const gesture: Gesture | null = existsSync(fileURLToPath(new URL(gestureSpec, import.meta.url)))
+  ? {
+      ...(await import(gestureSpec)),
+      Message: (await import(modelSpec)).Message
+    }
+  : null
+
+type Removal = { noteId: string; phase: { _tag: string } }
+type MountResolver = Parameters<typeof Scene.Mount.resolveAll>[0]
+const resolver = (mount: unknown, message: unknown): MountResolver => [mount, message] as MountResolver
+
+/** The notes Mounts the current Model renders, when arc-interaction is installed. */
+const noteMounts = (model: Model) => {
+  if (!gesture) return []
+  const removals = (model as Model & { removing?: ReadonlyArray<Removal> }).removing ?? []
+  const hidden = new Set(removals.filter((r) => r.phase._tag !== "Failed").map((r) => r.noteId))
+  const pending = new Set(model.pending.map((p) => p.requestId))
+  const loaded = Option.getOrElse(AsyncData.getData(model.notes), (): ReadonlyArray<{ id: string }> | null => null)
+  const rows = loaded?.filter((n) => !pending.has(n.id) && !hidden.has(n.id)) ?? []
+  const figure = loaded !== null && rows.length === 0 && model.pending.length === 0
+  const parts: MountResolver[] = [resolver(gesture.MoveRows, gesture.Message.CompletedMoveRows())]
+  for (const row of rows) parts.push(resolver(gesture.SwipeNote({ noteId: row.id }), gesture.Message.CompletedAttachSwipe()))
+  if (figure) parts.push(resolver(gesture.DrawEmptyFigure, gesture.Message.CompletedDrawEmptyFigure()))
+  return [Scene.Mount.resolveAll(...parts)]
+}
+
+const given = (model: Model) => [Scene.given(model), ...noteMounts(model)]
 
 const KEY = "11111111-aaaa-4bbb-8ccc-000000000001"
 const NOTES = [{ id: "n2", text: "second" }, { id: "n1", text: "first note" }] // newest first, as the API answers
@@ -142,7 +187,7 @@ const start = Scene.Command.resolveAll([DrawBars, drawn], [TurnScene, turned])
 
 Scene.scene(
   { update, view },
-  Scene.given(loading),
+  ...given(loading),
   // Loading: the canvas is in the page with its Mount, and the screen says so.
   Scene.Mount.expectHas(HostScene({ initialBars: barsOf(loading), initialTurns: 0 })),
   Scene.expect(Scene.role("img", { name: LABEL })).toExist(),
@@ -175,10 +220,11 @@ console.log("ok  scene: loading, then ready; labelled controls; the table and th
 
 Scene.scene(
   { update, view },
-  Scene.given(loading),
+  ...given(loading),
   // WebGL not available: the Mount reports it, the canvas leaves, the table stands in.
   Scene.Mount.resolve(HostScene, SceneMessage.FailedStartScene({ reason: "no WebGL 2 context" })),
   Scene.Mount.expectEnded(HostScene),
+  // Notes Mounts, when level 3 is installed, were resolved at the start of the scene.
   Scene.Mount.expectNone(),
   Scene.expect(status).toHaveText("This browser can't draw the 3D chart. The same notes are in the table below."),
   Scene.expect(Scene.role("img")).toBeAbsent(),
@@ -189,7 +235,7 @@ console.log("ok  scene: without WebGL the same notes show as a table and the can
 
 Scene.scene(
   { update, view },
-  Scene.given({ ...ready, scene: { ...ready.scene, status: SceneStatus.Lost() } }),
+  ...given({ ...ready, scene: { ...ready.scene, status: SceneStatus.Lost() } }),
   // Context lost: the canvas stays (the browser restores into it) and the screen says what happened.
   Scene.expect(status).toHaveText("The chart stopped drawing. It restarts by itself. The table below has the same notes."),
   Scene.expect(Scene.role("img", { name: LABEL })).toExist(),
@@ -208,7 +254,7 @@ const emptyScreens: ReadonlyArray<readonly [string, Model["notes"], string]> = [
 for (const [name, notes, text] of emptyScreens) {
   Scene.scene(
     { update, view },
-    Scene.given({ ...ready, notes }),
+    ...given({ ...ready, notes }),
     Scene.expect(status).toHaveText(text),
     Scene.expect(Scene.role("img", { name: "Chart of notes in the order they were written. No notes yet." })).toExist(),
     Scene.Mount.resolve(HostScene, SceneMessage.StartedScene()),
@@ -219,7 +265,7 @@ for (const [name, notes, text] of emptyScreens) {
 
 Scene.scene(
   { update, view },
-  Scene.given({ ...ready, notes: AsyncData.Stale({ data: NOTES, error: "Transport error" }) }),
+  ...given({ ...ready, notes: AsyncData.Stale({ data: NOTES, error: "Transport error" }) }),
   // Stale: the last good notes stay drawn, and the screen says they are old.
   Scene.expect(Scene.text("Showing the last notes that loaded.")).toExist(),
   Scene.expect(Scene.role("img", { name: LABEL })).toExist(),
@@ -231,7 +277,7 @@ console.log("ok  scene: stale notes stay drawn and are marked as old")
 
 Scene.scene(
   { update, view },
-  Scene.given(ready),
+  ...given(ready),
   Scene.Mount.resolve(HostScene, SceneMessage.StartedScene()),
   start,
   // Hiding the chart removes the canvas, which is what ends the Mount and frees the GPU.

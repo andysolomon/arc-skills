@@ -34,6 +34,8 @@ cp -R "$REPO_DIR/arc-web-production/template/." "$WORK/"
 cd "$WORK"
 
 step "npm ci (the template's lockfile)" npm ci --no-audit --no-fund
+step "src/entry.ts still matches the recorded template fingerprint" \
+  bash -c "cd '$REPO_DIR/arc-web-production/template' && sha256sum -c '$SKILL_DIR/overlay-base.sha256'"
 step "apply the overlay (files, three pinned exactly, scripts)" bash "$SKILL_DIR/scripts/apply-overlay.sh" "$WORK"
 step "the overlay replaces one template file (src/entry.ts)" bash -c '
   cd "$1/overlay" && replaced=$(find . -type f | while read -r f; do [ -e "$2/$f" ] && echo "$f"; done | sort | tr "\n" " ")

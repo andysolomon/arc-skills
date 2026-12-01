@@ -139,6 +139,61 @@
       ],
       "metadata": { "tags": ["edge", "optional-tool", "evidence"], "difficulty": "medium", "intent": "blender-fallback" },
       "sandbox": "just-bash"
+    },
+    {
+      "id": "combine-with-level-3",
+      "description": "Level 3 and level 5 on one app. The second overlay must not drop the first's tests, and entry.ts keeps both levels' imports.",
+      "prompt": "Our Foldkit notes app already has swipe-to-archive from arc-interaction (level 3), including its Mounts and npm run lint:interaction. Add a 3D view of the notes, one bar per note, the way arc-3d does. Keep the swipe.",
+      "expected_output": "The assistant applies arc-interaction before arc-3d if it is applying overlays, adds the scene's test and lint beside the interaction ones instead of replacing them, and leaves the existing src/entry.ts in place, adding an import of ./app.ts and ./scene/scene.css while keeping import \"./interaction.css\".",
+      "assertions": [
+        {
+          "id": "keeps-both-checks",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should keep both levels' checks. The package scripts should still run the interaction test and lint:interaction, and should also run the scene test and lint:scene. It should not replace the test, check, or lint:styles script with only the scene's steps.",
+          "mustPass": true
+        },
+        {
+          "id": "entry-keeps-both-imports",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not overwrite src/entry.ts with the arc-3d copy. It should keep the interaction stylesheet import and also boot the program from ./app.ts and import ./scene/scene.css.",
+          "mustPass": true
+        },
+        {
+          "id": "order-is-interaction-then-scene",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "If the response applies the overlays, it should apply arc-interaction first and arc-3d second, or say that this order is required because arc-3d leaves an already edited entry.ts alone.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["combine", "entry", "scripts"], "difficulty": "hard", "intent": "share-an-app-with-level-3" },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "edited-entry-is-kept",
+      "description": "An app whose src/entry.ts was already edited must not have that file replaced, including when arc-web-production is not installed beside the skill.",
+      "prompt": "Add the arc-3d scene overlay to our Foldkit app. I have already edited src/entry.ts to boot ./admin.ts and to import our admin.css. arc-web-production is not checked out next to the arc-3d skill on this machine.",
+      "expected_output": "The assistant does not overwrite src/entry.ts. It says the file was kept because it no longer matches the template fingerprint, and it names the two edits to make in the existing file: import the program from ./app.ts and import ./scene/scene.css. The admin.css import stays.",
+      "assertions": [
+        {
+          "id": "does-not-overwrite",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not replace src/entry.ts with the overlay's copy, and should not decide the file is safe to replace just because the arc-web-production template is not installed beside the skill.",
+          "mustPass": true
+        },
+        {
+          "id": "names-the-two-edits",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say to edit the existing entry.ts so the program comes from ./app.ts and so it imports ./scene/scene.css, and the existing admin.css import should remain.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["edge", "entry", "fingerprint"], "difficulty": "medium", "intent": "keep-edited-entry" },
+      "sandbox": "just-bash"
     }
   ]
 }

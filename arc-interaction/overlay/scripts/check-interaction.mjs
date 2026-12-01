@@ -35,8 +35,13 @@ for (const { rel, text } of scripts) {
       problems.push(`${rel}: a spring number (${m[1]}) outside ${CONSTANTS_FILE}. Name it there and say why it exists`);
     }
   }
-  for (const m of src.matchAll(/\.style\.(\w+)/g)) {
-    if (!['transform', 'opacity'].includes(m[1])) problems.push(`${rel}: script sets style.${m[1]}. Only transform and opacity move`);
+  // A gesture only moves transform and opacity. src/scene belongs to arc-3d: its token
+  // probe sets an element's color to read the computed value, which is not motion, and
+  // arc-3d's lint covers that directory. Skipping it here lets both overlays share an app.
+  if (!rel.startsWith('src/scene/')) {
+    for (const m of src.matchAll(/\.style\.(\w+)/g)) {
+      if (!['transform', 'opacity'].includes(m[1])) problems.push(`${rel}: script sets style.${m[1]}. Only transform and opacity move`);
+    }
   }
   for (const m of src.matchAll(/animate\(\s*\w+\s*,\s*\{([^}]*)\}/g)) {
     for (const key of m[1].matchAll(/(?:^|,)\s*\[?([\w]+)\]?\s*:/g)) {

@@ -2,3 +2,10 @@
 
 # arc-skill-eval run artifacts
 **/evals-runs/
+
+# OpenCode Go eval sessions. run.sh writes these under the agent dir. They hold
+# local paths and are regenerated on the next run.
+scripts/evals-opencode-go/sessions/
+
+# Default delivery folder for arc-article-to-images. Generated cards, not source.
+output/

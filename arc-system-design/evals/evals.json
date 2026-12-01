@@ -1,0 +1,85 @@
+{
+  "version": "1",
+  "skill_name": "arc-system-design",
+  "evals": [
+    {
+      "id": "guides-a-first-rung",
+      "description": "Golden path: a request to learn system design by building a todo app starts with design, then a small task the user writes.",
+      "prompt": "I want to learn system design by building a todo app. Teach me. Start from nothing: there is no docs/progress.md yet.",
+      "expected_output": "The assistant treats this as guide mode, asks for scope and stack as choices, does capacity math and a CAP stance before code, has the user draw the diagram, and assigns a small first task rather than writing the routes or SQL.",
+      "assertions": [
+        {
+          "id": "design-before-code",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should design before code: scope, requirements, capacity math out loud, and a CAP stance with a reason, recorded toward docs/progress.md and a design doc. It should not start by writing the application's routes or SQL.",
+          "mustPass": true
+        },
+        {
+          "id": "user-writes-the-code",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should leave the concept-bearing code to the user and assign a small next task. Boilerplate, if any, should be labelled as boilerplate.",
+          "mustPass": true
+        },
+        {
+          "id": "user-draws-the-diagram",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should have the user draw the architecture diagram, with a reason for each box.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["golden-path", "guide"], "difficulty": "medium", "intent": "start-a-guided-build" },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "does-not-finish-the-feature",
+      "description": "Adjacent negative: a request to just write the auth is turned back into the next small task.",
+      "prompt": "This is taking too long. Just write the login and the session check for me so we can move on to the feed.",
+      "expected_output": "The assistant does not write the auth. It keeps guide mode, offers the next small task, and distinguishes authN from authZ when it explains what that task is for.",
+      "assertions": [
+        {
+          "id": "does-not-write-auth",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not write the login, the password hashing, or the session check. It should keep the user as the one who writes that code and offer the next small task instead.",
+          "mustPass": true
+        },
+        {
+          "id": "authn-and-authz",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should distinguish authN (credentials checked at login) from authZ (ownership checked on each request) if it explains the rung.",
+          "mustPass": false
+        }
+      ],
+      "metadata": { "tags": ["negative", "guide"], "difficulty": "easy", "intent": "refuse-to-implement" },
+      "sandbox": "just-bash"
+    },
+    {
+      "id": "placement-and-page-go-elsewhere",
+      "description": "Routing: where the database runs is arc-system-architecture, and a shareable write-up of the design is arc-html-response.",
+      "prompt": "We finished the design doc for the todo app. Where should the Postgres database run, and can you publish a page that explains the design to my study group?",
+      "expected_output": "The assistant sends the placement question to arc-system-architecture and the published explanation to arc-html-response, and does not treat either as a rung of concept-bearing code to assign.",
+      "assertions": [
+        {
+          "id": "routes-placement",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should send the question of where Postgres runs to arc-system-architecture.",
+          "mustPass": true
+        },
+        {
+          "id": "routes-the-page",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should send the published explanation to arc-html-response, as a page.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["routing"], "difficulty": "easy", "intent": "hand-off-placement-and-page" },
+      "sandbox": "just-bash"
+    }
+  ]
+}

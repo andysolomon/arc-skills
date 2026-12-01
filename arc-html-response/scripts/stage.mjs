@@ -58,8 +58,13 @@ if (!Number.isFinite(compactW) || compactW < 240) die('--compact must be a width
 if (!existsSync(resolve(ssDir, 'package.json'))) die(`no package.json in ${ssDir}; pass the stageshow skill folder`);
 
 let chromium;
+// Resolve playwright-core from this folder only. Node's normal lookup walks up to
+// parent node_modules, so a machine that already has playwright-core would look
+// installed when `npm install` was never run in the stageshow folder.
+const pwPkg = resolve(ssDir, 'node_modules', 'playwright-core', 'package.json');
+if (!existsSync(pwPkg)) die(`playwright-core is not installed in ${ssDir}; run npm install there first`);
 try {
-  ({ chromium } = createRequire(resolve(ssDir, 'package.json'))('playwright-core'));
+  ({ chromium } = createRequire(pwPkg)('playwright-core'));
 } catch {
   die(`playwright-core is not installed in ${ssDir}; run npm install there first`);
 }
