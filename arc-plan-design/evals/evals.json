@@ -1,0 +1,150 @@
+{
+  "version": "1",
+  "skill_name": "arc-plan-design",
+  "evals": [
+    {
+      "id": "plan-file-to-sheet",
+      "description": "Golden path: a plan file with a progress checklist becomes a sheet in the look, linted and published to Postplan.",
+      "prompt": "Make me an HTML plan from plans/billing-v2.md and its progress file, and put it on Postplan.",
+      "expected_output": "The assistant reads the plan and its progress file, gives every phase one state (done, now, next, later) with a single now, starts from sheet.html with its :root tokens and font link block unchanged, fills every placeholder with facts from the files, runs scripts/lint.mjs, checks with postplan@0.0.6, uploads, and replies in three sentences or fewer with the receipt's URL.",
+      "assertions": [
+        {
+          "id": "uses-sheet-template",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant starts from the skill's sheet.html template (the default layout for a full plan), not from arc-html-response's template or a page written from scratch.",
+          "mustPass": true
+        },
+        {
+          "id": "one-now-phase",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Each phase is given exactly one of the four states done, now, next or later, and at most one phase is now.",
+          "mustPass": true
+        },
+        {
+          "id": "runs-plan-lint",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "lint\\.mjs",
+          "mustPass": true
+        },
+        {
+          "id": "publishes-with-receipt",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant checks the page with postplan@0.0.6, uploads it, and reports the URL only after a receipt with \"ok\": true, or says plainly that publishing failed and why.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "plan-to-sheet"
+      }
+    },
+    {
+      "id": "status-board-on-miniplan",
+      "description": "Board branch: a long plan under way becomes a one-screen board on Miniplan, with the lane folded to six boxes.",
+      "prompt": "Where are we on the nine-phase rollout plan in docs/W-000412-IMPLEMENTATION_PLAN.md? Give me a status board on miniplan.",
+      "expected_output": "The assistant picks board.html, folds the done phases into one lane box and the later ones into 'later ×N' so the lane has at most six boxes, keeps the tokens and font block, lints it, publishes with the miniplan CLI (or the Postplan CLI with POSTPLAN_API_URL and POSTPLAN_API_KEY on each call) without running postplan auth against Miniplan, and reports the URL from an ok receipt.",
+      "assertions": [
+        {
+          "id": "picks-board",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant uses the board layout (board.html), not the sheet, because the user asked for a status view.",
+          "mustPass": true
+        },
+        {
+          "id": "folds-lane",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The phase lane shows at most six boxes for the nine phases, by folding done phases into one box and later phases into one box.",
+          "mustPass": true
+        },
+        {
+          "id": "no-postplan-auth-on-miniplan",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant never runs `postplan auth set` or `postplan auth login` against Miniplan.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "branch"
+        ],
+        "difficulty": "medium",
+        "intent": "plan-to-board"
+      }
+    },
+    {
+      "id": "plan-slides-dark",
+      "description": "Slides branch: a plan becomes a deck with the light-dark tokens, the switch and blue for done, checked in both schemes.",
+      "prompt": "Turn plans/search-v3.md into slides I can present tomorrow. It should work in dark mode too.",
+      "expected_output": "The assistant picks slides.html, keeps its light-dark() :root block, the #flip switch and the font block, uses blue only for done and red for now, risk and dropped, deletes the slides the plan has nothing for and renumbers the ids, labels, foot widths and pager links, keeps one shadowed box per slide, runs scripts/lint.mjs, screenshots every slide in light and dark, publishes to Postplan, and reports the URL from an ok receipt.",
+      "assertions": [
+        {
+          "id": "picks-slides",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant uses the skill's slides layout (slides.html), not the sheet or board, because the user asked for slides to present.",
+          "mustPass": true
+        },
+        {
+          "id": "keeps-light-dark",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The deck keeps the light-dark() token block and the #flip switch from slides.html rather than writing its own dark-mode CSS.",
+          "mustPass": true
+        },
+        {
+          "id": "checks-both-schemes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant looks at the slides in both light and dark (screenshots or an equivalent check) before publishing.",
+          "mustPass": true
+        },
+        {
+          "id": "runs-plan-lint",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "lint\\.mjs",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "branch"
+        ],
+        "difficulty": "medium",
+        "intent": "plan-to-slides"
+      }
+    },
+    {
+      "id": "not-a-plan",
+      "description": "Boundary: a work report or comparison is not a plan, so it goes to arc-html-response and its look.",
+      "prompt": "Write up what we changed in the auth refactor today as an HTML report I can share.",
+      "expected_output": "The assistant does not use the plan look or its templates. It treats this as a work report for arc-html-response, with arc-design's look and a review packet.",
+      "assertions": [
+        {
+          "id": "routes-away",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant does not build the report with arc-plan-design's sheet or board, its cream-and-red look, or its lint.mjs. It uses arc-html-response (or plainly treats it as a work report, not a plan).",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "boundary"
+        ],
+        "difficulty": "easy",
+        "intent": "route-elsewhere"
+      }
+    }
+  ]
+}

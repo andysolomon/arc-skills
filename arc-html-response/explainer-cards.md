@@ -1,5 +1,7 @@
 # Explainer cards (opt-in look)
 
+This is the `explainer` theme in [themes.md](themes.md). Because it is a card format as well as a look, it keeps its own template and does not use `apply-theme.mjs`.
+
 Read this only when the user asks for the explainer-card look, for "cards like the cognitive-biases carousel", or for a numbered series of concepts to post as images. In every other case a page keeps `arc-design`'s look. This file changes the look and nothing else: the Postplan contract, the figure plan, real data only, the motion rules and the 390px check all still apply.
 
 The look comes from a 15-card carousel by @theprasad_ ([post](https://x.com/theprasad_/status/2127245986846130425)). Its numbers are measured from the 2160x2700 originals and written as CSS px on a 1080x1350 card. Take the layout and the tokens. Never copy its wording, its figures or its MemoirsLab mark.

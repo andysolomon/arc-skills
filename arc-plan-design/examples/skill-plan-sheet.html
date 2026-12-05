@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan Design Skill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* look: arc-plan-design (look.md). Keep this :root block as it is; lint.mjs compares it. */
+:root{
+  color-scheme:light;
+  --paper:#F6F5F0;
+  --ink:#121211;
+  --grey:#6C6863;
+  --ghost:#A9A59D;
+  --rule:#DCD9D1;
+  --fill:#ECEAE3;
+  --red:#E5402F;
+  --red-ink:#B8301F;
+  --term:#161614;
+  --term-fg:#ECEAE3;
+  --term-dim:#8C887F;
+  --term-key:#7AA9F7;
+  --term-str:#E5402F;
+  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:6px 6px 0 var(--ink);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+code,.mono{font-family:var(--mono)}
+a{color:var(--ink);text-underline-offset:3px}
+/* part: chip */
+.chip{display:inline-block;background:var(--ink);color:var(--paper);font:800 11px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;padding:8px 10px 7px}
+/* part: kicker */
+.kick{font:600 10.5px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.kick.now{color:var(--red-ink)}
+/* part: box and its states */
+.box{border:1.5px solid var(--ink);background:var(--paper);padding:16px 18px 18px}
+.box.fill{background:var(--fill)}
+.box.lift{box-shadow:var(--shadow)}
+.box.ghost{border-color:var(--ghost);color:var(--ghost)}
+.box.ghost .kick,.box.ghost .sub{color:var(--ghost)}
+.box.alert{border-color:var(--red)}
+.val{font:500 24px/1.2 var(--mono);letter-spacing:-.01em;margin-top:6px;overflow-wrap:anywhere}
+.val.red{color:var(--red)}
+.sub{font:400 13px/1.4 var(--sans);color:var(--grey);margin-top:6px}
+/* part: big number */
+.big-num{font:500 clamp(48px,8vw,96px)/1 var(--mono);letter-spacing:-.04em}
+.big-num small{font-size:.4em;color:var(--grey);letter-spacing:0}
+/* part: closing line */
+.cap{font:700 15px/1.4 var(--display);letter-spacing:-.01em;text-align:center}
+.cap b{background:var(--ink);color:var(--paper);padding:1px 4px;font-weight:700}
+/* part: struck (out of scope) */
+.struck{font:400 18px/1.3 var(--mono);color:var(--grey);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+/* part: terminal */
+.term{background:var(--term);color:var(--term-fg);font:400 13px/1.7 var(--mono);padding:12px 18px 16px;overflow-x:auto}
+.term .bar{display:flex;gap:6px;align-items:center;color:var(--term-dim);font-size:11px;margin-bottom:8px}
+.term .bar i{width:7px;height:7px;border-radius:50%;background:#3a3935;display:inline-block}
+.term .k{color:var(--term-key)} .term .s{color:var(--term-str)} .term .d{color:var(--term-dim)}
+/* part: progress */
+.track{height:4px;background:var(--rule);position:relative}
+.track>span{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+/* part: ticks */
+.ticks{display:flex;gap:3px;height:22px}
+.ticks i{flex:1;max-width:6px;background:var(--ink)}
+.ticks i.off{background:var(--rule)}
+/* part: dashed connector */
+.dash{border-top:1.5px dashed var(--ink);flex:1;min-width:16px;position:relative;align-self:center}
+.dash::after{content:"";position:absolute;right:-1px;top:-5px;border:4px solid transparent;border-left:7px solid var(--ink)}
+.dash.red{border-color:var(--red)} .dash.red::after{border-left-color:var(--red)}
+.dash.ghost{border-color:var(--ghost)} .dash.ghost::after{border-left-color:var(--ghost)}
+/* part: dot grid */
+.dots{background-image:radial-gradient(var(--rule) 1px,transparent 1.2px);background-size:24px 24px}
+@media (prefers-reduced-motion:no-preference){
+  .enter{animation:rise .5s var(--ease) backwards}
+  .enter:nth-child(2){animation-delay:.06s}.enter:nth-child(3){animation-delay:.12s}.enter:nth-child(4){animation-delay:.18s}.enter:nth-child(5){animation-delay:.24s}.enter:nth-child(n+6){animation-delay:.3s}
+  .track>span{animation:grow .9s var(--ease) backwards;transform-origin:left}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}}
+  @keyframes grow{from{transform:scaleX(0)}}
+}
+/* layout: sheet */
+.page{max-width:1040px;margin:0 auto;padding:40px 40px 72px 72px;position:relative}
+.page::before{content:"";position:absolute;left:44px;top:0;bottom:0;border-left:1px solid var(--rule)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:56px}
+.top .mono{font-size:12px;color:var(--grey)}
+h1{font:900 clamp(40px,7vw,88px)/.92 var(--display);letter-spacing:-.05em;max-width:16ch}
+h1 em{font-style:normal;color:var(--red)}
+.intro{max-width:62ch;color:var(--grey);font-size:17px;margin-top:20px}
+.meter{margin:36px 0 8px;display:flex;justify-content:space-between;font:500 12px/1 var(--mono);color:var(--grey)}
+section{margin-top:72px}
+section>.kick{display:flex;gap:12px;align-items:baseline;margin-bottom:10px}
+section>.kick b{color:var(--ink);font-family:var(--mono);font-weight:500;letter-spacing:0}
+h2{font:800 clamp(24px,3.2vw,34px)/1.1 var(--display);letter-spacing:-.03em;margin-bottom:24px;max-width:30ch}
+.phases{display:grid;gap:10px}
+.ph{display:grid;grid-template-columns:44px 1fr 150px;gap:16px;align-items:center;padding:14px 18px}
+.ph .n{font:500 13px var(--mono);color:var(--grey)}
+.ph .t{font:500 18px/1.3 var(--mono);overflow-wrap:anywhere}
+.ph .s{font:400 13px/1.4 var(--sans);color:var(--grey);margin-top:2px}
+.ph .st{text-align:right}
+.ph.ghost .n,.ph.ghost .t{color:var(--ghost)}
+.tasks{display:grid;margin-top:4px}
+.task{display:flex;justify-content:space-between;gap:16px;align-items:baseline;border-bottom:1px solid var(--rule);padding:10px 0;font:400 15px/1.4 var(--mono)}
+.task:last-child{border-bottom:0}
+.task .kick{white-space:nowrap}
+.task.done span:first-child{color:var(--grey)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+section .cap{margin-top:28px}
+.out{display:grid;gap:8px}
+.out .box{padding:12px 18px}
+.packet{margin-top:72px;border-top:1.5px solid var(--ink);padding-top:16px;display:grid;grid-template-columns:140px 1fr;gap:8px 16px;font-size:14px}
+.packet dt{font:600 10.5px/1.6 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.packet dd{margin:0}
+@media (max-width:720px){
+  .page{padding:24px 16px 56px 30px}.page::before{left:14px}
+  .top{margin-bottom:36px}
+  .ph{grid-template-columns:28px 1fr}.ph .st{grid-column:2;text-align:left}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .packet{grid-template-columns:1fr}
+  section{margin-top:56px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+<main>
+<!-- figure-plan
+claim: three of six phases are done, the skill is being written -> hero: phase list with states + progress track
+claim: the look needs web fonts, and 0.0.6 serves them -> box pair
+claim: what the skill will not do -> struck list
+-->
+<div class="top"><span class="chip">arc-skills</span><span class="mono">plan · 2026-12-04</span></div>
+<p class="kick" style="margin-bottom:14px">arc-plan-design →</p>
+<h1>One look for every plan, <em>measured</em> from the film.</h1>
+<p class="intro">A design skill that turns a plan into a cream, boxed, mono-labelled page for Miniplan and Postplan. The look is picked: a full sheet, plus a one-screen board.</p>
+<div class="meter"><span>3 of 6 phases done</span><span>50%</span></div>
+<div class="track" role="img" aria-label="3 of 6 phases done"><span style="width:50%"></span></div>
+
+<section>
+  <p class="kick"><b>01</b> Phases →</p>
+  <h2>The look is picked; the skill is being written.</h2>
+  <div class="phases">
+    <div class="box fill ph enter"><span class="n">1</span><div><p class="t">extract the look</p><p class="s">724 s film, 60 frames, 6 stills, 2 colours sampled</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">2</span><div><p class="t">try it on Miniplan and Postplan</p><p class="s">4 variants, 8 uploads, every receipt "ok": true</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">3</span><div><p class="t">pick a variant</p><p class="s">sheet for the plan, board for status</p></div><span class="kick st">Done</span></div>
+    <div class="box lift ph enter"><span class="n">4</span><div><p class="t">write the skill</p><p class="s">SKILL.md, look.md, two templates, lint.mjs</p></div><span class="kick now st">Now →</span></div>
+    <div class="box ph enter"><span class="n">5</span><div><p class="t">evals</p><p class="s">evals.json and a fresh-agent run</p></div><span class="kick st">Next</span></div>
+    <div class="box ghost ph enter"><span class="n">6</span><div><p class="t">ship</p><p class="s">pull request into main</p></div><span class="kick st">Later</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kick"><b>02</b> Now →</p>
+  <h2>Phase 4 turns the picked page into a template.</h2>
+  <div class="box tasks">
+    <div class="task done"><span>look.md: tokens, states, rules</span><span class="kick">Done</span></div>
+    <div class="task done"><span>sheet.html and board.html</span><span class="kick">Done</span></div>
+    <div class="task"><span>lint.mjs and its tests</span><span class="kick now">Now</span></div>
+    <div class="task"><span>SKILL.md and the README row</span><span class="kick">Next</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kick"><b>03</b> Fonts →</p>
+  <h2>The look needs web fonts, and 0.0.6 serves them.</h2>
+  <div class="grid2">
+    <div class="box"><p class="kick">Static contract, 0.0.4 →</p><p class="val">&lt;link&gt; blocked</p><p class="sub">arc-html-response lints it out; system fonts only</p></div>
+    <div class="box lift"><p class="kick">Served CSP, 0.0.6</p><p class="val red">font-src https:</p><p class="sub">the same header on Postplan and Miniplan</p></div>
+  </div>
+  <p class="cap">the skill gets <b>its own lint</b></p>
+</section>
+
+<section>
+  <p class="kick"><b>04</b> Out of scope →</p>
+  <h2>Not in this skill.</h2>
+  <div class="out">
+    <div class="box"><span class="struck">dark mode</span></div>
+    <div class="box"><span class="struck">a second accent colour</span></div>
+    <div class="box"><span class="struck">the deck and ledger layouts</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kick"><b>05</b> Run it →</p>
+  <h2>Check a page before it goes up.</h2>
+  <div class="term"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">node</span> arc-plan-design/scripts/lint.mjs plan.html<br><span class="k">npx</span> -y postplan@0.0.6 check plan.html <span class="d"># prints Ready.</span></div>
+</section>
+
+<dl class="packet">
+  <dt>Source</dt><dd>the session that built this skill, 2026-12-04</dd>
+  <dt>Look from</dt><dd>“Effect – TypeScript Effect System (Full Tutorial)”, 724 s, 1920×1080</dd>
+  <dt>Open</dt><dd>the fresh-agent run in phase 5</dd>
+</dl>
+</main>
+</div>
+</body>
+</html>

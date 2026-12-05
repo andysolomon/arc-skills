@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{Two to four word name}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* look: arc-plan-design (look.md). Keep this :root block as it is; lint.mjs compares it. */
+:root{
+  color-scheme:light;
+  --paper:#F6F5F0;
+  --ink:#121211;
+  --grey:#6C6863;
+  --ghost:#A9A59D;
+  --rule:#DCD9D1;
+  --fill:#ECEAE3;
+  --red:#E5402F;
+  --red-ink:#B8301F;
+  --term:#161614;
+  --term-fg:#ECEAE3;
+  --term-dim:#8C887F;
+  --term-key:#7AA9F7;
+  --term-str:#E5402F;
+  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:6px 6px 0 var(--ink);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+code,.mono{font-family:var(--mono)}
+a{color:var(--ink);text-underline-offset:3px}
+/* part: chip */
+.chip{display:inline-block;background:var(--ink);color:var(--paper);font:800 11px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;padding:8px 10px 7px}
+/* part: kicker */
+.kick{font:600 10.5px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.kick.now{color:var(--red-ink)}
+/* part: box and its states */
+.box{border:1.5px solid var(--ink);background:var(--paper);padding:16px 18px 18px}
+.box.fill{background:var(--fill)}
+.box.lift{box-shadow:var(--shadow)}
+.box.ghost{border-color:var(--ghost);color:var(--ghost)}
+.box.ghost .kick,.box.ghost .sub{color:var(--ghost)}
+.box.alert{border-color:var(--red)}
+.val{font:500 24px/1.2 var(--mono);letter-spacing:-.01em;margin-top:6px;overflow-wrap:anywhere}
+.val.red{color:var(--red)}
+.sub{font:400 13px/1.4 var(--sans);color:var(--grey);margin-top:6px}
+/* part: big number */
+.big-num{font:500 clamp(48px,8vw,96px)/1 var(--mono);letter-spacing:-.04em}
+.big-num small{font-size:.4em;color:var(--grey);letter-spacing:0}
+/* part: closing line */
+.cap{font:700 15px/1.4 var(--display);letter-spacing:-.01em;text-align:center}
+.cap b{background:var(--ink);color:var(--paper);padding:1px 4px;font-weight:700}
+/* part: struck (out of scope) */
+.struck{font:400 18px/1.3 var(--mono);color:var(--grey);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+/* part: terminal */
+.term{background:var(--term);color:var(--term-fg);font:400 13px/1.7 var(--mono);padding:12px 18px 16px;overflow-x:auto}
+.term .bar{display:flex;gap:6px;align-items:center;color:var(--term-dim);font-size:11px;margin-bottom:8px}
+.term .bar i{width:7px;height:7px;border-radius:50%;background:#3a3935;display:inline-block}
+.term .k{color:var(--term-key)} .term .s{color:var(--term-str)} .term .d{color:var(--term-dim)}
+/* part: progress */
+.track{height:4px;background:var(--rule);position:relative}
+.track>span{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+/* part: ticks */
+.ticks{display:flex;gap:3px;height:22px}
+.ticks i{flex:1;max-width:6px;background:var(--ink)}
+.ticks i.off{background:var(--rule)}
+/* part: dashed connector */
+.dash{border-top:1.5px dashed var(--ink);flex:1;min-width:16px;position:relative;align-self:center}
+.dash::after{content:"";position:absolute;right:-1px;top:-5px;border:4px solid transparent;border-left:7px solid var(--ink)}
+.dash.red{border-color:var(--red)} .dash.red::after{border-left-color:var(--red)}
+.dash.ghost{border-color:var(--ghost)} .dash.ghost::after{border-left-color:var(--ghost)}
+/* part: dot grid */
+.dots{background-image:radial-gradient(var(--rule) 1px,transparent 1.2px);background-size:24px 24px}
+@media (prefers-reduced-motion:no-preference){
+  .enter{animation:rise .5s var(--ease) backwards}
+  .enter:nth-child(2){animation-delay:.06s}.enter:nth-child(3){animation-delay:.12s}.enter:nth-child(4){animation-delay:.18s}.enter:nth-child(5){animation-delay:.24s}.enter:nth-child(n+6){animation-delay:.3s}
+  .track>span{animation:grow .9s var(--ease) backwards;transform-origin:left}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}}
+  @keyframes grow{from{transform:scaleX(0)}}
+}
+/* layout: board */
+.wrap{max-width:1200px;margin:0 auto;padding:28px 32px 40px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;border-bottom:1.5px solid var(--ink);padding-bottom:18px;margin-bottom:22px}
+.hd h1{font:900 clamp(40px,6vw,72px)/.9 var(--display);letter-spacing:-.05em}
+.hd .r{text-align:right;display:grid;gap:10px;justify-items:end}
+.hd .mono{font-size:12px;color:var(--grey)}
+.board{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c12{grid-column:span 12}
+.stat .big-num{font-size:clamp(44px,5vw,64px);margin-top:4px}
+.lane{display:flex;align-items:center}
+.lane .box{flex:1;padding:12px;min-width:0}
+.lane .val{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane .dash{flex:0 0 22px;min-width:22px}
+.list{display:grid;gap:8px;margin-top:10px}
+.li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--rule);padding:6px 0;font:400 14px/1.4 var(--mono)}
+.li:last-child{border-bottom:0}
+.li .kick{white-space:nowrap}
+.risk .val{font-size:18px}
+.board .struck{font-size:15px}
+main>.cap{margin-top:26px}
+@media (max-width:900px){
+  .board>*{grid-column:span 12}
+  .lane{flex-direction:column;align-items:stretch}.lane .dash{display:none}.lane .box+.box{margin-top:8px}
+}
+@media (max-width:720px){.wrap{padding:20px 16px 32px}.hd{flex-direction:column;align-items:flex-start}.hd .r{justify-items:start;text-align:left}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<!-- figure-plan
+claim: {{where the plan stands}} -> hero: stats + phase lane
+claim: {{the risk}} -> alert box
+claim: {{what is not being built}} -> struck list
+-->
+<header class="hd">
+  <div><p class="kick" style="margin-bottom:10px">{{project}} · {{plan name}}</p><h1>{{one word.}}</h1></div>
+  <div class="r"><span class="chip">phase {{n}} of {{N}}</span><span class="mono">{{YYYY-MM-DD}}</span></div>
+</header>
+
+<div class="board">
+  <!-- part: stats. Four boxes; lift the one the board is about. -->
+  <div class="box stat c3 enter"><p class="kick">Phases done</p><p class="big-num">{{D}}<small> / {{N}}</small></p><div class="track" style="margin-top:12px" role="img" aria-label="{{D}} of {{N}} phases done"><span style="width:{{P}}%"></span></div></div>
+  <div class="box stat c3 enter"><p class="kick">Tasks done</p><p class="big-num">{{d}}<small> / {{n}}</small></p><div class="ticks" style="margin-top:6px" role="img" aria-label="{{d}} of {{n}} tasks done"><i></i><i></i><i class="off"></i></div></div>
+  <div class="box stat c3 enter"><p class="kick">{{count}}</p><p class="big-num">{{value}}</p><p class="sub">{{what it counts}}</p></div>
+  <div class="box stat lift c3 enter"><p class="kick">{{the number that matters}}</p><p class="big-num">{{value}}</p><p class="sub">{{why}}</p></div>
+
+  <!-- part: lane. At most six boxes: fold extra done phases into one "1-4 done" box and extra later ones into "later ×N". -->
+  <div class="c12">
+    <p class="kick" style="margin:8px 0 10px">Phases →</p>
+    <div class="lane">
+      <div class="box fill"><p class="kick">1 · done</p><p class="val">{{phase}}</p></div><div class="dash"></div>
+      <div class="box lift"><p class="kick now">2 · now</p><p class="val">{{phase}}</p></div><div class="dash red"></div>
+      <div class="box"><p class="kick">3 · next</p><p class="val">{{phase}}</p></div><div class="dash ghost"></div>
+      <div class="box ghost"><p class="kick">4 · later</p><p class="val">{{phase}}</p></div>
+    </div>
+  </div>
+
+  <!-- part: now tasks, risk, out of scope -->
+  <div class="box c5 enter">
+    <p class="kick">Now · phase {{n}} tasks →</p>
+    <div class="list">
+      <div class="li"><span>{{task}}</span><span class="kick">Done</span></div>
+      <div class="li"><span>{{task}}</span><span class="kick now">Now</span></div>
+      <div class="li"><span>{{task}}</span><span class="kick">Next</span></div>
+    </div>
+  </div>
+  <div class="box alert risk c4 enter"><p class="kick">Risk →</p><p class="val red">{{risk}}</p><p class="sub">{{what happens, and the fallback}}</p></div>
+  <div class="box c3 enter"><p class="kick">Out of scope</p><div class="list"><span class="struck">{{dropped}}</span><span class="struck">{{dropped}}</span></div></div>
+
+  <!-- part: next command (optional). Real commands only. -->
+  <div class="c12 term"><div class="bar"><i></i><i></i><i></i>&nbsp; {{next.sh}}</div><span class="k">{{cmd}}</span> {{args}} <span class="d"># {{comment}}</span></div>
+</div>
+<p class="cap">{{plan name}} · <b>{{D}} of {{N}} done</b></p>
+</main>
+</body>
+</html>
