@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{Two to four word name}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* look: arc-plan-design (look.md), slides layout. Keep this :root block as it is; lint.mjs compares it.
+   Each colour is light-dark(light, dark). The page follows the reader's setting, and #flip swaps it. */
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#F6F5F0,#141412);
+  --ink:light-dark(#121211,#ECEAE3);
+  --grey:light-dark(#6C6863,#9A968E);
+  --ghost:light-dark(#A9A59D,#5E5B55);
+  --rule:light-dark(#DCD9D1,#2E2D29);
+  --fill:light-dark(#ECEAE3,#22211E);
+  --red:light-dark(#E5402F,#EF5A48);
+  --red-ink:light-dark(#B8301F,#F2705F);
+  --blue:light-dark(#2B5FD3,#7AA9F7);
+  --term:light-dark(#161614,#0B0B0A);
+  --term-fg:#ECEAE3;
+  --term-dim:#8C887F;
+  --term-key:#7AA9F7;
+  --term-str:#E5402F;
+  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:6px 6px 0 var(--ink);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+:root:has(#flip:checked){color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:has(#flip:checked){color-scheme:light}}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+code,.mono{font-family:var(--mono)}
+a{color:var(--ink);text-underline-offset:3px}
+/* part: chip */
+.chip{display:inline-block;background:var(--ink);color:var(--paper);font:800 11px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;padding:8px 10px 7px}
+/* part: kicker */
+.kick{font:600 10.5px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.kick.now{color:var(--red-ink)}
+.kick.done{color:var(--blue)}
+/* part: box and its states */
+.box{border:1.5px solid var(--ink);background:var(--paper);padding:16px 18px 18px}
+.box.fill{background:var(--fill)}
+.box.lift{box-shadow:var(--shadow)}
+.box.ghost{border-color:var(--ghost);color:var(--ghost)}
+.box.ghost .kick,.box.ghost .sub{color:var(--ghost)}
+.box.alert{border-color:var(--red)}
+.val{font:500 24px/1.2 var(--mono);letter-spacing:-.01em;margin-top:6px;overflow-wrap:anywhere}
+.val.red{color:var(--red)}
+.val.blue{color:var(--blue)}
+.sub{font:400 13px/1.4 var(--sans);color:var(--grey);margin-top:6px}
+/* part: big number */
+.big-num{font:500 clamp(56px,9vw,128px)/1 var(--mono);letter-spacing:-.04em}
+.big-num small{font-size:.4em;color:var(--grey);letter-spacing:0}
+/* part: closing line */
+.cap{font:700 clamp(15px,1.6vw,20px)/1.4 var(--display);letter-spacing:-.01em}
+.cap b{background:var(--ink);color:var(--paper);padding:1px 5px;font-weight:700}
+/* part: struck (out of scope) */
+.struck{font:400 clamp(18px,2.4vw,30px)/1.3 var(--mono);color:var(--grey);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+/* part: terminal */
+.term{background:var(--term);color:var(--term-fg);font:400 clamp(13px,1.3vw,16px)/1.7 var(--mono);padding:12px 18px 16px;overflow-x:auto;border:1px solid var(--rule)}
+.term .bar{display:flex;gap:6px;align-items:center;color:var(--term-dim);font-size:11px;margin-bottom:8px}
+.term .bar i{width:7px;height:7px;border-radius:50%;background:#3a3935;display:inline-block}
+.term .k{color:var(--term-key)} .term .s{color:var(--term-str)} .term .d{color:var(--term-dim)}
+/* part: progress. Plan progress is blue (done); the deck's own place is ink. */
+.track{height:4px;background:var(--rule);position:relative}
+.track>span{position:absolute;inset:0 auto 0 0;background:var(--blue)}
+.foot .track{height:3px}
+.foot .track>span{background:var(--ink)}
+/* part: ticks */
+.ticks{display:flex;gap:4px;height:26px}
+.ticks i{flex:1;max-width:8px;background:var(--blue)}
+.ticks i.off{background:var(--rule)}
+/* part: dashed connector */
+.dash{border-top:1.5px dashed var(--ink);flex:1;min-width:16px;position:relative;align-self:center}
+.dash::after{content:"";position:absolute;right:-1px;top:-5px;border:4px solid transparent;border-left:7px solid var(--ink)}
+.dash.red{border-color:var(--red)} .dash.red::after{border-left-color:var(--red)}
+.dash.ghost{border-color:var(--ghost)} .dash.ghost::after{border-left-color:var(--ghost)}
+/* part: dot grid */
+.dots{background-image:radial-gradient(var(--rule) 1px,transparent 1.2px);background-size:24px 24px}
+
+/* layout: slides */
+body{timeline-scope:--s1,--s2,--s3,--s4,--s5,--s6,--s7,--s8}
+.slide{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;overflow:hidden;padding:clamp(72px,11vh,112px) clamp(72px,8vw,128px) clamp(96px,14vh,136px) clamp(64px,9vw,136px);view-timeline-name:--slide}
+#s1{view-timeline-name:--slide,--s1}#s2{view-timeline-name:--slide,--s2}#s3{view-timeline-name:--slide,--s3}#s4{view-timeline-name:--slide,--s4}
+#s5{view-timeline-name:--slide,--s5}#s6{view-timeline-name:--slide,--s6}#s7{view-timeline-name:--slide,--s7}#s8{view-timeline-name:--slide,--s8}
+.slide::before{content:"";position:absolute;left:clamp(28px,4.5vw,64px);top:0;bottom:0;border-left:1px solid var(--rule)}
+.slide>.num{position:absolute;top:clamp(24px,4.5vh,40px);left:clamp(40px,6vw,84px);font:500 12px/1 var(--mono);color:var(--grey)}
+.slide>.chip{position:absolute;top:clamp(20px,4vh,36px);right:clamp(64px,7vw,104px)}
+.slide>.foot{position:absolute;left:clamp(40px,6vw,84px);right:clamp(64px,7vw,104px);bottom:clamp(24px,4.5vh,40px)}
+.slide>.foot .cap{margin-bottom:14px}
+.in{width:100%;max-width:1180px}
+.slide h1{font:900 clamp(56px,10.5vw,164px)/.88 var(--display);letter-spacing:-.055em;max-width:12ch;text-wrap:balance}
+.slide h1 em,.slide h2 em{font-style:normal;color:var(--red)}
+.slide h2{font:800 clamp(30px,4.4vw,60px)/1.02 var(--display);letter-spacing:-.04em;max-width:22ch;margin-bottom:clamp(20px,4vh,40px);text-wrap:balance}
+.slide .val{font-size:clamp(18px,2vw,28px)}
+.slide .sub{font-size:clamp(13px,1.15vw,15px)}
+.slide .kick{font-size:clamp(10.5px,.9vw,12px)}
+.lede{font:500 clamp(17px,1.9vw,24px)/1.4 var(--sans);color:var(--grey);max-width:44ch;margin-top:clamp(16px,3vh,28px)}
+.meter{display:flex;justify-content:space-between;font:500 13px/1 var(--mono);color:var(--grey);margin:clamp(28px,5vh,48px) 0 10px;max-width:640px}
+.meter+.track{max-width:640px}
+.row{display:flex;gap:clamp(14px,2vw,24px);align-items:stretch;flex-wrap:wrap}
+.row>.box{flex:1;min-width:220px}
+.pipe{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:clamp(10px,1.4vw,18px)}
+.pipe .box{min-height:clamp(96px,15vh,140px)}
+.legs{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:clamp(10px,1.4vw,18px)}
+.legs i{display:block;height:clamp(24px,5vh,44px);border-left:1.5px solid var(--ink);margin-left:50%;transform-origin:top}
+.legs i.done{border-color:var(--blue)} .legs i.now{border-color:var(--red)} .legs i.ghost{border-color:var(--ghost)}
+.rail{height:6px;background:var(--ink);transform-origin:left}
+.rail-cap{font:500 clamp(18px,2.2vw,28px)/1.2 var(--mono);margin-top:16px}
+.list{display:grid}
+.li{display:flex;justify-content:space-between;gap:16px;align-items:baseline;border-bottom:1px solid var(--rule);padding:12px 0;font:400 clamp(15px,1.4vw,18px)/1.4 var(--mono)}
+.li:last-child{border-bottom:0}
+.li .kick{white-space:nowrap}
+.li.done>span:first-child{color:var(--grey)}
+.split{display:grid;grid-template-columns:minmax(220px,.8fr) 1.2fr;gap:clamp(20px,4vw,56px);align-items:center}
+.stack{display:grid;gap:12px;max-width:820px}
+.stack .box{padding:14px 20px}
+.packet{display:grid;grid-template-columns:120px 1fr;gap:6px 16px;font-size:14px;margin-top:clamp(24px,5vh,48px);max-width:720px;border-top:1.5px solid var(--ink);padding-top:14px}
+.packet dt{font:600 10.5px/1.7 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.packet dd{margin:0}
+/* the controls: the light and dark switch, and one square per slide */
+.side{position:fixed;right:clamp(16px,2.4vw,32px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:22px;z-index:2}
+.pager{display:flex;flex-direction:column;gap:10px}
+.pager a{display:block;width:10px;height:10px;border:1.5px solid var(--ink);font-size:0;color:transparent}
+.mode{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.mode input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.mode .sw{display:block;position:relative;width:18px;height:18px;border:1.5px solid var(--ink);background:var(--paper)}
+.mode .sw::after{content:"";position:absolute;inset:0 50% 0 0;background:var(--ink)}
+.mode input:focus-visible+.sw{outline:2px solid var(--blue);outline-offset:3px}
+.mode .kick::before{content:"Dark"}
+:root:has(#flip:checked) .mode .kick::before{content:"Light"}
+@media (prefers-color-scheme:dark){.mode .kick::before{content:"Light"}:root:has(#flip:checked) .mode .kick::before{content:"Dark"}}
+@media (max-width:720px),(max-height:560px){
+  .slide{padding:72px 16px 112px 32px;justify-content:flex-start}
+  .slide::before{left:16px}
+  .slide>.num{left:32px}
+  .slide>.chip{right:16px}
+  .slide>.foot{left:32px;right:72px}
+  .pipe{grid-template-columns:1fr 1fr}.legs,.rail{display:none}
+  .split{grid-template-columns:1fr}
+  .packet{grid-template-columns:1fr}
+  .side{top:auto;transform:none;bottom:20px;right:16px}.pager{display:none}
+  .slide .dash{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  body,.box,.chip,.cap b,.term,.track,.track>span,.ticks i,.legs i,.rail,.pager a,.mode .sw,.kick,.val,.sub,.struck,.slide::before{transition:background-color .6s var(--ease),color .6s var(--ease),border-color .6s var(--ease)}
+  /* switching light and dark: a red line sweeps down the screen while the colours turn */
+  body::after{content:"";position:fixed;left:0;right:0;top:0;height:3px;background:var(--red);transform:translateY(-8px);pointer-events:none;z-index:3}
+  :root:has(#flip:checked) body::after{animation:sweep-a .7s var(--ease)}
+  :root:not(:has(#flip:checked)) body::after{animation:sweep-b .7s var(--ease)}
+  @keyframes sweep-a{from{transform:translateY(0)}to{transform:translateY(100vh)}}
+  @keyframes sweep-b{from{transform:translateY(0)}to{transform:translateY(100vh)}}
+  @keyframes rise{from{opacity:0;transform:translateY(28px)}}
+  @keyframes grow{from{transform:scaleX(0)}}
+  @keyframes drop{from{transform:scaleY(0)}}
+  @keyframes land{from{transform:translate(6px,6px);box-shadow:0 0 0 var(--ink)}}
+  @keyframes leave{to{opacity:0;transform:translateY(-5vh)}}
+  @keyframes here{0%,24%{background:transparent}26%,74%{background:var(--ink)}76%,100%{background:transparent}}
+  /* scroll-driven: each slide plays as it scrolls in, and fades as it leaves */
+  @supports (animation-timeline:view()){
+    .slide .enter{animation:rise linear both;animation-timeline:--slide;animation-range:entry 10% entry 60%}
+    .slide .enter:nth-child(2){animation-range:entry 16% entry 66%}
+    .slide .enter:nth-child(3){animation-range:entry 22% entry 72%}
+    .slide .enter:nth-child(4){animation-range:entry 28% entry 78%}
+    .slide .enter:nth-child(n+5){animation-range:entry 34% entry 84%}
+    .slide .box.lift{animation:land linear both;animation-timeline:--slide;animation-range:entry 50% entry 85%}
+    .slide .track>span,.slide .rail{animation:grow linear both;animation-timeline:--slide;animation-range:entry 30% entry 80%;transform-origin:left}
+    .slide .legs i{animation:drop linear both;animation-timeline:--slide;animation-range:entry 40% entry 80%}
+    .slide .struck{display:inline-block;position:relative;text-decoration:none}
+    .slide .struck::after{content:"";position:absolute;left:0;right:0;top:54%;height:2px;background:var(--red);transform-origin:left;animation:grow linear both;animation-timeline:--slide;animation-range:entry 45% entry 85%}
+    .slide>.in{animation:leave linear both;animation-timeline:--slide;animation-range:exit 20% exit 100%}
+    .pager a{animation:here linear both;animation-range:cover 0% cover 100%}
+    .pager a:nth-child(1){animation-timeline:--s1}.pager a:nth-child(2){animation-timeline:--s2}.pager a:nth-child(3){animation-timeline:--s3}.pager a:nth-child(4){animation-timeline:--s4}
+    .pager a:nth-child(5){animation-timeline:--s5}.pager a:nth-child(6){animation-timeline:--s6}.pager a:nth-child(7){animation-timeline:--s7}.pager a:nth-child(8){animation-timeline:--s8}
+  }
+  /* browsers without scroll timelines: a one-time entrance */
+  @supports not (animation-timeline:view()){
+    .enter{animation:rise .5s var(--ease) backwards}
+    .enter:nth-child(2){animation-delay:.06s}.enter:nth-child(3){animation-delay:.12s}.enter:nth-child(n+4){animation-delay:.18s}
+    .track>span{animation:grow .9s var(--ease) backwards;transform-origin:left}
+  }
+}
+</style>
+</head>
+<body>
+<aside class="side">
+  <label class="mode"><input type="checkbox" id="flip" aria-label="Swap light and dark"><span class="sw"></span><span class="kick"></span></label>
+  <nav class="pager" aria-label="Slides"><a href="#s1">1</a><a href="#s2">2</a><a href="#s3">3</a><a href="#s4">4</a><a href="#s5">5</a><a href="#s6">6</a><a href="#s7">7</a><a href="#s8">8</a></nav>
+</aside>
+<main>
+<!-- figure-plan
+claim: {{where the plan stands}} -> hero: title slide headline + plan progress
+claim: {{the phases in order}} -> slide 2: phase pipe on a rail
+claim: {{what is under way}} -> slide 3: task count + task list
+-->
+<!-- Slides: one point each, numbered 0N / total. Delete the slides the plan has nothing for, then renumber
+     the ids (s1, s2, ...), the "0N / total" labels, the foot widths (N / total) and the pager links. -->
+
+<!-- part: title slide. Where the plan stands, in the headline. -->
+<section class="slide dots" id="s1">
+  <span class="num">01 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:18px">{{subject}} · {{YYYY-MM-DD}} →</p>
+    <h1 class="enter">{{Where it stands, one <em>word</em> red.}}</h1>
+    <p class="lede enter">{{One or two sentences: what the plan builds and what is under way.}}</p>
+    <div class="enter"><div class="meter"><span>{{D}} of {{N}} phases done</span><span>{{P}}%</span></div><div class="track" role="img" aria-label="{{D}} of {{N}} phases done"><span style="width:{{P}}%"></span></div></div>
+  </div>
+  <div class="foot"><div class="track"><span style="width:12.5%"></span></div></div>
+</section>
+
+<!-- part: phases. At most six boxes: fold done phases into one and later ones into "later ×N". Set --n to the box count. -->
+<section class="slide" id="s2">
+  <span class="num">02 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:12px">Phases →</p>
+    <h2 class="enter">{{A heading that states the point of the phase list.}}</h2>
+    <div class="pipe" style="--n:4">
+      <div class="box fill enter"><p class="kick done">1–{{n}} · done</p><p class="val">{{done phases}}</p><p class="sub">{{evidence}}</p></div>
+      <div class="box lift"><p class="kick now">{{n}} · now</p><p class="val">{{now phase}}</p><p class="sub">{{what is under way}}</p></div>
+      <div class="box enter"><p class="kick">{{n}} · next</p><p class="val">{{next phase}}</p><p class="sub">{{what it needs}}</p></div>
+      <div class="box ghost enter"><p class="kick">later ×{{n}}</p><p class="val">{{later phases}}</p><p class="sub">{{one line}}</p></div>
+    </div>
+    <div class="legs" style="--n:4"><i class="done"></i><i class="now"></i><i></i><i class="ghost"></i></div>
+    <div class="rail"></div>
+    <p class="rail-cap enter">{{plan.phases([ … ])}}</p>
+  </div>
+  <div class="foot"><div class="track"><span style="width:25%"></span></div></div>
+</section>
+
+<!-- part: now. The now phase's tasks, counted. -->
+<section class="slide" id="s3">
+  <span class="num">03 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick now enter" style="margin-bottom:12px">Now · phase {{n}} →</p>
+    <h2 class="enter">{{What the now phase is doing, in one sentence.}}</h2>
+    <div class="split">
+      <div class="enter"><p class="big-num">{{d}}<small> / {{t}}</small></p><p class="kick" style="margin:8px 0 12px">tasks done</p><div class="ticks" role="img" aria-label="{{d}} of {{t}} tasks done"><i></i><i class="off"></i></div></div>
+      <div class="box list enter">
+        <div class="li done"><span>{{task}}</span><span class="kick done">Done</span></div>
+        <div class="li"><span>{{task}}</span><span class="kick now">Now</span></div>
+        <div class="li"><span>{{task}}</span><span class="kick">Next</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><div class="track"><span style="width:37.5%"></span></div></div>
+</section>
+
+<!-- part: decision (optional). Two facts and the turn between them. -->
+<section class="slide" id="s4">
+  <span class="num">04 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:12px">Decision →</p>
+    <h2 class="enter">{{The decision, stated as a sentence.}}</h2>
+    <div class="row">
+      <div class="box enter"><p class="kick">{{before or option A}}</p><p class="val">{{value}}</p><p class="sub">{{why}}</p></div>
+      <div class="dash red"></div>
+      <div class="box lift"><p class="kick">{{after or option B}} →</p><p class="val red">{{value}}</p><p class="sub">{{why}}</p></div>
+    </div>
+  </div>
+  <div class="foot"><p class="cap">{{closing line with the key words}} <b>{{inverted}}</b></p><div class="track"><span style="width:50%"></span></div></div>
+</section>
+
+<!-- part: risk (optional). One red frame. -->
+<section class="slide" id="s5">
+  <span class="num">05 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:12px">Risk →</p>
+    <h2 class="enter">{{The risk that could change the plan.}}</h2>
+    <div class="row">
+      <div class="box alert enter"><p class="kick">Risk →</p><p class="val red">{{risk}}</p><p class="sub">{{what happens, and the fallback}}</p></div>
+      <div class="box enter"><p class="kick">Open question</p><p class="val">{{question}}</p><p class="sub">{{who answers it}}</p></div>
+    </div>
+  </div>
+  <div class="foot"><div class="track"><span style="width:62.5%"></span></div></div>
+</section>
+
+<!-- part: out of scope (optional). The red lines draw across as the slide comes in. -->
+<section class="slide" id="s6">
+  <span class="num">06 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:12px">Out of scope →</p>
+    <h2 class="enter">Not in this plan.</h2>
+    <div class="stack">
+      <div class="box enter"><span class="struck">{{dropped item}}</span></div>
+      <div class="box enter"><span class="struck">{{dropped item}}</span></div>
+    </div>
+  </div>
+  <div class="foot"><div class="track"><span style="width:75%"></span></div></div>
+</section>
+
+<!-- part: commands (optional). Real commands only. -->
+<section class="slide" id="s7">
+  <span class="num">07 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:12px">Run it →</p>
+    <h2 class="enter">{{How to check the plan's result.}}</h2>
+    <div class="term enter"><div class="bar"><i></i><i></i><i></i>&nbsp; {{file or shell}}</div><span class="k">{{cmd}}</span> {{args}} <span class="s">"{{string}}"</span> <span class="d"># {{comment}}</span></div>
+  </div>
+  <div class="foot"><div class="track"><span style="width:87.5%"></span></div></div>
+</section>
+
+<!-- part: next. What happens next, and where the facts came from. -->
+<section class="slide" id="s8">
+  <span class="num">08 / 08</span><span class="chip">{{project}}</span>
+  <div class="in">
+    <p class="kick enter" style="margin-bottom:12px">And then →</p>
+    <div class="box lift" style="max-width:680px"><p class="kick">Next</p><p class="val">{{next step}}</p><p class="sub">{{who or what it waits on}}</p></div>
+    <dl class="packet enter">
+      <dt>Source</dt><dd>{{the plan file, issue or PRD}}</dd>
+      <dt>Updated</dt><dd>{{YYYY-MM-DD}}</dd>
+    </dl>
+  </div>
+  <div class="foot"><p class="cap">{{project}} · <b>{{D}} of {{N}} done</b></p><div class="track"><span style="width:100%"></span></div></div>
+</section>
+</main>
+</body>
+</html>

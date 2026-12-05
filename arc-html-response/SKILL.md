@@ -27,6 +27,7 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
    - You write an animation or a loop the kit doesn't have, or a figure must not move: [motion.md](motion.md).
    - The user asks for art or a cover for a page they will present, or the core idea has a gesture a Hairline figure can show: [illustrations.md](illustrations.md). Otherwise the page has no illustration.
    - The page is about an interface, or the user asks for a UI still or an animated product demo: [stills.md](stills.md). Otherwise the page shows no product UI.
+   - The page is a plan (phases, tasks, where it stands) and the user asks for an HTML plan, a plan page, plan slides or a plan status board: stop and use the `arc-plan-design` skill instead, which has its own look, templates and lint. A plan mentioned inside another write-up stays here.
    - The user asks for the explainer-card look, or for a numbered series of concepts to post as images: [explainer-cards.md](explainer-cards.md). It starts from [explainer-card.html](explainer-card.html) instead of the template. Otherwise the page keeps `arc-design`'s look.
    - A click must change what the page shows and CSS can't do it (a strict Back-and-Next walk, a sortable table): [scripted.md](scripted.md). Tabs, toggles and step-lit figures stay static.
    - The page puts options in front of the user to pick from: [decisions.md](decisions.md). Not for a yes or no you ask before building.

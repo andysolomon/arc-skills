@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miniplan v1 Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* look: arc-plan-design (look.md). Keep this :root block as it is; lint.mjs compares it. */
+:root{
+  color-scheme:light;
+  --paper:#F6F5F0;
+  --ink:#121211;
+  --grey:#6C6863;
+  --ghost:#A9A59D;
+  --rule:#DCD9D1;
+  --fill:#ECEAE3;
+  --red:#E5402F;
+  --red-ink:#B8301F;
+  --term:#161614;
+  --term-fg:#ECEAE3;
+  --term-dim:#8C887F;
+  --term-key:#7AA9F7;
+  --term-str:#E5402F;
+  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:6px 6px 0 var(--ink);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+code,.mono{font-family:var(--mono)}
+a{color:var(--ink);text-underline-offset:3px}
+/* part: chip */
+.chip{display:inline-block;background:var(--ink);color:var(--paper);font:800 11px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;padding:8px 10px 7px}
+/* part: kicker */
+.kick{font:600 10.5px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.kick.now{color:var(--red-ink)}
+/* part: box and its states */
+.box{border:1.5px solid var(--ink);background:var(--paper);padding:16px 18px 18px}
+.box.fill{background:var(--fill)}
+.box.lift{box-shadow:var(--shadow)}
+.box.ghost{border-color:var(--ghost);color:var(--ghost)}
+.box.ghost .kick,.box.ghost .sub{color:var(--ghost)}
+.box.alert{border-color:var(--red)}
+.val{font:500 24px/1.2 var(--mono);letter-spacing:-.01em;margin-top:6px;overflow-wrap:anywhere}
+.val.red{color:var(--red)}
+.sub{font:400 13px/1.4 var(--sans);color:var(--grey);margin-top:6px}
+/* part: big number */
+.big-num{font:500 clamp(48px,8vw,96px)/1 var(--mono);letter-spacing:-.04em}
+.big-num small{font-size:.4em;color:var(--grey);letter-spacing:0}
+/* part: closing line */
+.cap{font:700 15px/1.4 var(--display);letter-spacing:-.01em;text-align:center}
+.cap b{background:var(--ink);color:var(--paper);padding:1px 4px;font-weight:700}
+/* part: struck (out of scope) */
+.struck{font:400 18px/1.3 var(--mono);color:var(--grey);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+/* part: terminal */
+.term{background:var(--term);color:var(--term-fg);font:400 13px/1.7 var(--mono);padding:12px 18px 16px;overflow-x:auto}
+.term .bar{display:flex;gap:6px;align-items:center;color:var(--term-dim);font-size:11px;margin-bottom:8px}
+.term .bar i{width:7px;height:7px;border-radius:50%;background:#3a3935;display:inline-block}
+.term .k{color:var(--term-key)} .term .s{color:var(--term-str)} .term .d{color:var(--term-dim)}
+/* part: progress */
+.track{height:4px;background:var(--rule);position:relative}
+.track>span{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+/* part: ticks */
+.ticks{display:flex;gap:3px;height:22px}
+.ticks i{flex:1;max-width:6px;background:var(--ink)}
+.ticks i.off{background:var(--rule)}
+/* part: dashed connector */
+.dash{border-top:1.5px dashed var(--ink);flex:1;min-width:16px;position:relative;align-self:center}
+.dash::after{content:"";position:absolute;right:-1px;top:-5px;border:4px solid transparent;border-left:7px solid var(--ink)}
+.dash.red{border-color:var(--red)} .dash.red::after{border-left-color:var(--red)}
+.dash.ghost{border-color:var(--ghost)} .dash.ghost::after{border-left-color:var(--ghost)}
+/* part: dot grid */
+.dots{background-image:radial-gradient(var(--rule) 1px,transparent 1.2px);background-size:24px 24px}
+@media (prefers-reduced-motion:no-preference){
+  .enter{animation:rise .5s var(--ease) backwards}
+  .enter:nth-child(2){animation-delay:.06s}.enter:nth-child(3){animation-delay:.12s}.enter:nth-child(4){animation-delay:.18s}.enter:nth-child(5){animation-delay:.24s}.enter:nth-child(n+6){animation-delay:.3s}
+  .track>span{animation:grow .9s var(--ease) backwards;transform-origin:left}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}}
+  @keyframes grow{from{transform:scaleX(0)}}
+}
+/* layout: sheet */
+.page{max-width:1040px;margin:0 auto;padding:40px 40px 72px 72px;position:relative}
+.page::before{content:"";position:absolute;left:44px;top:0;bottom:0;border-left:1px solid var(--rule)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:56px}
+.top .mono{font-size:12px;color:var(--grey)}
+h1{font:900 clamp(40px,7vw,88px)/.92 var(--display);letter-spacing:-.05em;max-width:16ch}
+h1 em{font-style:normal;color:var(--red)}
+.intro{max-width:62ch;color:var(--grey);font-size:17px;margin-top:20px}
+.meter{margin:36px 0 8px;display:flex;justify-content:space-between;font:500 12px/1 var(--mono);color:var(--grey)}
+section{margin-top:72px}
+section>.kick{display:flex;gap:12px;align-items:baseline;margin-bottom:10px}
+section>.kick b{color:var(--ink);font-family:var(--mono);font-weight:500;letter-spacing:0}
+h2{font:800 clamp(24px,3.2vw,34px)/1.1 var(--display);letter-spacing:-.03em;margin-bottom:24px;max-width:30ch}
+.phases{display:grid;gap:10px}
+.ph{display:grid;grid-template-columns:44px 1fr 150px;gap:16px;align-items:center;padding:14px 18px}
+.ph .n{font:500 13px var(--mono);color:var(--grey)}
+.ph .t{font:500 18px/1.3 var(--mono);overflow-wrap:anywhere}
+.ph .s{font:400 13px/1.4 var(--sans);color:var(--grey);margin-top:2px}
+.ph .st{text-align:right}
+.ph.ghost .n,.ph.ghost .t{color:var(--ghost)}
+.tasks{display:grid;margin-top:4px}
+.task{display:flex;justify-content:space-between;gap:16px;align-items:baseline;border-bottom:1px solid var(--rule);padding:10px 0;font:400 15px/1.4 var(--mono)}
+.task:last-child{border-bottom:0}
+.task .kick{white-space:nowrap}
+.task.done span:first-child{color:var(--grey)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+section .cap{margin-top:28px}
+.out{display:grid;gap:8px}
+.out .box{padding:12px 18px}
+.packet{margin-top:72px;border-top:1.5px solid var(--ink);padding-top:16px;display:grid;grid-template-columns:140px 1fr;gap:8px 16px;font-size:14px}
+.packet dt{font:600 10.5px/1.6 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.packet dd{margin:0}
+@media (max-width:720px){
+  .page{padding:24px 16px 56px 30px}.page::before{left:14px}
+  .top{margin-bottom:36px}
+  .ph{grid-template-columns:28px 1fr}.ph .st{grid-column:2;text-align:left}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .packet{grid-template-columns:1fr}
+  section{margin-top:56px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+<main>
+<!-- figure-plan
+claim: all nine phases are done -> hero: phase list with states + progress track
+claim: three decisions shaped the build -> box grid
+claim: what was left for bigplan -> struck list
+-->
+<div class="top"><span class="chip">miniplan</span><span class="mono">plan · v1</span></div>
+<p class="kick" style="margin-bottom:14px">miniplan v1 →</p>
+<h1>Nine phases, 47 tasks, <em>all</em> checked.</h1>
+<p class="intro">A draft service that speaks the Postplan 0.0.6 wire protocol, on Effect v4 in a local kind cluster. Every phase shipped as one slice issue, #2 to #10.</p>
+<div class="meter"><span>9 of 9 phases done</span><span>100%</span></div>
+<div class="track" role="img" aria-label="9 of 9 phases done"><span style="width:100%"></span></div>
+
+<section>
+  <p class="kick"><b>01</b> Phases →</p>
+  <h2>Each phase was one tracer bullet, one issue.</h2>
+  <div class="phases">
+    <div class="box fill ph enter"><span class="n">1</span><div><p class="t">walking skeleton</p><p class="s">#2 · 8 tasks</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">2</span><div><p class="t">Postgres and Garage, with persistence</p><p class="s">#3 · 8 tasks</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">3</span><div><p class="t">API Key auth</p><p class="s">#4 · 6 tasks</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">4</span><div><p class="t">check</p><p class="s">#5 · 4 tasks</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">5</span><div><p class="t">upload and serve a single-page Draft</p><p class="s">#6 · 6 tasks</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">6</span><div><p class="t">multi-page Drafts</p><p class="s">#7 · 4 tasks, 3 landed with phases 4 and 5</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">7</span><div><p class="t">manage Drafts</p><p class="s">#8 · 4 tasks, ran beside phase 6</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">8</span><div><p class="t">exit gate</p><p class="s">#9 · 5 tasks, gate run from a fresh clone</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">9</span><div><p class="t">register miniplan elsewhere</p><p class="s">#10 · 2 tasks, human in the loop</p></div><span class="kick st">Done</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kick"><b>02</b> Decisions →</p>
+  <h2>Upstream is the spec; storage sits behind one service.</h2>
+  <div class="grid3">
+    <div class="box lift"><p class="kick">Protocol →</p><p class="val">postplan@0.0.6</p><p class="sub">its HTTP API, read from the upstream source</p></div>
+    <div class="box"><p class="kick">Storage</p><p class="val">DraftStorage</p><p class="sub">put and get; S3 for Garage, memory for tests</p></div>
+    <div class="box"><p class="kick">Stack</p><p class="val">effect 4.1.7</p><p class="sub">pinned exactly, with platform-node, sql-pg, vitest</p></div>
+  </div>
+  <p class="cap">the unmodified Postplan CLI <b>works against it</b></p>
+</section>
+
+<section>
+  <p class="kick"><b>03</b> Out of scope →</p>
+  <h2>Left for bigplan, the cloud version.</h2>
+  <div class="out">
+    <div class="box"><span class="struck">web sign-in and the dashboard (503)</span></div>
+    <div class="box"><span class="struck">drafts on *.localhost subdomains</span></div>
+    <div class="box"><span class="struck">cleanup of orphaned objects</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kick"><b>04</b> Run it →</p>
+  <h2>From a fresh clone to the end-to-end suite.</h2>
+  <div class="term"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">pnpm</span> install &amp;&amp; <span class="k">pnpm</span> test<br><span class="k">pnpm</span> infra:up <span class="d"># kind cluster on 127.0.0.1:4210</span><br><span class="k">pnpm</span> e2e <span class="d"># the postplan@0.0.6 CLI against the cluster</span></div>
+</section>
+
+<dl class="packet">
+  <dt>Source</dt><dd><code>plans/miniplan-v1.md</code> and <code>docs/archive/miniplan-v1-progress.txt</code></dd>
+  <dt>PRD</dt><dd>miniplan #1</dd>
+  <dt>Open</dt><dd>the progress file leaves 1.0 unchecked though its 8 tasks are checked</dd>
+</dl>
+</main>
+</div>
+</body>
+</html>
