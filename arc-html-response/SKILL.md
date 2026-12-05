@@ -28,7 +28,7 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
    - The user asks for art or a cover for a page they will present, or the core idea has a gesture a Hairline figure can show: [illustrations.md](illustrations.md). Otherwise the page has no illustration.
    - The page is about an interface, or the user asks for a UI still or an animated product demo: [stills.md](stills.md). Otherwise the page shows no product UI.
    - The page is a plan (phases, tasks, where it stands) and the user asks for an HTML plan, a plan page, plan slides or a plan status board: stop and use the `arc-plan-design` skill instead, which has its own look, templates and lint. A plan mentioned inside another write-up stays here.
-   - The user asks for the explainer-card look, or for a numbered series of concepts to post as images: [explainer-cards.md](explainer-cards.md). It starts from [explainer-card.html](explainer-card.html) instead of the template. Otherwise the page keeps `arc-design`'s look.
+   - The user names a theme or describes a look other than the default (the paper or plan look, explainer cards, "light with a red accent"): [themes.md](themes.md), which says how to put it on the page and check it. Otherwise the page keeps the default theme, `arc-design`'s look.
    - A click must change what the page shows and CSS can't do it (a strict Back-and-Next walk, a sortable table): [scripted.md](scripted.md). Tabs, toggles and step-lit figures stay static.
    - The page puts options in front of the user to pick from: [decisions.md](decisions.md). Not for a yes or no you ask before building.
 
@@ -38,7 +38,7 @@ This skill builds level 1 of `arc-design`'s pyramid, a page. Level 1 has two run
 
    ```sh
    bash <skill-dir>/scripts/lint.sh <file.html>          # a scripted page: lint.sh --scripted
-   node <arc-design>/scripts/check-tokens.mjs <file.html>
+   node <arc-design>/scripts/check-tokens.mjs <file.html> # a themed page: node <skill-dir>/scripts/check-theme.mjs <file.html>
    ```
 
    The lint enforces the contract and the motion rules, fails any `<svg>` without a title and a desc, fails a figure plan that names a type not in the catalog, shortlists fewer than three types or one group only, or marks other than one hero, and warns on a missing figure plan, a missing page title or viewport, and on em dashes. When diagram-design is installed it also runs that skill's `self_check.py --offline` on pages with an accessible SVG. Completion: both commands exit 0 with no `FAIL` and no figure-plan `WARN`.
@@ -122,7 +122,7 @@ Every page follows the rules below, even pages that are only rendered in T3. One
 The rules are the static contract Postplan 0.0.4 published. This skill still enforces them, with `scripts/lint.sh`. The CLI it runs to publish is `postplan@0.0.6`. That version's checker allows inline scripts, some `<link>` tags, and a larger upload: the server default is 4 MiB for the whole upload, and `postplan check` reports the account's real limit. The static rung does not use that extra room. The scripted rung's one inline script is the exception `postplan@0.0.6` will run, in its sandbox.
 
 - **No JavaScript.** No `<script>` (inline or `src`), no `on*=` handler attributes, no `javascript:` URLs. Postplan rejects `<script src>` at upload and serves pages with `script-src 'none'`, so inline scripts never run either. Charts, tabs and motion are SVG and CSS. The scripted rung is the one exception, under its own rules.
-- **One inline `<style>`.** No `<link>` (blocked tag), no `@import`, no `@font-face` or web fonts (CSP `default-src 'none'`). Use the template's font stacks: they name Geist first, so a reader who has it installed sees it, and everyone else sees the system fonts behind it.
+- **One inline `<style>`.** No `<link>` (blocked tag), no `@import`, no `@font-face` or web fonts (CSP `default-src 'none'`). Use the template's font stacks: they name Geist first, so a reader who has it installed sees it, and everyone else sees the system fonts behind it. The one exception is a theme's font links, exactly as its file in `themes/` lists them ([themes.md](themes.md)); the lint allows those and nothing else.
 - **No forms, iframes, embeds, objects, `<base>`, or meta refresh.** Interaction is CSS: radio and checkbox `<input>`s inside `<label>`s, outside any `<form>`, read with `:has()`, plus `:hover` and `:focus-visible`. No `<button>` or `<select>` on a static page: nothing on it sends anything anywhere.
 - **Images from `https:` or `data:` only.** A local `chart.png` will not load.
 - **Budget 512 KiB per page**, enforced here by `scripts/lint.sh`. That was Postplan 0.0.4's server default. It is not the `postplan@0.0.6` default, which is 4 MiB for the whole upload. `postplan check` reports the real limit for the account.
@@ -134,8 +134,8 @@ The template sets this up:
 
 - **This section is the page's look step.** `arc-design`'s steps 1 and 2 are routing, already done once you are in this skill; don't repeat them or add its routing sentence. Its step 3 is met by the template's token block, the page's copy of the tokens, and the token check in step 5. Its step 4 applies to what you built yourself: before hand-building a part the kit lacks, read its Taste rules section, and its Motion section when the part moves. Its reviews are optional for a page. Name one only when you ran it, in the packet or in a `.note`, never in the chat reply.
 - **Spec-like, not a landing page.** A plain headline sized as a heading, not a hero. Figures, tables and lists over decorative card chrome. No marketing voice, no em dashes.
-- **The look is `arc-design`'s:** dark first, one pink accent, green, red and yellow for status only, Geist first with system fonts behind it. Don't change a token's value on a page.
-- **One opt-in exception: explainer cards.** When [explainer-cards.md](explainer-cards.md) applies, its light, blue-accent `--xc-*` tokens replace the template's for that page only. Everything else in this section still holds.
+- **The look is the theme's, and the default theme is `arc-design`'s:** dark first, one pink accent, green, red and yellow for status only, Geist first with system fonts behind it. Don't change a token's value on a page.
+- **Other themes are opt-in.** When the user asks for one, [themes.md](themes.md) applies: `paper` (`arc-plan-design`'s look, light and dark) or `explainer` (cards). A theme replaces the tokens and fonts for that page only. Everything else in this section still holds.
 - **Colors as tokens on `:root`.** Don't name your own tokens after T3's theme variables (`--card`, `--muted`, `--accent`, `--border`…): `--card: var(--card, …)` is a cycle and silently breaks, and overriding them restyles the thread. Read T3's values as fallbacks instead, like the template's `--surface: var(--card, #0e0e11)`.
 - **Readable at 390px wide:** single column under 720px, no horizontal page scroll, 16px side gutter. Give tables of three or more columns `class="stack-sm"` so rows stack on phones instead of squeezing. The header row is hidden when rows stack, so a cell that means nothing without its column gets `data-label="<column>"`.
 - **External links** get `target="_blank" rel="noopener noreferrer"`.

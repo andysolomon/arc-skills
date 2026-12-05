@@ -65,6 +65,10 @@ Each colour is written once as `light-dark(light, dark)`. The page follows the r
 
 **Slides move as they scroll.** Each slide fills the screen, and the page scrolls freely; the pager squares jump to a slide. Never add scroll snapping: tried on 2026-12-05, `mandatory` pulled a 450px trackpad scroll (62% of a slide) back to where it started, and `proximity` did the same, so the page fought the reader. Every part finishes by the time its slide is about 85% on screen, so a deck resting between two slides still reads. Each slide is a scroll timeline (`view-timeline-name: --slide`). As a slide comes in, its `.enter` parts rise in turn, the shadowed box lands (it moves up and left 6px as its shadow grows), the progress bars and the rail grow, the phase legs drop, and the red strike lines draw across. As it leaves, it fades up. The pager square for the slide that fills most of the screen fills, through named timelines (`--s1` to `--s8`, listed in `timeline-scope` on `body`). Browsers without `animation-timeline` (Firefox, older Safari) get the one-time entrance instead, and every slide still reads.
 
+## The same look on other pages
+
+`arc-html-response` has this look as its `paper` theme (`arc-html-response/themes/paper.css`): the slide tokens above, value for value, mapped onto that skill's component kit, so a write-up next to a plan page reads as one family. When you change a token here, change it there too; `arc-html-response/tests/test-themes.sh` fails when they differ.
+
 ## Fonts
 
 The look depends on three web fonts, loaded with this exact block in `<head>` (the lint checks it):
@@ -75,7 +79,7 @@ The look depends on three web fonts, loaded with this exact block in `<head>` (t
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 ```
 
-Postplan (`postplan@0.0.6`) and Miniplan both accept it at check and serve pages with `style-src 'unsafe-inline' https:` and `font-src https: data:`, so the fonts load (verified on both hosts on 2026-12-04, by the headers and by rendering the live pages on a machine without the fonts installed). This is the one place this skill differs from `arc-html-response`, whose static contract (Postplan 0.0.4) bans `<link>`. A reader whose browser blocks Google Fonts sees the fallbacks: the layout holds, but the headline loses its weight.
+Postplan (`postplan@0.0.6`) and Miniplan both accept it at check and serve pages with `style-src 'unsafe-inline' https:` and `font-src https: data:`, so the fonts load (verified on both hosts on 2026-12-04, by the headers and by rendering the live pages on a machine without the fonts installed). `arc-html-response`'s static contract (Postplan 0.0.4) bans `<link>` except for a theme's own font links, which is how its `paper` theme loads these same fonts. A reader whose browser blocks Google Fonts sees the fallbacks: the layout holds, but the headline loses its weight.
 
 ## State vocabulary
 

@@ -42,7 +42,7 @@ Turn a plan into a page the user reads at a glance: where it stands, what is und
 
 ## How it differs from arc-html-response
 
-This skill makes plan pages only, in its own look. It follows `arc-design`'s taste and motion rules, but takes a look exception (cream and red, light only except for slides, three web fonts), which `arc-design` lists. Its pages load Google Fonts through one `<link>` block. `postplan@0.0.6` and Miniplan accept it and serve `font-src https:`, but `arc-html-response`'s lint (the 0.0.4 contract) fails it. So check plan pages with this skill's `lint.mjs`, never with `arc-html-response/scripts/lint.sh` or `check-tokens.mjs`.
+This skill makes plan pages only, in its own look. It follows `arc-design`'s taste and motion rules, but takes a look exception (cream and red, light only except for slides, three web fonts), which `arc-design` lists. Its pages load Google Fonts through one `<link>` block. `postplan@0.0.6` and Miniplan accept it and serve `font-src https:`, but `arc-html-response`'s lint (the 0.0.4 contract) fails it. So check plan pages with this skill's `lint.mjs`, never with `arc-html-response/scripts/lint.sh` or `check-tokens.mjs`. A write-up that isn't a plan but should match this look is an `arc-html-response` page on its `paper` theme.
 
 ## Files
 

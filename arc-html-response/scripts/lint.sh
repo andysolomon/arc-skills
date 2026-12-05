@@ -22,6 +22,7 @@
 set -u
 
 MAX_BYTES=$((512 * 1024))
+THEMES="$(cd "$(dirname "$0")" && pwd)/../themes"
 Q="[\"']?"   # optional attribute quote
 
 SCRIPTED=0
@@ -194,7 +195,31 @@ lint_file() {
   at=$(doc_lines "(href|src)=$Q[[:space:]]*javascript:" "$file");      [ -n "$at" ] && fail "javascript: URL at line $at"
 
   # Blocked tags and external resources.
-  at=$(doc_lines '<link[[:space:]>/]' "$file");                         [ -n "$at" ] && fail "<link> is blocked, line $at; inline the CSS"
+  # A theme (themes.md) may load web fonts: exactly the `/* link: ... */` tags its
+  # themes/<name>.css lists. postplan@0.0.6 serves style-src https:, so they load there.
+  theme=$(awk '/<style/{s=1} s && match($0, /\/\*[[:space:]]*theme:[[:space:]]*[a-z][a-z0-9-]*/){t=substr($0,RSTART,RLENGTH); sub(/.*theme:[[:space:]]*/,"",t); print t; exit} /<\/style>/{s=0}' "$file")
+  allowed=
+  if [ -n "$theme" ]; then
+    if [ -f "$THEMES/$theme.css" ]; then
+      allowed=$(sed -n 's|^/\* link: \(<link [^>]*>\) \*/$|\1|p' "$THEMES/$theme.css")
+    else
+      fail "theme \"$theme\" has no themes/$theme.css"
+    fi
+  fi
+  at=$(awk -v allowed="$allowed" '
+    BEGIN { n = split(allowed, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") ok[a[i]] = 1 }
+    { l = $0
+      while (match(tolower(l), /<link[[:space:]>\/]/)) {
+        l = substr(l, RSTART); e = index(l, ">"); tag = e ? substr(l, 1, e) : l
+        if (!(tag in ok)) { print NR; break }
+        l = e ? substr(l, e + 1) : ""
+      } }' "$file" | head -5 | paste -sd, -)
+  if [ -n "$at" ]; then
+    if [ -n "$allowed" ]; then fail "<link> at line $at is not one of the $theme theme's font links; apply-theme.mjs adds them"
+    else fail "<link> is blocked, line $at; inline the CSS"; fi
+  elif [ -n "$allowed" ] && ! grep -qF "$(printf '%s\n' "$allowed" | tail -1)" "$file"; then
+    warn "$theme theme without its font links; readers see the fallback fonts"
+  fi
   at=$(doc_lines '<(form|iframe|embed|object|applet|base)[[:space:]>/]' "$file"); [ -n "$at" ] && fail "blocked tag at line $at"
   at=$(doc_lines "http-equiv=${Q}refresh" "$file");                     [ -n "$at" ] && fail "meta refresh at line $at"
   at=$(doc_lines "(href|src)=${Q}file:" "$file");                       [ -n "$at" ] && fail "file: URL at line $at"
@@ -234,7 +259,9 @@ lint_file() {
       # Its single-file rule rejects every remote URL. A page may link out and
       # load https images (Postplan allows both), so those findings are dropped.
       out=$(python3 "$dd/scripts/self_check.py" --offline "$target" 2>&1 |
-        grep -E '^[[:space:]]*-' | grep -Ev 'remote reference on <(a|img)>: https://')
+        grep -E '^[[:space:]]*-' | grep -Ev 'remote reference on <(a|img)>: https://' |
+        # a theme's own font links (allowed above) are not self_check findings either
+        { if [ -n "$allowed" ]; then grep -Ev 'remote reference on <link>: https://fonts\.(googleapis|gstatic)\.com|file loads Google Fonts'; else cat; fi; })
       [ -n "$tmp" ] && rm -rf "$tmp"
       if [ -n "$out" ]; then
         fail "diagram-design self_check:"

@@ -29,6 +29,7 @@ CHECKS=(
   "evals files are well formed|node scripts/check-evals.mjs"
   "arc-sf limits tables agree|node scripts/check-sf-limits.mjs"
   "page lint tests|bash arc-html-response/tests/test-lint.sh"
+  "page theme tests|bash arc-html-response/tests/test-themes.sh"
   "plan page lint tests|bash arc-plan-design/tests/test-lint.sh"
   "page figure catalog tests|bash arc-html-response/tests/test-catalog.sh"
   "page chart tests|bash arc-html-response/tests/test-chart.sh"

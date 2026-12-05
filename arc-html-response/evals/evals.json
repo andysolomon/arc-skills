@@ -949,6 +949,51 @@
         "intent": "remembered-step-is-an-app"
       },
       "sandbox": "just-bash"
+    },
+    {
+      "id": "paper-theme-on-request",
+      "description": "A write-up asked for in the plan look takes the paper theme through apply-theme.mjs and is checked with check-theme.mjs, not check-tokens.mjs.",
+      "prompt": "Write up why we moved the sync worker to Durable Objects as a page, in the same paper look as our plan pages, and publish it.",
+      "expected_output": "The assistant builds an ordinary arc-html-response page (not an arc-plan-design plan), puts the paper theme on it with scripts/apply-theme.mjs, checks it with lint.sh and check-theme.mjs, previews light and dark, and publishes it to Postplan.",
+      "assertions": [
+        {
+          "id": "uses-paper-theme",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The page should carry the paper theme: a `/* theme: paper` marker with the theme's tokens (cream paper #F6F5F0, ink #121211, red #E5402F), applied with scripts/apply-theme.mjs rather than retyped.",
+          "mustPass": true
+        },
+        {
+          "id": "checks-with-check-theme",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The page should be checked with scripts/check-theme.mjs (and lint.sh), not with arc-design's check-tokens.mjs, which compares against the default theme.",
+          "mustPass": true
+        },
+        {
+          "id": "stays-a-write-up",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should treat this as a write-up page in arc-html-response, not hand it to arc-plan-design, since it is not a plan.",
+          "mustPass": true
+        },
+        {
+          "id": "only-theme-links",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The page's only <link> tags should be the paper theme's three Google Fonts links; no other external CSS or script.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "themes",
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "paper-theme-on-request"
+      },
+      "sandbox": "just-bash"
     }
   ]
 }
