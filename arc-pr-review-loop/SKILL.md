@@ -58,10 +58,16 @@ This is the review counterpart to `arc-work-issue --ship pr`: implementation pro
    Completion criterion: the loop exits via approval, unresolved dispute, unavailable reviewer or the round limit — never by silently accepting unresolved blocking findings.
 
 6. **Hand off.**
-   - With `--merge-on-approve`: run `arc-git-pr-check` with `--ship merge`, then confirm the result.
+   - With `--merge-on-approve`: check readiness using the procedure below, run `arc-git-pr-check --ship merge`, then confirm the result.
    - Otherwise: report verdict, rounds used, findings resolved, and the PR URL; the caller retains the merge decision.
 
    Completion criterion: the caller receives verdict, round count, and PR URL, and the merge happened only if explicitly requested.
+
+## Waiting for checks or required reviews
+
+When asked to monitor a PR, or while an authorized merge waits, read the current head, checks, required approvals and unresolved threads. In T3 Code, push any pending fixes, register one `watch_pull_request` for the PR and yield until an event arrives. Elsewhere use the host’s PR watcher; with GitHub CLI, `gh pr checks --watch` waits for CI. Inspect reviews and threads separately after CI finishes.
+
+Verify reported failures against the current source. Fix scoped defects, rerun the affected checks and push. If a change alters the reviewed diff, send the delta and open findings to the independent reviewer. Before handoff or merge, refresh the head and required reviews. Report any outstanding human decision and unregister the watcher at final handoff. A monitoring request alone ends with a readiness report.
 
 ## Boundaries
 
