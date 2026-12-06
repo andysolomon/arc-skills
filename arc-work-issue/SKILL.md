@@ -67,8 +67,10 @@ If no reference is present, ask for one and stop.
 
 7. **Ship with the selected mode.**
    - Write the PR body to a temp file: a change summary, one line per acceptance criterion that starts with the literal word `FAIL`, `NOT_RUN`, or `PASS` (never prose like "not run"), ordered `FAIL`, then `NOT_RUN`, then `PASS`, followed by the criterion and the check behind it (the reason, for `NOT_RUN`), and `Closes #<number>`.
+   - If the user requests independent review before shipping, first open the PR with `arc-git-pr-check --ship pr`. Run `arc-pr-review-loop` on that PR and carry forward the reviewed head and any verification evidence from fixes. For an approved review, resume the selected ship mode. Report unresolved blocking findings before proceeding.
    - Run the `arc-git-pr-check` script from the worktree with the chosen mode:
      `run.sh --ship <merge|auto|pr> --title "<conventional title>" --body-file <path> --staged-only`, adding `--update-main` in merge mode so the script cleans up after the merge. Leave it off when step 3 reused a harness worktree: the harness owns that worktree's cleanup
+   - In merge mode, if checks or required approvals are pending, follow the waiting procedure in `arc-pr-review-loop` and retry the merge on the verified head when ready.
    - Do not push, create, or merge the PR with raw `gh` commands; the script owns those mechanics.
 
    Completion criterion, by mode — `merge`: the PR is squash-merged and the linked issue closes; `auto`: auto-merge is enabled and the PR URL is reported; `pr`: the PR is open with its URL reported for review. Otherwise report the exact blocker the script returned.

@@ -62,6 +62,12 @@ bash arc-git-pr-check/tests/test-update-main.sh
 
 Delegation pattern (used by `arc-work-issue`): the caller stages only in-scope files and commits itself (or passes `--staged-only`), writes a PR body containing `Closes #<number>`, then invokes this script with `--ship`, `--title`, and `--body-file` so PR metadata survives the handoff.
 
+## PR content
+
+Supply a title that explains the outcome and a body file that opens with the user's problem and explains the fix. Under Verification record the checks actually run, their results, and the regression covered by any retained test. When no permanent test was kept, describe the evidence used. Preserve issue closing references and per-criterion PASS/FAIL/NOT_RUN evidence from the caller. Inspect title, body and attachments for credentials and private data before submission. Omit model and harness attribution.
+
+Immediate merge fetches the PR base, requires it to be an ancestor of the local tip, and pins the merge request to that tip.
+
 ## Commit Convention
 
 Commit messages follow Conventional Commits:

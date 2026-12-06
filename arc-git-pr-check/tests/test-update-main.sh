@@ -338,6 +338,32 @@ test_existing_ship_modes_remain_unchanged() {
   assert_branch_exists feature
 }
 
+test_behind_branch_refuses_merge() {
+  local output
+  new_repo behind-base
+  git -C "$MAIN_WORKTREE" commit -q --allow-empty -m 'advance base'
+  git -C "$MAIN_WORKTREE" push -q
+  printf 'feature\n' >"$FEATURE_WORKTREE/feature.txt"
+  if output="$(run_feature --base main --type feat --summary 'behind' --ship merge 2>&1)"; then
+    fail "merged a branch behind its base"
+  fi
+  assert_contains "$output" "update the branch and retry"
+  assert_contains "$(cat "$CASE_ROOT/gh-state")" "state=OPEN"
+}
+
+test_rest_creation_after_rate_limit() {
+  local output
+  new_repo rate-limit
+  GH_MODE="graphql-limit"
+  printf 'feature\n' >"$FEATURE_WORKTREE/feature.txt"
+  printf 'Closes #12\n' >"$CASE_ROOT/body.md"
+  output="$(run_feature --base main --type feat --summary 'publish' --body-file "$CASE_ROOT/body.md" --ship pr 2>&1)"
+  assert_contains "$output" "created PR via REST: https://example.test/pull/42"
+}
+
+test_rest_creation_after_rate_limit
+test_behind_branch_refuses_merge
+
 test_requires_merge_mode
 test_documentation_describes_update_main
 test_successful_merge_updates_only_current_worktree

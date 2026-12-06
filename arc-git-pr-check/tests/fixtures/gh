@@ -40,6 +40,12 @@ if [ "${1:-}" = "auth" ] && [ "${2:-}" = "status" ]; then
   exit 0
 fi
 
+if [ "${1:-}" = "api" ] && [ "$MODE" = "graphql-limit" ]; then
+  [[ "$*" == *"repos/{owner}/{repo}/pulls"* && "$*" == *"head=feature"* && "$*" == *"body=@"* ]] || exit 1
+  echo "https://example.test/pull/42"
+  exit 0
+fi
+
 if [ "${1:-}" != "pr" ]; then
   echo "fake gh only supports auth and pr commands" >&2
   exit 1
@@ -138,6 +144,10 @@ case "$SUBCOMMAND" in
     esac
     ;;
   create)
+    if [ "$MODE" = "graphql-limit" ]; then
+      echo "GraphQL: API rate limit exceeded" >&2
+      exit 1
+    fi
     FEATURE_SHA="$(git rev-parse HEAD)"
     if [ "$MODE" = "already-merged" ]; then
       make_squash_merge
