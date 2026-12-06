@@ -682,13 +682,35 @@ if [ "$PR_EXISTS" = "0" ]; then
     if [ -n "$PR_BODY_FILE" ]; then
       PR_CREATE_ARGS+=(--body-file "$PR_BODY_FILE")
     else
-      PR_CREATE_ARGS+=(--body "Automated PR created by arc-git-pr-check.")
+      PR_BODY="$(printf '%s\n\n## Verification\n\nVerification evidence was not supplied.\n' "$PR_TITLE")"
+      PR_CREATE_ARGS+=(--body "$PR_BODY")
     fi
-    if gh pr create "${PR_CREATE_ARGS[@]}" >/dev/null; then
+    if CREATE_RESULT="$(gh pr create "${PR_CREATE_ARGS[@]}" 2>&1)"; then
       STEP_PR="done"
       DETAIL_PR="created PR '$CURRENT_BRANCH' -> '$DEFAULT_BRANCH'"
     else
-      fail_step pr "gh pr create failed"
+      if printf '%s\n' "$CREATE_RESULT" | grep -Eiq 'graphql.*rate limit|rate limit.*graphql'; then
+        REST_ARGS=(-f "base=$DEFAULT_BRANCH" -f "head=$CURRENT_BRANCH" -f "title=$PR_TITLE")
+        if [ -n "$PR_BODY_FILE" ]; then
+          REST_ARGS+=(-F "body=@$PR_BODY_FILE")
+        else
+          REST_ARGS+=(-f "body=$PR_BODY")
+        fi
+        if REST_URL="$(gh api --method POST 'repos/{owner}/{repo}/pulls' "${REST_ARGS[@]}" --jq '.html_url')"; then
+          STEP_PR="done"
+          DETAIL_PR="created PR via REST: $REST_URL"
+          if [ "$SHIP" = "pr" ]; then
+            STEP_MERGE="skipped"
+            DETAIL_MERGE="--ship pr: PR left open for review"
+            print_status_table
+            exit "$FAILED"
+          fi
+        else
+          fail_step pr "REST PR creation failed"
+        fi
+      else
+        fail_step pr "gh pr create failed: $CREATE_RESULT"
+      fi
     fi
   fi
 else
@@ -730,7 +752,12 @@ elif [ "$PR_STATE" = "OPEN" ]; then
         STEP_MERGE="done"
         DETAIL_MERGE="would squash-merge PR #$PR_NUMBER"
       else
-        if gh pr merge "$PR_NUMBER" --squash >/dev/null; then
+        MERGE_HEAD="$(git rev-parse HEAD)"
+        if ! MERGE_BASE="$(gh pr view "$PR_NUMBER" --json baseRefName --jq '.baseRefName')" ||
+           ! git fetch --quiet origin "refs/heads/$MERGE_BASE" ||
+           ! git merge-base --is-ancestor FETCH_HEAD "$MERGE_HEAD"; then
+          fail_step merge "could not confirm PR #$PR_NUMBER contains its current base; update the branch and retry"
+        elif gh pr merge "$PR_NUMBER" --squash --match-head-commit "$MERGE_HEAD" >/dev/null; then
           STEP_MERGE="done"
           DETAIL_MERGE="squash-merged PR #$PR_NUMBER"
         else

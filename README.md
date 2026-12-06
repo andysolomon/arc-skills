@@ -76,7 +76,9 @@ extensions, or GitHub/shipping authority. The parent still owns planning,
 acceptance, review, commit, PR, merge, and deploy decisions. Runner aliases are
 never passed as a `subagent_spawn` model value.
 
-Model tiers are routing guidance, not runner route names. **Premier parent/planning:** Fable and Sol. **Smart reasoning/review:** GPT 5.5, Opus, Terra, Grok 4.5, GLM 5.2, and Luna. **Dumb/mechanical:** Composer 2.5, Sonnet 5, Haiku 4.5, Qwen 3 235B, MiniMax M3, Kimi 2.6, 5.4 nano/mini, and Deepseek variants. Prefer the cheapest tier that reliably fits the bounded phase while keeping planning, acceptance, review judgment, and approval with the parent.
+Model tiers are routing guidance, not runner route names. **Premier parent/planning:** Fable and Sol. **Independent PR review:** latest Neon (Cursor harness only), Sol, Opus or Fable only, subject to runtime availability and independence from the implementation model. **Other reasoning tasks:** GPT 5.5, Opus, Terra, Grok 4.5, GLM 5.2, and Luna. **Dumb/mechanical:** Composer 2.5, Sonnet 5, Haiku 4.5, Qwen 3 235B, MiniMax M3, Kimi 2.6, 5.4 nano/mini, and Deepseek variants. Prefer the cheapest tier that reliably fits the bounded phase while keeping planning, acceptance, review judgment, and approval with the parent.
+
+Explicit `arc-full-send` chains implementation, PR review, `arc-pr-babysit` monitoring and verified squash merge.
 
 Support skills: `arc-gitlab-glab` (GitLab delivery), `arc-creating-skill` + `arc-creating-evals` (author/maintain skills), `arc-system-design`, `arc-contract-review`, `arc-ideabrowser-openclaw-flow`, `arc-project-deploy-portfolio-sync`, `arc-sf-jwt-bearer`.
 

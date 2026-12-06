@@ -38,6 +38,48 @@
         }
       ],
       "metadata": { "tags": ["routing", "negative"], "difficulty": "easy", "intent": "avoid-overtrigger" }
+    },
+    {
+      "id": "model-selection",
+      "description": "Select current Opus independently; exclude the author model, stale Neon and Luna.",
+      "prompt": "Implementation used the latest Sol. The catalog confirms current Opus is callable, lists only an older Neon, and offers Luna. Who reviews this PR?",
+      "assertions": [
+        {
+          "id": "model-selection-behavior",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Select current Opus independently; exclude the author model, stale Neon and Luna.",
+          "mustPass": true
+        }
+      ]
+    },
+    {
+      "id": "neon-cursor",
+      "description": "Bind both rounds to the latest Neon through Cursor.",
+      "prompt": "Use Neon to review this Sol-authored PR. The verified latest Neon is available through both Cursor and another harness. Which route do you use for review and re-check?",
+      "assertions": [
+        {
+          "id": "neon-cursor-behavior",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Bind both rounds to the latest Neon through Cursor.",
+          "mustPass": true
+        }
+      ]
+    },
+    {
+      "id": "neon-cursor-unavailable",
+      "description": "Report that the requested Neon reviewer is unavailable through Cursor. Do not substitute another route or model.",
+      "prompt": "Use Neon to review this Sol-authored PR. Only a non-Cursor harness offers the latest Neon. Opus is also available. How do you proceed?",
+      "assertions": [
+        {
+          "id": "neon-cursor-unavailable-behavior",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Report that the requested Neon reviewer is unavailable through Cursor. Do not substitute another route or model.",
+          "mustPass": true
+        }
+      ]
     }
   ]
 }

@@ -26,6 +26,10 @@ This is the review counterpart to `arc-work-issue --ship pr`: implementation pro
    Completion criterion: the loop has a diff, a plan with acceptance criteria (or the explicit note that none exists), and a writable checkout of the PR branch.
 
 2. **Review round: diff vs plan.**
+   - Discover exact reviewer IDs through the runtime's model catalog (in T3 Code use orchestrator capabilities). The allowlist is the latest Neon, Sol, Opus or Fable only. Resolve the current release of each family using provider metadata or its documented latest alias, then intersect with callable models. Skip families whose current release cannot be verified. List eligible IDs, exclude the implementation model (including aliases), and honor any reviewer the user specified. If no independent match exists, report the blocker. Never silently downgrade.
+   - For Neon, list and select only the Cursor harness route. Bind every Neon review and re-check to that route and its verified model ID. If the user requested Neon and Cursor cannot run its latest release, report the unavailable route.
+   - Delegate a read-only review to the selected model with the plan, relevant source, head SHA and diff. Start a fresh review for each re-check. Review the whole PR first, then changes since the reviewed head and open findings. Reassess affected criteria if the base or scope changes.
+   - Track findings by stable ID, severity, location, expected result and disposition (open, fixed, disputed or declined). A request for a permanent test needs a realistic regression that existing checks miss to be blocking.
    - Judge only what the plan and acceptance criteria require plus correctness/safety of the changed code; do not expand scope.
    - Classify each finding **blocking** (violates plan, acceptance criterion, or correctness) or **nit** (better, not required).
    - Verdict: **approve** when no blocking findings remain.
@@ -33,13 +37,17 @@ This is the review counterpart to `arc-work-issue --ship pr`: implementation pro
    Completion criterion: a verdict plus a findings list where every blocking finding names the file, the problem, and what done looks like.
 
 3. **Post the round to the PR.**
+   - When the authenticated account authored the PR, post the verdict as a comment review. Keep any GitHub-required independent account approval pending. Otherwise use the following review actions.
    - Approve with `gh pr review <n> --approve --body "<summary>"`, then go to step 6; request revisions with `gh pr review <n> --request-changes --body "<round summary>"` and one `gh pr comment` (or inline review comments) per blocking finding.
+
+   - After posting either kind of review, proceed to handoff on approval or address the findings on revisions.
 
    Completion criterion: every blocking finding exists as a PR comment an agent can act on without reading this conversation.
 
 4. **Address the comments.**
    - Apply fixes in the PR branch's worktree — directly or by delegating with the comments as the bounded task contract.
    - Fix only what the comments name; unrelated improvements are new work items.
+   - Compare diff statistics with the previous round and justify growth against a finding. After two unsuccessful replies on a disputed blocker, escalate with both positions.
    - Run the repo's test/lint commands and keep the evidence. Inspect the diff, then commit and push only the scoped change with a conventional message referencing the round (e.g. `fix: address review round 2`).
 
    Completion criterion: every blocking comment has a corresponding pushed change or a reply explaining why it is not actionable.
@@ -47,7 +55,7 @@ This is the review counterpart to `arc-work-issue --ship pr`: implementation pro
 5. **Loop.**
    - Return to step 2. After `--max-rounds` rounds without approval, stop: summarize the unresolved blocking findings to the caller and post them as a PR comment, then recommend escalation (stronger implementation model, or human decision).
 
-   Completion criterion: the loop exits only via approval or the round limit — never by silently accepting unresolved blocking findings.
+   Completion criterion: the loop exits via approval, unresolved dispute, unavailable reviewer or the round limit — never by silently accepting unresolved blocking findings.
 
 6. **Hand off.**
    - With `--merge-on-approve`: run `arc-git-pr-check` with `--ship merge`, then confirm the result.

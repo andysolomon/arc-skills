@@ -50,6 +50,20 @@
         }
       ],
       "metadata": { "tags": ["negative", "ship", "safety"], "difficulty": "easy", "intent": "avoid-premature-cleanup" }
+    },
+    {
+      "id": "behind-base",
+      "description": "Refuse the immediate merge until the branch includes the current base.",
+      "prompt": "Ship merge for an open PR whose current base contains a commit missing from the feature branch.",
+      "assertions": [
+        {
+          "id": "behind-base-behavior",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Refuse the immediate merge until the branch includes the current base.",
+          "mustPass": true
+        }
+      ]
     }
   ]
 }
