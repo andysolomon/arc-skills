@@ -23,6 +23,7 @@ step() { # step <label> <command...>
 
 CHECKS=(
   "skills install as open agent skills|bash scripts/check-skills.sh"
+  "machine sync|bash scripts/test-sync.sh"
   "token copies match arc-design|node arc-design/scripts/check-tokens.mjs"
   "component kit tokens match arc-design|node arc-design/scripts/check-tokens.mjs arc-html-response/components.html"
   "Salesforce token module matches arc-design|node arc-salesforce-engineering/template/scripts/sync-tokens.mjs arc-design/tokens.css --check"

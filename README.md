@@ -179,6 +179,26 @@ This installs the same layout as the CLI, but links each skill to this checkout 
 
 It also removes the `~/.codex/skills` links that older versions made, since Codex reads `~/.agents/skills`. Use the CLI or this script, not both: `npx skills update` replaces the links with copies.
 
+`./scripts/install.sh` also links each skill into `~/.cursor/skills`.
+
+## Keep every machine on main
+
+A merge to `main` runs [`.github/workflows/sync-machines.yml`](.github/workflows/sync-machines.yml). The job joins the tailnet and asks each machine to fast-forward a published clone and relink its global skills. Pull requests do not run it. The repo is public, and a fork must not be able to start a sync.
+
+The machines are omarchy, Quattro, the Mac mini, and the MacBook. Tailscale names are in [`scripts/machines.txt`](scripts/machines.txt). The MacBook is the SSH host `macbook`, which is `qianas-macbook-pro` on the tailnet.
+
+Each machine runs `scripts/install-sync-agent.sh` once. That starts a listener on `127.0.0.1:8766`, publishes it on the tailnet at `https://<machine>.tail1b9428.ts.net:8488` (tailnet only, not a public funnel), and starts a timer. The timer runs the same sync every six hours, and once after boot, so a machine that was asleep for the merge still catches up. The published clone is `~/.agents/src/arc-skills`. It is a mirror of `main`. Edit skills in a normal checkout; the next sync points the global links back at that mirror.
+
+The listener checks a bearer token in `~/.config/arc-skills/sync-token`. The workflow sends the same value from the `ARC_SKILLS_SYNC_TOKEN` secret. The first install writes a token when that file is empty. Copy that file to the other machines, or pass `ARC_SKILLS_SYNC_TOKEN` into their install. A machine that does not answer is reported as unreachable and does not fail the workflow. A machine that answers and then fails the sync does.
+
+The workflow also needs `TAILSCALE_AUTHKEY`: a reusable, ephemeral, preauthorized auth key with no tags, so the runner joins as you and the default tailnet policy applies. A tagged key needs an ACL grant from that tag to these machines. Create it in the Tailscale admin console under Settings → Keys.
+
+```bash
+bash scripts/install-sync-agent.sh
+# then, on each other machine, with the same token:
+ARC_SKILLS_SYNC_TOKEN="$(cat ~/.config/arc-skills/sync-token)" bash scripts/install-sync-agent.sh
+```
+
 ## Dependencies between skills
 
 Installing one skill with `npx skills add --skill <name>` does not install the others. These are the links that are easy to miss:

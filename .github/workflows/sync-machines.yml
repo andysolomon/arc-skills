@@ -1,0 +1,42 @@
+# After a merge to main, join the tailnet and ask each machine to fast-forward
+# its published clone and relink global skills. Pull requests do not run this.
+# The repo is public, and a fork must not be able to start a sync or read the token.
+#
+# Secrets, both required:
+#   TAILSCALE_AUTHKEY       reusable, ephemeral, preauthorized auth key with no tags,
+#                           so the runner joins as you and the default tailnet ACL applies.
+#                           A tagged key needs an ACL grant from that tag to these machines.
+#   ARC_SKILLS_SYNC_TOKEN   the bearer token written to ~/.config/arc-skills/sync-token
+#                           by scripts/install-sync-agent.sh. The same value on every machine.
+name: sync machines
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-machines
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: ping
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: arc-skills-ci
+
+      - name: Ask each machine to sync
+        env:
+          ARC_SKILLS_SYNC_TOKEN: ${{ secrets.ARC_SKILLS_SYNC_TOKEN }}
+        run: bash scripts/ping-machines.sh
