@@ -1,0 +1,9 @@
+# Machines that keep a global install of this repo.
+# The workflow pings each URL after a merge to main. The Tailscale names match
+# the SSH config: omarchy, quattro, mini (andrews-mac-mini), macbook
+# (qianas-macbook-pro). One tab between the id and the URL. Lines starting
+# with # are ignored.
+omarchy	https://omarchy.tail1b9428.ts.net:8488
+quattro	https://quattro.tail1b9428.ts.net:8488
+mac-mini	https://andrews-mac-mini.tail1b9428.ts.net:8488
+macbook	https://qianas-macbook-pro.tail1b9428.ts.net:8488

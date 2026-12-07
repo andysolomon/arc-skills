@@ -5,6 +5,7 @@
 #   ~/.agents/skills/<name>  -> <this checkout>/<name>   the universal folder (Codex, Pi,
 #                                                         Cline, Warp, Zed and others read it)
 #   ~/.claude/skills/<name>  -> ../../.agents/skills/<name>   Claude Code
+#   ~/.cursor/skills/<name>  -> ../../.agents/skills/<name>   Cursor
 #
 # For a normal install, use the skills CLI instead (see README): it also links the
 # harnesses with their own folders (Cursor, OpenCode, Copilot, Gemini CLI, ...) and
@@ -21,9 +22,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_GLOB="$ROOT_DIR/arc-* $ROOT_DIR/*-mode"
 AGENTS_DIR="${HOME}/.agents/skills"
 CLAUDE_DIR="${HOME}/.claude/skills"
+CURSOR_DIR="${HOME}/.cursor/skills"
 OLD_CODEX_DIR="${HOME}/.codex/skills"
 
-mkdir -p "$AGENTS_DIR" "$CLAUDE_DIR"
+mkdir -p "$AGENTS_DIR" "$CLAUDE_DIR" "$CURSOR_DIR"
 
 # Names of the skills currently in this repo, space-delimited and padded
 # (" name ") so membership tests match whole names exactly.
@@ -52,6 +54,13 @@ for src in $SRC_GLOB; do
   fi
   ln -s "../../.agents/skills/$name" "$claude"
   echo "linked: $claude -> ../../.agents/skills/$name"
+
+  cursor="$CURSOR_DIR/$name"
+  if [ -e "$cursor" ] || [ -L "$cursor" ]; then
+    rm -rf "$cursor"
+  fi
+  ln -s "../../.agents/skills/$name" "$cursor"
+  echo "linked: $cursor -> ../../.agents/skills/$name"
 done
 
 # Earlier versions of this script linked skills into ~/.codex/skills. Codex now reads
@@ -82,7 +91,7 @@ fi
 # skill in this repo (renamed/removed). Broken symlinks are caught here too —
 # their name won't be in VALID. Only arc-* entries are touched, so unrelated
 # skills are left alone.
-for target_root in "$AGENTS_DIR" "$CLAUDE_DIR"; do
+for target_root in "$AGENTS_DIR" "$CLAUDE_DIR" "$CURSOR_DIR"; do
   for entry in "$target_root"/arc-*; do
     # Guard against the literal "arc-*" when the dir has no matching entries.
     [ -e "$entry" ] || [ -L "$entry" ] || continue
