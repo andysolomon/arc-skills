@@ -36,6 +36,9 @@ CHECKS=(
   "page chart tests|bash arc-html-response/tests/test-chart.sh"
   "page capture tests|bash arc-html-response/tests/test-capture.sh"
   "architecture inventory test|bash arc-system-architecture/tests/test-inventory.sh"
+  "feature map tool and example|bash arc-feature-map/tests/test-map.sh"
+  "formal verification tool|bash arc-formal-verification/tests/test-formal.sh"
+  "verification inventory|bash arc-verification/tests/test-inventory.sh"
   "arc-3d entry guard|bash arc-3d/tests/test-entry-guard.sh"
 )
 TEMPLATES=(
@@ -44,6 +47,9 @@ TEMPLATES=(
   "arc-interaction overlay|bash arc-interaction/tests/test-overlay.sh"
   "arc-realtime overlay|bash arc-realtime/tests/test-overlay.sh"
   "arc-3d overlay|bash arc-3d/tests/test-overlay.sh"
+  "arc-feature-map app CLI|bash arc-feature-map/tests/test-app.sh"
+  "arc-feature-map example, driven|bash arc-feature-map/tests/test-example.sh"
+  "arc-formal-verification example, checked|bash arc-formal-verification/tests/test-example.sh"
   "arc-interaction and arc-3d together|bash arc-3d/tests/test-combine.sh"
 )
 run() { local entry; for entry in "$@"; do step "${entry%%|*}" bash -c "${entry#*|}"; done; }

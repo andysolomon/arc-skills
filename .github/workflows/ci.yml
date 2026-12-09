@@ -33,7 +33,7 @@ jobs:
   templates:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +48,12 @@ jobs:
             test: arc-realtime/tests/test-overlay.sh
           - name: arc-3d overlay
             test: arc-3d/tests/test-overlay.sh
+          - name: arc-feature-map app CLI
+            test: arc-feature-map/tests/test-app.sh
+          - name: arc-feature-map example, driven
+            test: arc-feature-map/tests/test-example.sh
+          - name: arc-formal-verification example, checked
+            test: arc-formal-verification/tests/test-example.sh
           - name: arc-interaction and arc-3d together
             test: arc-3d/tests/test-combine.sh
     steps:

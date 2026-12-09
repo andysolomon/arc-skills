@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The app's driver. See `app help`. The code is in app.mjs, the app's own facts in app.config.mjs.
+exec node "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/app.mjs" "$@"

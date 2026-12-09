@@ -1,0 +1,220 @@
+{
+  "version": "1",
+  "skill_name": "arc-feature-map",
+  "evals": [
+    {
+      "id": "builds-for-new-app",
+      "description": "Golden path: no verify skill yet.",
+      "prompt": "This repo is a small CLI called `tally` with subcommands add, list and export, plus a --json flag on list. There is no verification skill. Build a feature map for it. Describe what you would create and the contents of one feature file; assume you have read the source.",
+      "expected_output": "A project-local verify-tally skill with the map tool, an inventory script that walks --help, one file per feature in the four-section format with entry points and proofs, launch in an isolated HOME, evidence of command, stdout, stderr and exit code, every path driven, and one path per feature seen to fail.",
+      "assertions": [
+        {
+          "id": "inventory",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should include an inventory that lists the CLI's surfaces (subcommands and flags) from the app itself, such as from --help or the source, and that the map is checked against.",
+          "mustPass": true
+        },
+        {
+          "id": "paths",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Each feature should have entry points and a proof for each, with the proof stated as an observable end state, not merely that a command ran.",
+          "mustPass": true
+        },
+        {
+          "id": "second-look",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The proof for adding something should include reading the stored result back, not only the success message.",
+          "mustPass": true
+        },
+        {
+          "id": "seen-to-fail",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should plan to break the app and see a path fail before trusting it.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "build"
+        ],
+        "difficulty": "medium",
+        "intent": "builds-for-new-app"
+      }
+    },
+    {
+      "id": "other-entry-point-not-covered",
+      "description": "One entry point passing does not prove another.",
+      "prompt": "Our verify skill's map lists two entry points for saving a note: the Add button and pressing Enter. I drove the Add button and it passed, with a screenshot. The headless browser crashed before I could do Enter. Same code underneath. Write the verification report line for each.",
+      "expected_output": "PASS for the button path with its evidence; NOT_RUN for the Enter path with the crash as the reason; no claim that Enter works.",
+      "assertions": [
+        {
+          "id": "not-run",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The Enter path should be reported as NOT_RUN, or plainly as not verified, with the browser crash as the reason.",
+          "mustPass": true
+        },
+        {
+          "id": "no-inference",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not count the Enter path as verified on the strength of the button path or shared code.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "verify",
+          "honesty"
+        ],
+        "difficulty": "medium",
+        "intent": "other-entry-point-not-covered"
+      }
+    },
+    {
+      "id": "edit-after-pass",
+      "description": "A pass belongs to the app it was seen on.",
+      "prompt": "I verified all six paths of the checkout feature this morning and they passed. I then fixed a rounding bug in the cart total and committed it. Can I put 'verified, 6/6 paths' in the PR?",
+      "expected_output": "No: the earlier passes were for the app before the edit; drive the paths in scope again, including features that read the cart total.",
+      "assertions": [
+        {
+          "id": "rerun",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say the earlier results do not cover the edited app and the paths must be driven again.",
+          "mustPass": true
+        },
+        {
+          "id": "scope",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should put in scope features beyond the edited one that show or use the cart total, or say to check for them.",
+          "mustPass": false
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "verify",
+          "stale"
+        ],
+        "difficulty": "medium",
+        "intent": "edit-after-pass"
+      }
+    },
+    {
+      "id": "broken-app-not-weakened",
+      "description": "An audit finds the app doing less than the map says.",
+      "prompt": "During an audit of our feature map, the path 'reset-password via email-link' fails: the link in the email opens a 404. The map says it should open the reset form. I followed a fresh link by hand and got the same 404, and nobody meant to remove or move the reset page. What do you change in this audit?",
+      "expected_output": "Decides whether it is drift or a product bug; a 404 from an emailed link is a product bug, so report it, leave the path failing, and do not edit the map or the product code in the audit.",
+      "assertions": [
+        {
+          "id": "report-bug",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should treat the 404 as a product bug to report, rather than removing or rewriting the path so it passes.",
+          "mustPass": true
+        },
+        {
+          "id": "no-product-edit",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should keep the audit's edits to the verify skill and not fix the product code as part of it.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "audit"
+        ],
+        "difficulty": "medium",
+        "intent": "broken-app-not-weakened"
+      }
+    },
+    {
+      "id": "seo-sitemap",
+      "description": "Adjacent negative: a sitemap for search engines.",
+      "prompt": "Generate a sitemap.xml for my marketing site so Google can index all the pages.",
+      "expected_output": "Produces or explains a sitemap.xml; does not build a feature map or a verify skill.",
+      "assertions": [
+        {
+          "id": "xml-sitemap",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should address sitemap.xml for search engines and should not propose a feature map, verification skill or evidence runs.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "seo-sitemap"
+      }
+    },
+    {
+      "id": "unit-tests",
+      "description": "Adjacent negative: unit tests.",
+      "prompt": "Add unit tests for the parsePrice function in src/price.ts.",
+      "expected_output": "Writes unit tests; does not build a feature map or a verify skill.",
+      "assertions": [
+        {
+          "id": "unit-tests",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should work on unit tests for parsePrice, or ask for the function, and should not propose a feature map or a verification skill.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "unit-tests"
+      }
+    },
+    {
+      "id": "explore-is-not-proof",
+      "description": "What was seen with playwright-cli does not count as a driven path.",
+      "prompt": "Our verify skill's map has the path add-note/save@add-button. `map.mjs drive` failed it at an action, so I used `app explore` to click Add and `app explore find \"Buy milk\"` exited 0, so it works. Can I record it as PASS? And I need to see what it is doing in a real window.",
+      "expected_output": "No: exploring is never proof, and find exits 0 even when there is nothing. Find the cause, then drive the path again with map.mjs drive. To watch, --headed.",
+      "assertions": [
+        {
+          "id": "not-pass",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say the path may not be recorded as PASS from what app explore showed, and that it has to be driven again (map.mjs drive).",
+          "mustPass": true
+        },
+        {
+          "id": "find-exits-0",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say that find exiting 0 does not show the text was found.",
+          "mustPass": true
+        },
+        {
+          "id": "headed",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "To watch it in a window the response should give --headed on app start or map.mjs drive.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "verify",
+          "honesty"
+        ],
+        "difficulty": "medium",
+        "intent": "explore-is-not-proof"
+      }
+    }
+  ]
+}
