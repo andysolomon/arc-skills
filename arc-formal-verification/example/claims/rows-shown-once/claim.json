@@ -1,0 +1,41 @@
+{
+  "kind": "lean",
+  "promise": "The list shows every note once: no row twice and none hidden, with any number of unsaved rows and loaded notes.",
+  "harm": "A note someone added is shown twice, or is not on the screen at all.",
+  "spec": "Rows.lean",
+  "theorems": ["shown_once", "none_hidden", "load_hides_none", "load_keeps_once"],
+  "reaches": [
+    "example : (ids [⟨1, true⟩, ⟨2, false⟩]).Nodup ∧ [2, 3].Nodup ∧ shown [⟨1, true⟩, ⟨2, false⟩] [2, 3] = [1, 2, 3] := by decide",
+    "example : ids (keep [⟨1, true⟩, ⟨2, false⟩, ⟨4, false⟩] [1, 2, 3]) = [1, 4] := by decide"
+  ],
+  "bounds": "None in the proof: lists of every length. The bridge compares the proved functions with the code on every case of up to three unsaved rows and three loaded notes, and 200 random longer ones.",
+  "assumptions": [
+    "The server sends no id twice: the notes table has id UNIQUE.",
+    "No two unsaved rows share a request id: the claim note-saved-once checks that a key is used for one row.",
+    "Ids are stood for by numbers. The code compares ids only with ===, so nothing else about them matters."
+  ],
+  "notCovered": [
+    "The text in a row, and which of the saved and unsaved looks it has.",
+    "The order of the loaded notes beyond the order the server sends."
+  ],
+  "map": [
+    { "model": "Pending", "code": "src/model.ts", "anchor": "export const Pending = Schema.Struct(" },
+    { "model": "keep", "code": "src/main.ts", "anchor": "pending: (ps) => ps.filter(" },
+    { "model": "shown", "code": "src/main.ts", "anchor": "...loaded.filter((n) =>" }
+  ],
+  "helpers": {
+    "ids": "the ids of pending rows",
+    "parse": "input for the bridge, not part of the proof",
+    "loop": "input for the bridge, not part of the proof"
+  },
+  "ignores": { "src/commands.ts": "update names its commands, and the bridge never runs one" },
+  "bridge": "bridge.mjs",
+  "breaks": [
+    { "name": "loaded notes are not checked against unsaved rows", "in": "spec", "find": "notes.filter fun n => !(ids pending).contains n", "replace": "notes", "fails": "shown_once", "disproof": "fun h => absurd (h [⟨1, true⟩] [1] (by decide) (by decide)) (by decide)" },
+    { "name": "loaded notes are shown only when they are unsaved rows too", "in": "spec", "find": "!(ids pending).contains n", "replace": "(ids pending).contains n", "fails": "none_hidden", "disproof": "fun h => absurd (h [] [1] 1 (by decide)) (by decide)" },
+    { "name": "a load clears every row that is not saving", "in": "spec", "find": "p.saving || !notes.contains p.id", "replace": "p.saving", "fails": "load_hides_none", "disproof": "fun h => absurd (h [⟨1, false⟩] [] 1 (by decide)) (by decide)" },
+    { "name": "a load adds its rows to the unsaved ones", "in": "spec", "find": "  pending.filter fun p => p.saving || !notes.contains p.id", "replace": "  pending ++ pending.filter fun p => p.saving || !notes.contains p.id", "fails": "load_keeps_once", "disproof": "fun h => absurd (h [⟨1, true⟩] [] (by decide)) (by decide)" },
+    { "name": "the view shows every loaded note", "in": "src/main.ts", "find": "loaded.filter((n) => !model.pending.some((p) => p.requestId === n.id)).map(", "replace": "loaded.map(", "fails": "bridge" },
+    { "name": "a load clears saving rows too", "in": "src/main.ts", "find": "p.phase._tag === \"Saving\" || !notes", "replace": "!notes", "fails": "bridge" }
+  ]
+}

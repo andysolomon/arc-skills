@@ -1,0 +1,53 @@
+{
+  "kind": "tla",
+  "promise": "A note is stored at most once, and a note you added is never missing from the screen, whatever the network drops, delays or repeats.",
+  "harm": "The same note appears twice after a bad connection, or a note someone typed disappears.",
+  "spec": "Notes.tla",
+  "constants": ["Keys = {k1, k2}", "Tries = 2", "None = None"],
+  "invariants": ["StoredOnce", "NeverLost", "SavedIsTrue"],
+  "temporal": ["Settles"],
+  "reaches": [
+    "\\E k \\in Keys : phase[k] = \"Failed\" /\\ stored[k] = 1",
+    "\\E k \\in Keys : phase[k] = \"gone\" /\\ wire[k] > 0 /\\ k \\in loaded",
+    "\\A k \\in Keys : stored[k] = 1 /\\ phase[k] = \"gone\""
+  ],
+  "bounds": "Two notes, and two posts in the air for each: every order of their steps, with any number of manual retries.",
+  "assumptions": [
+    "Every request ends in a reply or an error. commands.ts sets no time limit of its own, so a request that hangs holds the row on saving and stops the refresh until the browser gives up.",
+    "crypto.randomUUID never gives the same id twice.",
+    "The server handles one request at a time, as a Durable Object does.",
+    "Settles also assumes that the list loads now and then."
+  ],
+  "notCovered": [
+    "The list is cut at the newest 200 notes. A saved row that 200 others overtake before the next load keeps its saved mark until the page is reloaded.",
+    "Reloading the page: unsaved rows live in memory only.",
+    "Several browsers, and the text of the notes."
+  ],
+  "map": [
+    { "model": "Minted", "code": "src/main.ts", "anchor": "MintedRequestId: ({ requestId })" },
+    { "model": "Submit", "code": "src/main.ts", "anchor": "SubmittedNote: () =>" },
+    { "model": "Retry", "code": "src/main.ts", "anchor": "ClickedRetry: ({ requestId })" },
+    { "model": "SaveSucceeded", "code": "src/main.ts", "anchor": "SucceededSaveNote: ({ requestId })" },
+    { "model": "SaveFailed", "code": "src/main.ts", "anchor": "FailedSaveNote: ({ requestId, error })" },
+    { "model": "Tick", "code": "src/main.ts", "anchor": "const refresh = (model: Model)" },
+    { "model": "FetchSucceeded", "code": "src/main.ts", "anchor": "SucceededFetchNotes: ({ notes })" },
+    { "model": "FetchFailed", "code": "src/main.ts", "anchor": "FailedFetchNotes: ({ error })" },
+    { "model": "SendPost", "code": "src/commands.ts", "anchor": "HttpClient.retryTransient(" },
+    { "model": "LosePost", "outside": "the network drops a post" },
+    { "model": "ServerStores", "code": "cloudflare/worker.ts", "anchor": "INSERT OR IGNORE INTO notes" },
+    { "model": "ServerLists", "code": "cloudflare/worker.ts", "anchor": "SELECT id, text FROM notes" }
+  ],
+  "covers": ["src/model.ts"],
+  "bridge": "bridge.mjs",
+  "breaks": [
+    { "name": "the server stores a repeated post again", "in": "spec", "find": "IF @ = 0 THEN 1 ELSE @", "replace": "@ + 1", "fails": "StoredOnce" },
+    { "name": "a load clears rows it does not contain", "in": "spec", "find": "\\/ k \\notin answer THEN", "replace": "THEN", "fails": "NeverLost" },
+    { "name": "a post that was only sent counts as saved", "in": "spec", "find": "phase[k] = \"Saving\" /\\ k \\in acked", "replace": "phase[k] = \"Saving\" /\\ wire[k] > 0", "fails": "SavedIsTrue" },
+    { "name": "a saved row is never cleared", "in": "spec", "find": "IF phase[k] = \"Saving\" \\/", "replace": "IF phase[k] \\in {\"Saving\", \"Saved\"} \\/", "fails": "Settles" },
+    { "name": "the worker forgets the key", "in": "cloudflare/worker.ts", "find": "id TEXT NOT NULL UNIQUE", "replace": "id TEXT NOT NULL", "fails": "bridge" },
+    { "name": "a load clears every row that is not saving", "in": "src/main.ts", "find": "p.phase._tag === \"Saving\" || !notes.some((n) => n.id === p.requestId))", "replace": "p.phase._tag === \"Saving\")", "fails": "bridge" },
+    { "name": "ticks stack up loads", "in": "src/main.ts", "find": "AsyncData.revalidateOrLoad(model.notes), {", "replace": "Option.some(Option.getOrElse(AsyncData.revalidateOrLoad(model.notes), () => model.notes)), {", "fails": "bridge" },
+    { "name": "each automatic retry sends a new key", "in": "src/commands.ts", "find": "bodyJsonUnsafe({ id: requestId, text })", "replace": "bodyJsonUnsafe({ id: crypto.randomUUID(), text })", "fails": "bridge" },
+    { "name": "any reply counts as saved", "in": "src/commands.ts", "find": "times: 3 }),\n        HttpClient.filterStatusOk", "replace": "times: 3 })", "fails": "bridge" }
+  ]
+}

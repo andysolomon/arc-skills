@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Prints every surface a user can touch, one per line, read from the app's source.
+# map.mjs check compares this list with the map. Run from the repository root.
+set -euo pipefail
+
+src="src/main.ts" worker="cloudflare/worker.ts"
+
+test -f index.html && echo "page /"
+# Controls, by role and accessible name.
+grep -oE 'h\.form\(\[[^]]*h\.AriaLabel\("[^"]+"\)' "$src" | sed -E 's/.*AriaLabel\("([^"]+)"\).*/form \1/'
+grep -oE 'h\.section\(\[h\.AriaLabel\("[^"]+"\)' "$src" | sed -E 's/.*AriaLabel\("([^"]+)"\).*/region \1/'
+grep -oE 'h\.label\(\[h\.For\("[^"]+"\)\], \["[^"]+"\]' "$src" | sed -E 's/.*\["([^"]+)"\]$/textbox \1/'
+grep -oE 'h\.button\(.*\["[^"]+"\]\)' "$src" | sed -E 's/.*\["([^"]+)"\]\)$/button \1/'
+grep -oE 'h\.a\(.*\["[^"]+"\]\)' "$src" | sed -E 's/.*\["([^"]+)"\]\)$/link \1/' || true
+grep -q 'h\.Role("status")' "$src" && echo "status"
+# API: each method the Worker handles on each path it answers.
+path="$(grep -oE 'pathname !== "[^"]+"' "$worker" | sed -E 's/.*"([^"]+)"/\1/')"
+grep -oE 'request\.method [!=]== "[A-Z]+"' "$worker" | sed -E "s|.*\"([A-Z]+)\"|api \1 $path|"
+# Commands that produce something a person opens.
+grep -oE '"static":' package.json | sed -E 's/"(.*)":/script \1/' || true
