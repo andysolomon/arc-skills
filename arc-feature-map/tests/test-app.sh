@@ -49,6 +49,12 @@ JS
 git add -A; git commit -qm base
 step "setup" 0 "playwright-core@" app setup
 app start > /dev/null
+# A command stopped while Chromium starts leaves it starting, and the next command waits for it.
+# It also takes the first start, which is slow on a new machine, out of the timed open below.
+app open > /dev/null 2>&1 & opener=$!
+until ls .verify/sessions/*/browser.log > /dev/null 2>&1 || ! kill -0 $opener 2> /dev/null; do sleep 0.02; done
+kill -9 $opener 2> /dev/null; wait $opener 2> /dev/null
+step "a command stopped while the browser starts does not break the next" 0 "page 1" app open
 step "a page that links to the outside opens at once, with nothing sent there" 0 "page 1" timeout 10 app open
 step "a field that holds what was typed" 0 'typed "Ada"' app aria-fill --accessible-name Full --text Ada
 step "a field that drops part of it is FAIL" 1 'the field holds "Ada", not "Adam"' app aria-fill --accessible-name Name --text Adam

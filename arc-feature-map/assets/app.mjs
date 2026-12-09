@@ -193,8 +193,9 @@ async function browser(state) {
     rmSync(portFile, { force: true });
     const sandbox = process.getuid?.() === 0 || process.env.CI ? ['--no-sandbox'] : [];
     launch(state, 'browser', [chromePath(), ...(state.headed ? HEADED : ['--headless=new', '--hide-scrollbars']), '--remote-debugging-port=0', `--user-data-dir=${join(dir, 'profile')}`, '--no-first-run', '--no-default-browser-check', '--disable-infobars', '--window-size=1280,800', ...(config.network ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost']), ...sandbox, ...(config.chromeArgs ?? []), 'about:blank']);
-    await until('the browser did not start', 20000, () => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'));
   }
+  // Also when an earlier command launched it and was stopped before it was ready: a first start on a new machine can take over 10 s.
+  if (!config.cdp) await until('the browser did not start', 30000, () => existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n'));
   if (!alive(state.processes[WATCHER])) launch(state, WATCHER, [process.execPath, fileURLToPath(import.meta.url), WATCHER], { env: { APP_SESSION: session, APP_ROOT: root, APP_OUT: out } });
   return driver().connectOverCDP(endpointOf(state));
 }
