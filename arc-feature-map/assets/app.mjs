@@ -212,7 +212,13 @@ async function withPage(state, opts, use) {
 const WATCHER = 'page-watcher';
 const watchFile = join(dir, 'watch.jsonl'), doneFile = join(dir, 'commands.jsonl');
 const lines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const watched = (target) => until('the page watcher did not see the page', 10000, () => lines(watchFile).some((l) => l.kind === 'page' && l.target === target));
+async function watched(state, target) { // it loads Playwright and connects first, which a slow machine can take seconds over
+  try { await until('the page watcher did not see the page', 30000, () => lines(watchFile).some((l) => l.kind === 'page' && l.target === target)); } catch (error) {
+    const log = join(dir, `${WATCHER}.log`);
+    error.message += `; it is ${alive(state.processes[WATCHER]) ? 'running' : 'not running'}${existsSync(log) ? `, and its log ends:\n${readFileSync(log, 'utf8').slice(-1500)}` : ''}`;
+    throw error;
+  }
+}
 async function watch() {
   const state = running();
   const say = (kind, more = {}) => { if (existsSync(dir)) appendFileSync(watchFile, `${JSON.stringify({ kind, at: Date.now(), ...more })}\n`); };
@@ -236,8 +242,8 @@ async function watch() {
   const b = await driver().connectOverCDP(endpoint);
   const [c] = b.contexts(); // pages opened later arrive here too, also those of another person
   c.on('page', take);
+  for (const p of c.pages()) await take(p); // before the trace starts, so that a command waiting for its page is not kept waiting
   if (state.trace) await c.tracing.start({ screenshots: true, snapshots: false });
-  for (const p of c.pages()) await take(p);
   let told = 0, open = false;
   const finish = async (code) => {
     if (open) await c.tracing.groupEnd().catch(() => {});
@@ -418,7 +424,7 @@ const commands = {
         }
         save(state);
       }
-      await watched(state.pages[opts.new ? state.pages.length - 1 : number(opts, 'page', 1) - 1]);
+      await watched(state, state.pages[opts.new ? state.pages.length - 1 : number(opts, 'page', 1) - 1]);
       await act(opts, `open ${url}`, async () => { await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 }); });
       if (config.ready) await act(opts, 'the page did not become usable', ({ timeout }) => p.getByRole(config.ready.role, { name: config.ready.name, exact: true }).first().waitFor({ timeout }));
       if (process.env.APP_OUT && !existsSync(join(out, 'before.png'))) await capture(p, 'before');
