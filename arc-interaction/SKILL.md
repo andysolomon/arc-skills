@@ -1,6 +1,7 @@
 ---
 name: arc-interaction
-description: Builds the gestures CSS keyframes cannot do in a Foldkit app - a drag or swipe that carries its velocity, a layout move where neighbours travel to their new places, and a spring the user can interrupt - with Motion's plain animate() inside a Foldkit Mount, a labelled button for every gesture, and a real-browser test. Use when asked for swipe to dismiss, drag, reorder, rows that slide into place when a list changes, a spring that can be caught mid-flight, or an empty-state figure, in an app built on arc-web-production. Not for hovers, fades and entrances (plain CSS, arc-web-production), scroll-driven animation, text effects, decoration, live connections (arc-realtime) or 3D scenes (arc-3d).
+description: Adds swipes, springs and layout moves to a Foldkit app.
+disable-model-invocation: true
 ---
 
 # Interaction
@@ -10,6 +11,10 @@ This skill builds level 3 of `arc-design`'s pyramid. It starts from `arc-web-pro
 Level 3 exists for three cases CSS can't do: a drag or swipe that carries its velocity, a layout move, and a spring the user can interrupt. Everything else stays CSS on the timing tokens, which is level 2.
 
 It is not for decoration: no scroll-driven animation, no text effects, no hover springs, no animation that shows no state change.
+
+**Not for:** hovers, fades and entrances (plain CSS, `arc-web-production`), live connections (`arc-realtime`) or 3D scenes (`arc-3d`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-scale
-description: Sizes a Salesforce integration design for volume, latency, and concurrency, and plans large data loads, purges, and extracts. It checks each flow's records, payload, peak rate, and simultaneous users against platform limits, then keeps the chosen mechanism or switches it, such as a synchronous callout to a Continuation, REST to Bulk API 2.0, or a copy to Salesforce Connect. For millions of records it plans data skew fixes, sharing deferral, automation bypass, hard delete, and Bulk API 2.0 extracts. Use when asked whether a design will scale, how many users or records it can take, why an integration hits concurrency, timeout, or API limits, or how to load, purge, or extract millions of records. Not for choosing the pattern or API in the first place (arc-sf-integration-pattern). Not for retries, replay, and recovery (arc-sf-integration-error-handling) or alerts on usage (arc-sf-integration-monitoring). Not for writing the Apex, flows, or load scripts (arc-salesforce-engineering, platform-data-manage).
+description: Sizes a Salesforce integration and its data loads.
+disable-model-invocation: true
 ---
 
 # Salesforce integration scale
 
 Take an integration design and its numbers, and say whether each flow fits the platform at peak. For each flow the skill keeps the mechanism or names the switch, plans any large load, purge, or extract, and ends with a build list. It decides. It writes no Apex, Flow, or metadata.
+
+**Not for:** choosing the pattern or API in the first place (`arc-sf-integration-pattern`), retries, replay and recovery (`arc-sf-integration-error-handling`), alerts on usage (`arc-sf-integration-monitoring`), or writing the Apex, flows or load scripts (`arc-salesforce-engineering`, platform-data-manage).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

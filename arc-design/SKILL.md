@@ -1,6 +1,7 @@
 ---
 name: arc-design
-description: The shared design rules above the arc response and build skills. Picks the level and the layer skill for a request (page, app, interaction, realtime, 3D, Salesforce, system architecture), holds the one look every layer uses - colour tokens, type, motion timings, taste rules - and names the makers and reviews. Use when asked to design, restyle or polish a page or app, to choose between a page, a prototype and an app, to place a gesture, live-connection, 3D or film request, or when a layer skill says to load it. Holds no components or app code of its own.
+description: Sets the look of a page or app and picks the skill that builds it.
+disable-model-invocation: true
 ---
 
 # Design
@@ -25,6 +26,8 @@ Two layer skills sit beside the levels:
 | `arc-salesforce-engineering` | Screens and configuration inside a Salesforce org: LWC, Apex, metadata. A host, not a level: its screens take the host exception. |
 
 A tool that outputs a file is a maker, not a level: a diagram, an illustration, a still, a figure, a film, a 3D asset. Any level may embed or link the file. [makers.md](makers.md) lists the makers and how each takes the look. [film.md](film.md) holds the rules for a film.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

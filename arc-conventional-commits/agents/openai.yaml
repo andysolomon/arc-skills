@@ -1,0 +1,4 @@
+interface:
+  display_name: "Conventional Commits"
+policy:
+  allow_implicit_invocation: false

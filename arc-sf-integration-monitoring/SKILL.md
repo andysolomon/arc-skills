@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-monitoring
-description: Decides what to watch and alert on for a Salesforce integration. It maps each need to an Event Monitoring event type and its fields, then picks how the data arrives, as an Event Log File, an Event Log Object, a stored or streamed Real-Time Event, or a notify-only transaction security policy. It also covers Event Manager, lightning/logger, license and retention, and the alert or report to build. Use when asked how to report on API errors, slow inbound requests, Bulk API 2.0 job failures, callout failures, Salesforce Connect usage, or integration user logins, which event type holds a field, whether an event can be streamed, stored, or used in a policy, or how to get alerted about an integration. Not for the pattern or API (arc-sf-integration-pattern), OAuth and credentials (arc-sf-integration-auth), blocking threats or hardening the integration user (arc-sf-integration-security), retries and escalation inside a flow (arc-sf-integration-error-handling), or reading one debug log (platform-apex-logs-debug).
+description: Plans monitoring for a Salesforce integration.
+disable-model-invocation: true
 ---
 
 # Salesforce integration monitoring
 
 Turn "tell us when this integration misbehaves" into one decision per monitoring need: the event type and fields that hold the signal, how the data arrives, the alert or report, and a build list. This skill observes. It writes no Apex, metadata, or exporter code, and it leaves blocking and hardening to `arc-sf-integration-security`.
+
+**Not for:** the pattern or API (`arc-sf-integration-pattern`), OAuth and credentials (`arc-sf-integration-auth`), blocking threats or hardening the integration user (`arc-sf-integration-security`), retries and escalation inside a flow (`arc-sf-integration-error-handling`), or reading one debug log (platform-apex-logs-debug).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

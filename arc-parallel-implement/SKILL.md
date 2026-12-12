@@ -1,6 +1,7 @@
 ---
 name: arc-parallel-implement
-description: "Implements multiple planned user stories in parallel with isolated worktrees, using Arc Pi native subagents. Each accepted story gets its own branch, commit, and PR."
+description: Implements several planned stories at once.
+disable-model-invocation: true
 ---
 
 # Parallel Story Implementation
@@ -19,31 +20,18 @@ Accept the planned story or issue references plus an optional requested ship mod
 - `--ship auto` — enable auto-merge only when the caller explicitly requests it.
 - `--ship merge` — merge only when the caller explicitly requests it.
 
-Carry the requested mode into every story contract. Do not let an implementation
-child choose or execute it.
+Carry the requested mode into every story contract.
 
-## When to Use
+## Before you start
 
-- The user asks to implement multiple issues or planned stories.
-- Each story has a plan and acceptance criteria.
-- File ownership is independent enough for concurrent work.
+- Use `arc-work-issue` for one story. Run dependent or heavily overlapping
+  stories one after the other.
+- If a story has no plan, use `arc-planning-work` first.
+- Check that the main checkout is clean, and run its baseline tests.
 
-Use `arc-work-issue` for one story. Run dependent or heavily overlapping stories
-sequentially.
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
-## Prerequisites
-
-1. **Plans exist.** Collect each issue number, `W-XXXXXX` ID, title, complete
-   plan, acceptance criteria, target files, and verification commands. If a plan
-   is missing, use `arc-planning-work` first.
-2. **Stories are independent.** Build a file map. Assign minor shared-file
-   changes to one story and record the dependency; serialize heavy overlap.
-3. **Baseline is known.** Confirm the main checkout is clean enough to create
-   worktrees and run the repository's baseline tests.
-4. **Branches are fixed.** Default to `feat/W-XXXXXX-<short-description>` and
-   preserve the repository's established convention when it differs.
-
-## Workflow
+## Steps
 
 ### Step 0: Runtime Capability Preflight
 
@@ -101,7 +89,10 @@ stopped with its missing capabilities.
 
 ### Step 1: Gather and Partition
 
-Fetch each issue body and comments, then build the story/file map:
+Fetch each issue body and comments, then build the story/file map. Give a minor
+shared-file change to one story and record the dependency; serialize heavy
+overlap. Branches default to `feat/W-XXXXXX-<short-description>`, or the
+repository's own convention.
 
 ```bash
 gh issue view <number> --json title,body,labels
@@ -118,8 +109,6 @@ Load the [worktree rules](../arc-work-issue/WORKTREE.md) used by
 repo-local worktree per story before launching any write-capable child. Use
 `.arc/worktrees/<story-slug>` so Arc Pi can resolve each child `cwd` inside the
 current project; the worktree rules also add that path to `.git/info/exclude`.
-Reach this step only after the runtime preflight succeeds; an unavailable
-runtime must never reach worktree or exclude setup.
 Treat each returned path as that story's sole directory for reads, edits, and
 tests.
 
@@ -142,9 +131,7 @@ Launch independent stories in parallel only within the native runtime's bounds. 
 7. required report: changed files, tests added, command results, risks, and
    blockers.
 
-On Arc Pi, pass the corresponding repo-local path as the relative `cwd`, record
-the returned `arc-sub-...` ID, and keep active children at four or fewer. Do
-not run two write-capable workers against the same checkout.
+Never run two write-capable workers against the same checkout.
 
 Completion criterion: every child returns scoped changes and verification
 evidence from its assigned worktree, or a concrete blocker.
@@ -206,13 +193,6 @@ report their worktree paths, branches, and PR URLs or blockers.
 ## Rules
 
 - Preserve one `W-XXXXXX` story, branch, commit, and PR per accepted worktree.
-- Never implement in the main checkout or share a writable worktree between
-  concurrent workers.
-- Keep Arc Pi child `cwd` values inside existing repo-local `.arc/worktrees`
-  directories; never use a sibling escape or another story's path.
 - Stage only story-owned files; never use `git add .`.
-- The parent owns planning, route choice, judgment, acceptance, review, and
-  shipping approval; children only edit and verify within scope.
-- Use at most four active native children and batch larger sets; wait and inspect
-  each wave before starting another.
-- Keep dependent or heavily overlapping stories sequential.
+- Children never ship. They edit and verify within scope; the parent plans,
+  accepts, reviews, and ships.

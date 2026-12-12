@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-security
-description: Decides how to harden a Salesforce integration after its pattern and auth are chosen. Covers the integration user and its least-privilege permission sets, login IP ranges, login hours, session settings, Private Connect, transport and message integrity including the WS-Security gap in Apex callouts, secret storage, which tools carry Shield-encrypted data, event bus encryption, and data classification. Use when asked to lock down an integration user, restrict where or when it logs in, meet a firewall, private network or WS-Security rule, store an API key or packaged secret, check whether Change Data Capture or Salesforce Connect works with encrypted fields, or classify integration data for GDPR, HIPAA or PCI. Not for OAuth flows, client apps, credential protocols, SSO or certificates (arc-sf-integration-auth), the pattern (arc-sf-integration-pattern), or alerts (arc-sf-integration-monitoring). Not for building (arc-salesforce-engineering, platform-permission-set-generate, platform-encryption-configure).
+description: Plans security for a Salesforce integration.
+disable-model-invocation: true
 ---
 
 # Salesforce integration security
 
 A secure integration user reaches only the data it needs, from known places, over a protected channel. Nobody can read its secrets back. This skill hardens each leg after `arc-sf-integration-pattern` and `arc-sf-integration-auth` have decided it. It records each control, the reason for it, and the skill that builds it. It writes no metadata and doesn't change the auth choices.
+
+**Not for:** OAuth flows, client apps, credential protocols, SSO or certificates (`arc-sf-integration-auth`), the pattern (`arc-sf-integration-pattern`), alerts (`arc-sf-integration-monitoring`), or building (`arc-salesforce-engineering`, platform-permission-set-generate, platform-encryption-configure).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

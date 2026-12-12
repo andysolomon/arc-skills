@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-architecture
-description: Designs a whole Salesforce integration by running the arc-sf-integration decision skills in order and joining their results into one design document. It runs requirements, then pattern, then auth, then security, scale, error-handling, and monitoring as the integration needs them. It goes back to an earlier skill when a later one changes its answer, and it merges every build list into one. Use when asked to design, architect, plan, or review a Salesforce integration end to end, or when one request spans several of those decisions, such as connecting Salesforce to an ERP with auth, volumes, and failure handling. Not for a single decision, such as only the OAuth flow or only the pattern (run that sibling skill directly). Not for building the design (arc-salesforce-engineering, the sf-skills integration plugin, arc-sf-jwt-bearer).
+description: Designs a Salesforce integration end to end.
+disable-model-invocation: true
 ---
 
 # Salesforce integration architecture
 
 Run the decision skills for one integration in the right order and keep their answers consistent. Each sibling skill owns its decision, its tables, and its limits. This skill decides only which siblings run, in what order, and when to go back. It ends with one design document and one build list.
+
+**Not for:** a single decision, such as only the OAuth flow or only the pattern (the sibling skill for it), or building the design (`arc-salesforce-engineering`, the sf-skills integration plugin, `arc-sf-jwt-bearer`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

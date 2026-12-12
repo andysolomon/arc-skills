@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../bin" && pwd -P)/run.sh"
 FIXTURE_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/fixtures" && pwd -P)"
-DOC_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)/SKILL.md"
+DOC_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ORIGINAL_PATH="$PATH"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/arc-git-pr-check-test.XXXXXX")"
 CASE_ROOT=""
@@ -109,7 +109,7 @@ test_requires_merge_mode() {
 test_documentation_describes_update_main() {
   local documentation
 
-  documentation="$(<"$DOC_PATH")"
+  documentation="$(cat "$DOC_DIR/SKILL.md" "$DOC_DIR/UPDATE_MAIN.md")"
   assert_contains "$documentation" "--update-main"
   assert_contains "$documentation" 'only with `--ship merge`'
   assert_contains "$documentation" "git merge --ff-only"

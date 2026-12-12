@@ -1,12 +1,15 @@
 ---
 name: arc-planning-work
-description: Implementation planning for existing tracked work items. Use when asked to plan an existing GitHub issue, Agile Accelerator story, or PRD before coding begins. Produces ordered tasks, file-level changes, test strategy, acceptance-criteria mapping, and synchronized docs/<ID>-IMPLEMENTATION_PLAN.md plus docs/<ID>-progress.txt artifacts. Do not use to create new user-story backlogs.
+description: Plans an existing issue before coding.
+disable-model-invocation: true
 ---
 # Arc Planning Work
 
 Create implementation plans before coding. The leading word is **read-before-plan**: inspect the work item and relevant code before proposing tasks.
 
 For the shared plan template, load [PLAN_FORMAT.md](PLAN_FORMAT.md). For destination-specific commands, load [GITHUB_MODE.md](GITHUB_MODE.md), [AGILE_ACCELERATOR_MODE.md](AGILE_ACCELERATOR_MODE.md), or [PRD_MODE.md](PRD_MODE.md) after mode detection. For synchronized `docs/` plan and progress artifacts, follow `arc-implementation-plan-progress/references/output-contract.md`.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

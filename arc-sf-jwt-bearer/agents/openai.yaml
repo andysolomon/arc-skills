@@ -1,0 +1,4 @@
+interface:
+  display_name: "Salesforce JWT Bearer"
+policy:
+  allow_implicit_invocation: false

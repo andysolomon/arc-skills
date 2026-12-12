@@ -1,6 +1,7 @@
 ---
 name: arc-sf-docs-fetch
-description: Downloads current Salesforce documentation into a local cache an agent can grep, through the T3 Code preview browser, because developer.salesforce.com and help.salesforce.com answer curl and web-fetch tools with HTTP 403. It reads the llms.txt indexes, fetches developer pages as Markdown one at a time, reads JavaScript-rendered help articles through a same-origin iframe, saves them as browser downloads in batches, and unpacks the batches into files. Use when an agent needs to read or verify facts against Salesforce developer guides, API references, limits, release notes or help articles, or when a fetch of a Salesforce docs URL returns 403. Not for Salesforce org data or metadata (sf CLI, arc-salesforce-engineering), or for docs on hosts that a plain fetch can read.
+description: Downloads Salesforce docs for local search.
+disable-model-invocation: true
 ---
 
 # Salesforce docs fetch
@@ -8,6 +9,10 @@ description: Downloads current Salesforce documentation into a local cache an ag
 developer.salesforce.com and help.salesforce.com sit behind a CDN that returns HTTP 403 to curl and to web-fetch tools, so those tools can't read them. A real browser can. This skill drives the T3 Code preview browser to fetch pages from inside a tab on the docs host, saves them as downloads, and unpacks them into a cache on disk. The cache is for reading and checking facts. Paraphrase what you take from it, because the text is Salesforce's.
 
 The tools are T3 Code's: `preview_open`, `preview_evaluate`, `preview_navigate` and `t3_preview_close`. Load them with tool search. Without them, stop and tell the user this skill needs the T3 preview browser.
+
+**Not for:** Salesforce org data or metadata (the sf CLI, `arc-salesforce-engineering`), or docs on hosts that a plain fetch can read.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

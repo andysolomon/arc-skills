@@ -1,16 +1,12 @@
 ---
 name: arc-webgl-performance
-description: >
-  Profile and improve performance in browser applications with Three.js,
-  WebGL, Canvas, or other continuously rendered 3D scenes. Use when adding or
-  debugging scene construction, shader/material warmup, procedural generation,
-  texture baking, orbit or camera transitions, animation loops, visibility and
-  pause behavior, or performance budgets and CI benchmarks.
+description: Speeds up WebGL and Three.js scenes.
+disable-model-invocation: true
 ---
 
 # 3D Web Performance
 
-Use this skill to make rendering performance an acceptance criterion. Preserve
+Make rendering performance an acceptance criterion. Preserve
 visual behavior while reducing main-thread work, GPU-driver stalls, shader
 topology, texture uploads, and unnecessary steady-state rendering.
 
@@ -36,7 +32,7 @@ topology, texture uploads, and unnecessary steady-state rendering.
   frames. Avoid compositor-heavy effects such as backdrop blur over a live
   canvas.
 
-## Required workflow
+## Steps
 
 ### 1. Define the measured interaction
 
@@ -50,9 +46,14 @@ machine, viewport, device scale factor, CPU throttle, scene contents, and
 browser launch mode constant. Use medians, but retain individual samples so
 driver and shared-runner variance is visible.
 
+Completion: the transition and metric windows are named, and the baseline has
+repeated samples with their environment.
+
 ### 2. Attribute before optimizing
 
-Instrument the suspected path with `performance.mark`/`performance.measure`
+Read [references/diagnostic-playbook.md](references/diagnostic-playbook.md) for
+measurement fields, attribution patterns and Three.js resource lifecycles. Then
+instrument the suspected path with `performance.mark`/`performance.measure`
 around distinct phases:
 
 - state regeneration and scene construction;
@@ -67,6 +68,9 @@ starts to the phase measures. A long task beginning at first render after
 `compileAsync` readiness is evidence for first-presentation browser/driver
 work, not proof that JavaScript shader kickoff is the culprit. Do not rename a
 metric “startup” unless its window is page startup.
+
+Completion: each long task is matched to a measured phase, or listed as
+unexplained.
 
 ### 3. Reduce the highest-confidence cost
 
@@ -89,6 +93,9 @@ Do not hide work from the benchmark by moving it to page startup or by
 weakening budgets. If idle prewarming is chosen, measure its startup and idle
 cost as a separate acceptance criterion.
 
+Completion: the change targets the cost step 2 measured, and the budgets are
+no looser than before.
+
 ### 4. Verify behavior and resource ownership
 
 Run the project's typecheck, lint, unit tests, build, bundle-size checks, and
@@ -106,6 +113,9 @@ Run a one-sample smoke benchmark during iteration and a three-run median before
 handoff. Compare before/after on the same environment. Treat a result as
 unproven when the run-to-run spread is larger than the apparent improvement.
 
+Completion: every check above has a result, and the before and after medians
+are reported with their spread.
+
 ### 5. Keep guardrails with the feature
 
 Store enforceable limits in the project’s performance-budget source of truth.
@@ -120,7 +130,5 @@ performance results with the measured decision. Record both improvements and
 limits: a lower program count with an unchanged noisy long task is useful
 evidence, not permission to claim a complete fix.
 
-## Reference playbook
-
-For detailed attribution patterns, benchmark field suggestions, and Three.js
-resource-lifecycle examples, read [diagnostic-playbook.md](references/diagnostic-playbook.md).
+Completion: the budget file holds the new limits, and the results log states the
+decision with what did not improve.

@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-requirements
-description: Captures the requirements for a Salesforce integration before design. It inventories systems and flows and labels each existing flow with its pattern, writes functional and measurable non-functional requirements per flow, records system and process constraints with fallbacks, captures growth, regulatory, and data-residency needs, and audits an existing landscape for the component that causes a symptom. Its record is the input to the pattern, security, and scale skills. Use when asked to gather integration requirements, map or label an existing integration landscape, list what constrains an integration, plan for acquisitions, GDPR, or data residency, or find which integration component causes bad data, unexpected records, or leaked access. Not for choosing a new flow's pattern or mechanism (arc-sf-integration-pattern), auth (arc-sf-integration-auth), hardening or data classification (arc-sf-integration-security), sizing loads (arc-sf-integration-scale), or building a fix (arc-salesforce-engineering).
+description: Gathers requirements for a Salesforce integration.
+disable-model-invocation: true
 ---
 
 # Salesforce integration requirements
 
 Turn a business need or an existing landscape into one requirements record. The record lists the systems and every flow with its direction and trigger. It says what each flow must do and how well, as measurable targets. It names the constraints that rule options out and the regulatory needs. The pattern, security, and scale skills take this record as input. This skill decides no pattern for a new flow and builds nothing.
+
+**Not for:** choosing a new flow's pattern or mechanism (`arc-sf-integration-pattern`), auth (`arc-sf-integration-auth`), hardening or data classification (`arc-sf-integration-security`), sizing loads (`arc-sf-integration-scale`), or building a fix (`arc-salesforce-engineering`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

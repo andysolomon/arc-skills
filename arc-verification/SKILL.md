@@ -1,6 +1,7 @@
 ---
 name: arc-verification
-description: Picks the mix of checks that a change or a repo needs before its code can be trusted, agent-written code above all - from unit, property, mutation, contract and formal checks before production to canaries, flags, shadowing, tracing and chaos in it. Takes a read-only inventory of what the repo already runs, matches each risk to a check that can see it, proves each check can fail, and names what stays unproven. Use when asked how to test or verify a change, what testing a repo is missing, for a test strategy or release plan, or whether agent-generated code can be trusted or shipped. Not for driving the app (arc-feature-map), writing a model or proof (arc-formal-verification), reviewing one pull request (arc-pr-review-loop), or testing an agent skill (arc-creating-evals).
+description: Picks the tests a change needs.
+disable-model-invocation: true
 ---
 
 # Verification
@@ -16,6 +17,10 @@ Three rules make a check count:
 3. **The author of the code did not also decide what is right.** Expected values come from the request, the spec, another implementation, a law that must hold, or a person. A test that an agent wrote by reading its own code repeats the code's mistakes.
 
 `<skill-dir>` is this skill's folder.
+
+**Not for:** driving the app (`arc-feature-map`), writing a model or proof (`arc-formal-verification`), reviewing one pull request (`arc-pr-review-loop`), or testing an agent skill (`arc-creating-evals`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Pick the mode
 

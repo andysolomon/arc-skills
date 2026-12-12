@@ -1,0 +1,4 @@
+interface:
+  display_name: "Salesforce Integration Auth"
+policy:
+  allow_implicit_invocation: false

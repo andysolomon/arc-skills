@@ -1,6 +1,7 @@
 ---
 name: arc-feature-map
-description: Builds, uses and audits runtime verification for an app - a feature map (a sitemap of every feature that says what exists, how users reach it and what proves it works) plus an `app` CLI that drives the real app (aria-click, snapshot, screenshot, expect) - so an agent can check its own work and keep evidence. Use when asked for a feature map, a feature sitemap or inventory, runtime verification, a CLI for an agent to drive an app, or a verification skill for an app; to prove a change works in the running app; to find which features a change touches; or to bring a stale map back in line. Not for unit tests or CI setup, model checking or proofs (arc-formal-verification), a map of code or architecture (arc-system-architecture), a marketing sitemap or sitemap.xml, or finding the cause of one bug (arc-bug-finder).
+description: Maps an app's features and tests them in the running app.
+disable-model-invocation: true
 ---
 
 # Feature map
@@ -15,6 +16,10 @@ The map is written in the CLI's commands, so it can be run as it stands, and the
 A **path** is `<feature>/<sub-feature>@<entry-point>`. Paths are the unit of everything: one bullet of `app` commands drives one, one folder of evidence proves one, one line reports one.
 
 `<skill-dir>` is this skill's folder. [example/](example/) is a finished verify skill for a small web app. Read it once before building: copy its shape, not its selectors.
+
+**Not for:** unit tests or CI setup, model checking or proofs (`arc-formal-verification`), a map of code or architecture (`arc-system-architecture`), a marketing sitemap or sitemap.xml, or finding the cause of one bug (`arc-bug-finder`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Pick the mode
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Schedule"
+policy:
+  allow_implicit_invocation: false

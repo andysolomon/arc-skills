@@ -1,6 +1,7 @@
 ---
 name: arc-contract-review
-description: Contract review for legal agreements, NDAs, employment terms, SaaS/MSA terms, payment agreements, finder/broker agreements, and M&A documents. Use when analyzing contract risk, extracting key terms, suggesting redlines, or preparing negotiation priorities. Informational only, not legal advice.
+description: Reviews a contract for risk. Not legal advice.
+disable-model-invocation: true
 version: 3.0.0
 ---
 # Arc Contract Review

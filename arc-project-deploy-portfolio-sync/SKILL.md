@@ -1,6 +1,7 @@
 ---
 name: arc-project-deploy-portfolio-sync
-description: Vercel deploy plus andrewsolomon.dev portfolio sync. Use when a finished project should be deployed, added or updated as a portfolio case study, linked from the homepage, and verified end-to-end. Do not use for generic Vercel troubleshooting or portfolio copywriting alone.
+description: Deploys a project and adds it to andrewsolomon.dev.
+disable-model-invocation: true
 metadata:
   short-description: Deploy app and sync portfolio entry
 ---

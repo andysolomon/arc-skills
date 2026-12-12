@@ -1,6 +1,7 @@
 ---
 name: arc-formal-verification
-description: Builds, runs and audits formal verification for a repo - claims that a tool checks over every case, tied to the real code. TLA+ models a state machine and checks its rules over every order of events; Lean proves a statement about code for every input; each claim has a bridge that runs the real code beside the model, breaks that must be caught, and stated limits. Use when asked for formal verification, a TLA+ model, a Lean proof, model checking, or to prove that a protocol, retry, lock, queue, state machine or calculation can't go wrong; to check whether a change breaks a claim; or to bring stale claims back in line. Not for driving the running app (arc-feature-map), ordinary unit tests, finding the cause of one bug (arc-bug-finder), or drawing a state machine.
+description: Proves rules about code with TLA+ and Lean.
+disable-model-invocation: true
 ---
 
 # Formal verification
@@ -15,6 +16,10 @@ The unit is a **claim**: one promise in a plain sentence, the harm if it breaks,
 A proof about a model says nothing about the code until something compares the two. The **bridge** runs the real code beside the model and fails when they differ. Without one, the tool reports the claim as `MODEL`, and so do you.
 
 `<skill-dir>` is this skill's folder. [example/](example/) is a finished formal skill for a small web app, with one TLA+ claim and one Lean claim. Read both claims before writing one: copy their shape, not their rules.
+
+**Not for:** driving the running app (`arc-feature-map`), ordinary unit tests, finding the cause of one bug (`arc-bug-finder`), or drawing a state machine.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Pick the mode
 

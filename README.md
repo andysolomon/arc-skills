@@ -4,7 +4,21 @@ Portable repository for ARC skills (`arc-*`) so they can be shared and installed
 
 ## Contents
 
-Each skill lives in its own directory and includes a `SKILL.md` entrypoint. Skills may also include an `evals/evals.json` suite consumable by [`arc-skill-eval`](https://github.com/andysolomon/arc-skill-eval). `bash scripts/evals-opencode-go/run.sh <skill-dir> [--runner <model>] [--judge <model>] [--case <id>]...` runs a suite on OpenCode Go models (default runner `glm-5.3`, judge `kimi-k3.1-pro`), with the key from `OPENCODE_API_KEY` or opencode's own login.
+Each skill lives in its own directory and includes a `SKILL.md` entrypoint. Skills may also include an `evals/evals.json` suite consumable by [`arc-skill-eval`](https://github.com/andysolomon/arc-skill-eval). `bash scripts/evals-opencode-go/run.sh <skill-dir> [--runner <model>] [--judge <model>] [--case <id>]...` runs a suite on OpenCode Go models (default runner `glm-5.3`, judge `kimi-k3.1-pro`), with the key from `OPENCODE_API_KEY` or opencode's own login. It runs from a staged copy that starts each case with `/skill:<name>`, because Pi leaves manual-only skills out of the prompt.
+
+## Starting a skill
+
+Every skill here is manual-only: it runs when you name it, never because a request looks like a match.
+
+| Harness | Start a skill | What keeps it manual |
+|---|---|---|
+| Claude Code | `/arc-work-issue #14`, also in the middle of a message | `disable-model-invocation: true` in `SKILL.md` |
+| Codex | `$arc-work-issue #14` | `policy.allow_implicit_invocation: false` in `agents/openai.yaml` |
+| Pi | `/skill:arc-work-issue #14` | `disable-model-invocation: true` in `SKILL.md` |
+
+Starting a skill is also the go-ahead for the skills its steps hand work to, so `/arc-work-issue` still commits and ships through `arc-conventional-commits` and `arc-git-pr-check`. The agent reads the next skill's `SKILL.md` from the folder beside it. A skill installed without its siblings can't hand off.
+
+`node scripts/check-skill-rules.mjs` runs in CI and fails on a skill that could start by itself, has a trigger-style description, hands off without the handoff line, has no completion criteria or evals, or reaches 200 lines. To let one skill start by itself, follow "Model-invoked" in [`arc-creating-skill/INVOCATION.md`](arc-creating-skill/INVOCATION.md).
 
 ## Skill pipeline
 
@@ -122,7 +136,7 @@ Each skill installs alone, so each skill keeps the limits it uses in its own `re
 
 `andrew-mode` sets how work is done: reply shape, autonomy limits, what counts as verified, context hygiene, and prose discipline. It governs behavior only. Every workflow step defers to the arc skill that owns it, so the mode skill never routes work and never ships it.
 
-It is user-invoked (`disable-model-invocation: true`), so it applies only when called by name. Invoke it alongside a pipeline skill rather than instead of one.
+Invoke it alongside a pipeline skill rather than instead of one.
 
 ## Install (recommended: skills CLI)
 
