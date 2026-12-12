@@ -2,14 +2,14 @@
 
 A theme changes how a page looks and nothing else. The Postplan contract, the figure plan, real data only, the motion rules, contrast and the 390px check hold under every theme, and every block in [components.html](components.html) works under every theme.
 
-Read this only when the user names a theme or describes one ("the paper look", "like the plan pages", "light, with the red accent", "explainer cards"). Otherwise the page keeps the default theme and you don't read further.
+Read this only when the user names a theme or describes one ("the paper look", "cream paper", "light, with the red accent", "explainer cards"). A plan is not a reason to pick one: plans are `arc` too. Otherwise the page keeps the default theme and you don't read further.
 
 ## The themes
 
 | Theme | Pick it when the user asks for | Looks like | Schemes | Start from |
 |---|---|---|---|---|
 | `arc` (default) | nothing in particular | `arc-design`'s look: black, one pink accent, Geist | dark first, light by the reader's setting | [template.html](template.html) |
-| `paper` | the paper look, the plan look, "like arc-plan-design", a printed or editorial page | cream paper, ink frames with square corners, one hard shadow, red for the one story and blue for done, Inter Tight headlines | light first, dark by the reader's setting or by a switch on the page | [template.html](template.html), then `apply-theme.mjs paper` |
+| `paper` | the paper look, cream paper, a printed or editorial page | cream paper, ink frames with square corners, one hard shadow, red for the one story and blue for done, Inter Tight headlines | light first, dark by the reader's setting or by a switch on the page | [template.html](template.html), then `apply-theme.mjs paper` |
 | `explainer` | the explainer-card look, a numbered series of concepts to post as images | white cards with crop marks, a condensed serif, one blue accent | light only | [explainer-card.html](explainer-card.html), by [explainer-cards.md](explainer-cards.md) |
 
 `explainer` is a card format as well as a look, so it keeps its own file and template. The rest of this file is about themes that sit on the ordinary template, which today is `paper`.
@@ -34,7 +34,7 @@ Read this only when the user names a theme or describes one ("the paper look", "
 
 ## Paper
 
-`themes/paper.css` holds it. It is `arc-plan-design`'s look ([look.md](../arc-plan-design/look.md) there), value for value: its slide tokens with the second accent, so a write-up and a plan page read as one family. `tests/test-themes.sh` fails if the two drift apart.
+`themes/paper.css` holds it. It is `arc-plan-design`'s `paper` theme ([look.md](../arc-plan-design/look.md) there), value for value: its slide tokens with the second accent, so a write-up and a plan page read as one family. `tests/test-themes.sh` fails if the two drift apart.
 
 - **Accent.** `--hi` is `--red-ink`, so the kit's one accent story (the winning bar, the key box, its route) is red. The headline's `<em>` uses the brighter `--red`, which passes only on large text. Red stays rare: one story per view.
 - **Status.** `PASS` and done are blue (`--ok` is `--blue`), `FAIL` is `--red-ink`, `WARN` is amber (`#8F5700` light, `#F0B54A` dark). Links are ink with an underline, not a colour.
