@@ -68,6 +68,11 @@ expect slide-snap 1 'scroll snapping' "$(slide slide-snap 's|</style>|html{scrol
 expect sheet-light-dark 1 'light only' "$(broken sheet-light-dark 's|--ink:#121211;|--ink:light-dark(#121211,#ECEAE3);|')"
 expect sheet-input 1 'the only input' "$(broken sheet-input 's|</main>|<input type="checkbox" id="flip"></main>|')"
 
+# installed skills are symlinks, and the lint must still run through one
+ln -s "$DIR" "$TMP/linked"
+out="$(node "$TMP/linked/scripts/lint.mjs" "$TMP/script.html" 2>&1)"; code=$?
+if [ "$code" = 1 ] && grep -qF '<script>' <<<"$out"; then ok "lint runs through a symlink"; else no "lint runs through a symlink (exit $code)" "$out"; fi
+
 # themes: the templates carry arc, and a theme swap is lossless in both directions
 for t in sheet board slides; do
   if grep -q '/\* theme: arc\.' "$DIR/$t.html"; then ok "template $t is in arc by default"; else no "template $t is in arc by default" "no arc marker"; fi
