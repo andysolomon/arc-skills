@@ -1,6 +1,6 @@
 # Themes
 
-A theme changes how a page looks and nothing else. The Postplan contract, the figure plan, real data only, the motion rules, contrast and the 390px check hold under every theme, and every block in [components.html](components.html) works under every theme.
+A theme changes how a page looks and nothing else. The lint and the layout check hold under every theme, and every block in [components.html](components.html) works under every theme.
 
 Read this only when the user names a theme or describes one ("the paper look", "cream paper", "light, with the red accent", "explainer cards"). A plan is not a reason to pick one: plans are `arc` too. Otherwise the page keeps the default theme and you don't read further.
 
@@ -16,7 +16,7 @@ Read this only when the user names a theme or describes one ("the paper look", "
 
 ## Put a theme on a page
 
-1. Copy [template.html](template.html) as step 4 says, then, before writing any CSS of your own:
+1. Copy [template.html](template.html), then, before writing any CSS of your own:
 
    ```sh
    node <skill-dir>/scripts/apply-theme.mjs paper <file.html>

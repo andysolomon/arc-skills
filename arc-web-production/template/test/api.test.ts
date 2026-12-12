@@ -3,6 +3,7 @@
  * both, each on a free port. Run: node test/api.test.ts
  */
 import { spawn, spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { createServer } from "node:net"
 
 const freePort = () => new Promise<number>((resolve) => {
@@ -12,7 +13,12 @@ const freePort = () => new Promise<number>((resolve) => {
   })
 })
 
+const sockets = /WebSocketPair|acceptWebSocket/.test(readFileSync(new URL("../cloudflare/worker.ts", import.meta.url), "utf8"))
 for (const script of ["mock-api.ts", "worker-node.ts"]) {
+  if (script === "worker-node.ts" && sockets) {
+    console.log("NOT_RUN api: Node can't run a Worker with WebSockets; run `npm run api:check` against `npm run cf:dev`")
+    continue
+  }
   const port = String(await freePort())
   const at = (name: string) => new URL(`../scripts/${name}`, import.meta.url).pathname
   const child = spawn(process.execPath, [at(script)], { env: { ...process.env, PORT: port }, stdio: ["ignore", "pipe", "inherit"] })

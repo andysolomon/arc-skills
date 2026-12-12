@@ -156,7 +156,6 @@ export function lint(html, file = 'page') {
   if (local) fail(`local path at line ${lineOf(html, html.indexOf(local[0]))}`);
 
   // Soft checks.
-  if (!/<!--\s*figure-plan/i.test(html)) warn('no figure-plan comment after <main>');
   if (!/<title>[^<]+<\/title>/i.test(html)) warn('missing <title>');
   if (!/name=["']viewport["']/i.test(html)) warn('missing viewport meta');
   if (!/<html[^>]*\blang=/i.test(html)) warn('missing lang on <html>');

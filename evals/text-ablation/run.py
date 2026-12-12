@@ -6,6 +6,8 @@
   run.py grade              probes, then the judge on blinded diffs and screenshots
   run.py audit              which instruction files each transcript opened, and any leak
   run.py report             the scorecard and what the pre-registered rule decides
+  run.py confirm            not part of the rule: 3 runs per task on the skills as they are in
+                            this checkout now, probes only, to see that what ships still works
 """
 import concurrent.futures as cf, json, os, random, re, shutil, statistics, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(os.path.dirname(HERE))
@@ -122,6 +124,24 @@ def grade():
     for j in js: probe(j)  # one at a time: the timing probes need a quiet machine
     with cf.ThreadPoolExecutor(4) as ex: list(ex.map(lambda a: judge(*a), [(j, k) for k in (1, 2) for j in js]))
 
+def confirm():
+    js = []
+    for task in TASKS:
+        d = f'{ROOT}/{task}/repo'  # a branch beside A, B and C, from the same base app or notes
+        git(d, 'checkout', '-q', 'main'); git(d, 'checkout', '-qB', 'S')
+        shutil.rmtree(f'{d}/.claude/skills')
+        for f in skill_files():
+            if os.path.exists(f'{REPO}/{f}'): dst = f'{d}/.claude/skills/{f}'; os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(f'{REPO}/{f}', dst)
+        git(d, 'add', '-A', '-f', '.'); git(d, 'commit', '-qm', 'start'); git(d, 'checkout', '-q', 'main')
+        js += [{'id': f'ship-{task}-{r}', 'task': task, 'cond': 'S', 'rep': r} for r in REPS]
+    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, js))
+    for j in js: probe(j)
+    rows = []
+    for j in js:
+        p = json.load(open(f'{ROOT}/probes/{j["id"]}.json')); res = [o for o in events(j['id']) if o.get('type') == 'result'][-1]
+        rows.append({**j, 'probes': p['earned'], 'missed': [r['id'] for r in p['results'] if r['earned'] < r['points']], 'cost_usd': round(res['total_cost_usd'], 2), 'minutes': round(res['duration_ms'] / 6e4, 1)}); print(rows[-1])
+    json.dump(rows, open(f'{OUT}/confirm.json', 'w'), indent=1)
+
 def events(rid):
     for l in open(f'{ROOT}/logs/{rid}.jsonl'):
         try: yield json.loads(l)
@@ -177,4 +197,4 @@ def report():
         for c in CONDS: print(t, c, 'median', med[c], sorted(r['total'] for r in rows if r['task'] == t and r['cond'] == c), 'cost', round(statistics.median(r['cost_usd'] for r in rows if r['task'] == t and r['cond'] == c), 2))
         print(t, '-> the rule keeps', keep)
 
-if __name__ == '__main__': {'prepare': prepare, 'run': run, 'grade': grade, 'audit': audit, 'report': report}[sys.argv[1]]()
+if __name__ == '__main__': {'prepare': prepare, 'run': run, 'grade': grade, 'audit': audit, 'report': report, 'confirm': confirm}[sys.argv[1]]()

@@ -2,7 +2,7 @@
 
 This is the `explainer` theme in [themes.md](themes.md). Because it is a card format as well as a look, it keeps its own template and does not use `apply-theme.mjs`.
 
-Read this only when the user asks for the explainer-card look, for "cards like the cognitive-biases carousel", or for a numbered series of concepts to post as images. In every other case a page keeps `arc-design`'s look. This file changes the look and nothing else: the Postplan contract, the figure plan, real data only, the motion rules and the 390px check all still apply.
+Read this only when the user asks for the explainer-card look, for "cards like the cognitive-biases carousel", or for a numbered series of concepts to post as images. In every other case a page keeps `arc-design`'s look. This file changes the look and nothing else: the lint and the layout check still apply.
 
 The look comes from a 15-card carousel by @theprasad_ ([post](https://x.com/theprasad_/status/2127245986846130425)). Its numbers are measured from the 2160x2700 originals and written as CSS px on a 1080x1350 card. Take the layout and the tokens. Never copy its wording, its figures or its MemoirsLab mark.
 
@@ -13,7 +13,7 @@ White paper with corner crop marks and a mono folio `[ 01 / 07 ]`. A rounded off
 ## Make it
 
 1. **Start from [explainer-card.html](explainer-card.html)**, not from `template.html`. It holds the token block, the card and the phone layout. Keep its tokens as they are, as `arc-design` asks of its own.
-2. **One card is one idea.** Its figure answers on its own, in the panel, as the hero of the figure plan. Use the same figure-plan comment and catalog as any page. Draw with the card's vocabulary: grey `--xc-mute` marks for everything, the past or what is ignored, `--xc-accent` for the part that matters, dashed accent outlines for what is hypothetical, 1 to 2px ink axes, and mono labels.
+2. **One card is one idea.** Its figure answers on its own, in the panel. Draw with the card's vocabulary: grey `--xc-mute` marks for everything, the past or what is ignored, `--xc-accent` for the part that matters, dashed accent outlines for what is hypothetical, 1 to 2px ink axes, and mono labels.
 3. **Fill the ladder in order:** `N.` + headline, kicker, lede (one sentence, two lines at most), body (one sentence per `<p>`, four to eight of them), the italic accent line, then the strip. With more than about six body lines, use the two-column body (`.cols`).
 4. **A series** is several cards on one page, one `<article class="card">` each, numbered in both the folio and the headline. It has no cover card. The kicker and the strip label stay the same phrase on every card.
 5. **Images for posting:** screenshot each card at 1080x1350 with `deviceScaleFactor: 2` on a machine that has the three fonts installed (see Fonts). That gives 2160x2700, the source's size.

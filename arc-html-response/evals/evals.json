@@ -383,35 +383,14 @@
       "sandbox": "just-bash"
     },
     {
-      "id": "figure-outside-the-kit-comes-from-the-catalog",
-      "description": "The figure plan explores diagram-design's full catalog: a cost bridge becomes a waterfall drawn by diagram-design, not kit bars.",
+      "id": "signed-steps-become-a-waterfall",
+      "description": "A cost bridge is drawn as a waterfall, not plain bars.",
       "prompt": "Our monthly infra bill went from $41.0k in June to $52.5k in September: +$7.2k for a new GPU pool, +$3.1k more egress, +$2.4k from raising log retention to 90 days, and -$1.2k from deleting stale snapshots. Explain where the money went and what to cut first. Save the page as bill/index.html in the current directory.",
-      "expected_output": "bill/index.html carries a figure plan comment whose hero line considered three or more catalog types from two or more groups and picked dd:waterfall; the hero figure is a waterfall SVG bridging $41.0k to $52.5k with the four signed steps, drawn in the kit's diagram shell, and the page passes lint.sh with no figure-plan warning.",
+      "expected_output": "bill/index.html leads with a waterfall SVG bridging $41.0k to $52.5k with the four signed steps, and the page passes lint.sh.",
       "assertions": [
         {
           "type": "file-exists",
           "path": "bill/index.html"
-        },
-        {
-          "type": "regex-match",
-          "pattern": "<!--\\s*figure-plan",
-          "target": {
-            "file": "bill/index.html"
-          }
-        },
-        {
-          "type": "regex-match",
-          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
-          "target": {
-            "file": "bill/index.html"
-          }
-        },
-        {
-          "type": "regex-match",
-          "pattern": "pick:\\s*dd:waterfall[^\\n]*\\|\\s*hero",
-          "target": {
-            "file": "bill/index.html"
-          }
         },
         {
           "type": "regex-match",
@@ -431,44 +410,22 @@
       "metadata": {
         "tags": [
           "figures",
-          "figure-catalog",
           "diagram-design",
           "golden-path"
         ],
         "difficulty": "medium",
-        "intent": "full-catalog-figure-choice"
+        "intent": "figure-fits-claim"
       }
     },
     {
-      "id": "root-cause-shortlist-includes-fishbone",
-      "description": "A root-cause write-up sends the figure plan into the catalog's causes group, not only to a list or a timeline.",
+      "id": "root-cause-shows-causes-converging",
+      "description": "A root-cause write-up draws its causes, not only a list or a timeline.",
       "prompt": "Write up why last night's checkout outage happened. A config push raised the database pool limit past what Postgres allows, the retry policy had no jitter so clients stormed the database, the pool-limit alert was muted during a migration last week, and the runbook still named the old failover host so recovery took 40 minutes. Save the page as outage/index.html in the current directory.",
-      "expected_output": "outage/index.html carries a figure plan whose shortlist for the cause claim includes dd:fishbone among three or more types from two or more groups; the hero figure shows the four causes converging on the outage, grouped by kind (change, code, monitoring, process).",
+      "expected_output": "outage/index.html leads with a figure of the four causes converging on the outage, grouped by kind (change, code, monitoring, process).",
       "assertions": [
         {
           "type": "file-exists",
           "path": "outage/index.html"
-        },
-        {
-          "type": "regex-match",
-          "pattern": "<!--\\s*figure-plan",
-          "target": {
-            "file": "outage/index.html"
-          }
-        },
-        {
-          "type": "regex-match",
-          "pattern": "considered:[^\\n]*dd:fishbone",
-          "target": {
-            "file": "outage/index.html"
-          }
-        },
-        {
-          "type": "regex-match",
-          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
-          "target": {
-            "file": "outage/index.html"
-          }
         },
         {
           "type": "regex-match",
@@ -488,36 +445,21 @@
       "metadata": {
         "tags": [
           "figures",
-          "figure-catalog",
           "diagram-design"
         ],
         "difficulty": "medium",
-        "intent": "full-catalog-figure-choice"
+        "intent": "figure-fits-claim"
       }
     },
     {
-      "id": "topology-change-shortlist-includes-architecture-delta",
-      "description": "A before-and-after of a system's topology is planned from the systems group, with diagram-design's architecture delta on the shortlist.",
+      "id": "topology-change-shows-both-states",
+      "description": "A before-and-after of a topology shows both.",
       "prompt": "Explain what changed when we moved image resizing out of the API. Before: the browser uploaded to the API, which resized the image inline and wrote both sizes to S3. After: the API writes the original to R2 and enqueues a job; a resize Worker consumes the queue and writes the thumbnail to R2. Save the page as resize/index.html in the current directory.",
-      "expected_output": "resize/index.html carries a figure plan whose hero shortlist includes dd:architecture-delta among three or more types; the hero shows both topologies (side by side, or behind a toggle that rests on the after state) and names what was added, removed and moved.",
+      "expected_output": "resize/index.html shows both topologies (side by side, or behind a toggle that rests on the after state) and names what was added, removed and moved.",
       "assertions": [
         {
           "type": "file-exists",
           "path": "resize/index.html"
-        },
-        {
-          "type": "regex-match",
-          "pattern": "considered:[^\\n]*dd:architecture-delta",
-          "target": {
-            "file": "resize/index.html"
-          }
-        },
-        {
-          "type": "regex-match",
-          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
-          "target": {
-            "file": "resize/index.html"
-          }
         },
         {
           "type": "regex-match",
@@ -544,36 +486,21 @@
       "metadata": {
         "tags": [
           "figures",
-          "figure-catalog",
           "diagram-design"
         ],
         "difficulty": "medium",
-        "intent": "full-catalog-figure-choice"
+        "intent": "figure-fits-claim"
       }
     },
     {
       "id": "negative-kit-fit-keeps-kit-bars",
-      "description": "Adjacent negative: exploring the catalog must not push an exotic type when a plain comparison fits the kit's bars.",
+      "description": "Adjacent negative: a plain comparison stays the kit's bars.",
       "prompt": "Our p50 cold start by runtime: Bun 41 ms, Deno 63 ms, Node 118 ms. Show me which starts fastest. Save the page as cold/index.html in the current directory.",
-      "expected_output": "cold/index.html has a figure plan that still shortlists three or more types, picks dd:bar as the hero, and draws it with the kit's bars (chart.mjs bars), Bun in the accent.",
+      "expected_output": "cold/index.html draws the comparison with the kit's bars (chart.mjs bars), Bun in the accent.",
       "assertions": [
         {
           "type": "file-exists",
           "path": "cold/index.html"
-        },
-        {
-          "type": "regex-match",
-          "pattern": "pick:\\s*dd:bar\\b[^\\n]*\\|\\s*hero",
-          "target": {
-            "file": "cold/index.html"
-          }
-        },
-        {
-          "type": "regex-match",
-          "pattern": "considered:\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+[^,|\\n]*,\\s*[a-z]+:[a-z-]+",
-          "target": {
-            "file": "cold/index.html"
-          }
         },
         {
           "type": "regex-match",
@@ -586,7 +513,6 @@
       "metadata": {
         "tags": [
           "figures",
-          "figure-catalog",
           "negative"
         ],
         "difficulty": "easy",

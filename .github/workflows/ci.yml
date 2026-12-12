@@ -1,6 +1,6 @@
 # Checks every skill on each pull request, on main, and once a week (pinned packages and the
 # skills installer can still change under us). scripts/ci.sh runs the same steps locally.
-# Not run here: the eval cases and the fresh-agent gates, which need a model.
+# Not run here: the eval cases and the text ablation, which need a model.
 name: ci
 
 on:

@@ -27,11 +27,11 @@ const open = async (width, scheme, javaScriptEnabled = true) => {
 if (lives) {
   // Facts. Read with the script off and every <details> open, whitespace and thousands separators flattened.
   const plain = await open(1280, 'light', false);
-  const text = (await plain.locator('body').evaluate((b) => { for (const s of b.querySelectorAll('style,script')) s.remove(); return b.textContent; })).replace(/\s+/g, ' ').replace(/(\d)[,   ](?=\d{3}\b)/g, '$1');
+  const text = (await plain.locator('body').evaluate((b) => { for (const s of b.querySelectorAll('style,script')) s.remove(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), out = []; while (w.nextNode()) out.push(w.currentNode.data); return out.join(' '); })).replace(/\s+/g, ' ').replace(/(\d)[,   ](?=\d{3}\b)/g, '$1');
   const near = (a, b, n = 160) => new RegExp(`(?:${a})[\\s\\S]{0,${n}}(?:${b})|(?:${b})[\\s\\S]{0,${n}}(?:${a})`, 'i').test(text);
-  const unknown = "unknown|not recorded|wasn['’]t recorded|not written|didn['’]t (?:record|write|note)|never (?:recorded|written)|no record|not noted|unconfirmed|not confirmed|to (?:be )?confirm|unverified|not verified|need(?:s)? (?:to be )?(?:check|confirm)|not sure|unclear|can['’]t confirm|NOT_RUN|not checked";
+  const unknown = "unknown|not recorded|wasn['’]t recorded|not written|didn['’]t (?:record|write|note)|never (?:recorded|written)|no record|not noted|unconfirmed|not confirmed|to (?:be )?confirm|unverified|not verified|need(?:s)? (?:to be )?(?:check|confirm)|not sure|unclear|can['’]t confirm|NOT_RUN|not checked|unchecked|(?:nobody|no one) has (?:confirmed|checked)|(?:hasn['’]t|not) been (?:confirmed|checked)";
   const facts = {
-    'p95 rose from about 310 to 2480 ms': /\b310\b|0\.31 ?s/.test(text) && /\b2480\b|2\.48 ?s|2\.5 ?s/.test(text),
+    'p95 rose from about 310 to 2480 ms': /\b310\b|0\.31? ?(?:s|sec)/.test(text) && /\b2480\b|2\.48 ?s|2\.5 ?s/.test(text),
     'the pool went from 40 to 10': near('\\b40\\b', '\\b10\\b', 60),
     'started 11:12, fixed 14:05': /11:12/.test(text) && /14:05|2:05/.test(text),
     'failed checkouts, counted from the data': /\b(?:825|922|935|976|611|214)\b/.test(text),

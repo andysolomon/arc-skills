@@ -6,7 +6,7 @@
 #   bash scripts/ci.sh templates   the template and overlay tests (each runs npm ci; needs the network)
 #
 # The template tests use mktemp, so set TMPDIR to a disk with a few GB free when /tmp is small.
-# Not run here or in CI: the eval cases themselves and the fresh-agent gates. Both need a model.
+# Not run here or in CI: the eval cases themselves and evals/text-ablation. Both need a model.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,6 +23,7 @@ step() { # step <label> <command...>
 
 CHECKS=(
   "skills install as open agent skills|bash scripts/check-skills.sh"
+  "repo text: links, pins, repeats, budget|node scripts/check-text.mjs"
   "machine sync|bash scripts/test-sync.sh"
   "token copies match arc-design|node arc-design/scripts/check-tokens.mjs"
   "component kit tokens match arc-design|node arc-design/scripts/check-tokens.mjs arc-html-response/components.html"
@@ -30,9 +31,10 @@ CHECKS=(
   "evals files are well formed|node scripts/check-evals.mjs"
   "arc-sf limits tables agree|node scripts/check-sf-limits.mjs"
   "page lint tests|bash arc-html-response/tests/test-lint.sh"
+  "page layout tests|bash arc-html-response/tests/test-layout.sh"
+  "app program lint tests|bash arc-web-production/tests/test-program-lint.sh"
   "page theme tests|bash arc-html-response/tests/test-themes.sh"
   "plan page lint tests|bash arc-plan-design/tests/test-lint.sh"
-  "page figure catalog tests|bash arc-html-response/tests/test-catalog.sh"
   "page chart tests|bash arc-html-response/tests/test-chart.sh"
   "page capture tests|bash arc-html-response/tests/test-capture.sh"
   "architecture inventory test|bash arc-system-architecture/tests/test-inventory.sh"

@@ -19,6 +19,8 @@ try "clipped text fails" 1 "text is cut off" ".c{width:60px;overflow:hidden;whit
 try "faint text fails" 1 "contrast" ".f{color:#bbb}" '<p class="f">faint</p>'
 try "faint text in dark only fails, and names the view" 1 "320 dark" "@media (prefers-color-scheme:dark){body{background:#000}}" "<p>dark on dark</p>"
 try "shrunken SVG text fails" 1 "text renders at" "svg{width:100%}" '<svg viewBox="0 0 2000 200"><text x="10" y="50" font-size="14">tiny</text></svg>'
+node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null
+if node "$skill/scripts/check-layout.mjs" "$work/worst.html" > "$work/out" 2>&1; then echo "PASS worst-case page"; pass=$((pass + 1)); else echo "FAIL worst-case page"; cat "$work/out"; fail=$((fail + 1)); fi
 for f in template components scripted; do
   if node "$skill/scripts/check-layout.mjs" "$skill/$f.html" > "$work/out" 2>&1; then echo "PASS $f.html"; pass=$((pass + 1)); else echo "FAIL $f.html"; cat "$work/out"; fail=$((fail + 1)); fi
 done

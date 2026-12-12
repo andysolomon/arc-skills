@@ -1,6 +1,6 @@
 # Client rules
 
-Read this before writing a connection state. It adds to `arc-web-production`'s `foldkit-rules.md` and never replaces it. Each rule names the overlay file that shows it.
+Read this before writing a connection state. The rules of `arc-web-production`'s template still hold. Each rule names the overlay file that shows it.
 
 ## File shape
 

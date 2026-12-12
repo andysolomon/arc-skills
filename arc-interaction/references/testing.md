@@ -20,7 +20,7 @@ All but the last are in `test/interaction.test.ts`. The last is `scripts/browser
 
 ## Scene: the rules Mounts add
 
-Found by running them against `foldkit` 0.171.0. `foldkit-rules.md` names the calls; these are the rules that bite.
+Found by running them against `foldkit` 0.171.0. The template's tests show the calls; these are the rules that bite.
 
 - **A scene throws on an unresolved Mount**, at the next interaction and at the end. `Scene.Mount.expectHas` doesn't settle it.
 - **A stream Mount counts.** `Mount.defineStream` is pending like any other.

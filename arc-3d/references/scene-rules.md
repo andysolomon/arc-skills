@@ -1,6 +1,6 @@
 # Scene rules
 
-Read this before writing a scene. Each rule names the file in `overlay/` that shows it. The Foldkit rules in `arc-web-production/references/foldkit-rules.md` still apply; these sit on top.
+Read this before writing a scene. Each rule names the file in `overlay/` that shows it. The rules of `arc-web-production`'s template still hold; these sit on top.
 
 ## File shape
 
