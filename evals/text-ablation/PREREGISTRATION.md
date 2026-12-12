@@ -47,3 +47,10 @@ Text for a case neither task has (deploy, Lakebed, themes, Salesforce, a diagram
 ## Known weaknesses
 
 Three replicates show only large effects. One person wrote the probes and B. The page task gives two points to this repo's own lints.
+
+## Amendments
+
+Both made after one unscored pilot (page, A) and before any scored run.
+
+- The decision date in the notes was already past on the day of the run, so the pilot argued about it. It is now 2026-12-18, and the probe looks for that.
+- The workspace path named the experiment. It is now `~/Documents/project`.

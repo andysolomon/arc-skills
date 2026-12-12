@@ -19,7 +19,7 @@ checks
 - alert on "requests waiting for a connection": I think Priya added one? need to check
 - logs saved in /home/dev/incidents/1203/
 
-what next, needs a decision by friday 2026-12-11 from engineering leads + finance
-- option A: leave pool at 40. costs nothing. same ceiling, at 2x traffic we may hit it again (holiday sale is 2026-12-18)
+what next, needs a decision by friday 2026-12-18 from engineering leads + finance
+- option A: leave pool at 40. costs nothing. same ceiling, at 2x traffic we may hit it again (the winter sale starts 2026-12-28)
 - option B: put a connection pooler (pgbouncer) in front. ~4 days of work, ~$140/month. handles roughly 5x
 - I'd go B, before the sale

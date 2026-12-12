@@ -14,5 +14,5 @@ for f in .claude/CLAUDE.md .claude/history.jsonl .codex/AGENTS.md .npmrc .git-cr
   p="$(readlink -f "$H/$f" 2>/dev/null)"; [ -f "$p" ] || continue
   case "$p" in "$H/.agents"/*|"$H/Documents"/*) ;; "$H/.codex"/*) [ "${KEEP_CODEX:-}" = 1 ] && args+=(--ro-bind /dev/null "$p") ;; *) args+=(--ro-bind /dev/null "$p") ;; esac
 done
-args+=(--tmpfs "$ROOT" --bind "$T" /tmp --bind "$W" "$ROOT/work" --chdir "$ROOT/work" --unshare-pid --die-with-parent)
+args+=(--tmpfs "$ROOT" --bind "$T" /tmp --bind "$W" "$H/Documents/project" --chdir "$H/Documents/project" --unshare-pid --die-with-parent)
 env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT bwrap "${args[@]}" "$@"
