@@ -204,6 +204,15 @@ claim: example, the hero claim | considered: dd:bar, dd:waterfall, kit:stacked |
 -->' page plan-example '' '<p>x</p>'
 expect 0 plan-example 'WARN figure plan still has the template example'
 
+page link-bare '' '<p><a href="https://example.com">x</a></p>'
+expect 1 link-bare 'external link without'
+page link-safe '' '<p><a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a></p>'
+expect 0 link-safe '(0 warning(s)'
+page date-relative '' '<p>It broke 3 days ago.</p>'
+expect 0 date-relative 'WARN relative date'
+cp "$skill/template.html" "$work/untouched.html"
+expect 0 untouched 'placeholder title'
+
 # diagram-design's self_check runs when the skill is found, and its failure fails the lint.
 stub="$work/dd-stub"; mkdir -p "$stub/scripts"
 printf 'import sys\nprint("FAIL x")\nprint("  - stub finding")\nsys.exit(1)\n' > "$stub/scripts/self_check.py"

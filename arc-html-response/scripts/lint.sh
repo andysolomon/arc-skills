@@ -275,6 +275,12 @@ lint_file() {
   at=$(css_lines 'transition(-property)?[[:space:]]*:([^;}]*[ ,])?[[:space:]]*all([ ;,}]|$)' "$file"); [ -n "$at" ] && warn "transition: all at line $at; list the exact properties"
   at=$(css_lines 'ease-in([^-]|$)' "$file");                          [ -n "$at" ] && warn "ease-in at line $at; use ease-out (or the template's --ease)"
 
+  # Links, dates and leftovers the prose used to ask for.
+  at=$(grep -Enio '<a[^>]*href="https?://[^>]*>' "$file" | grep -Eiv 'target="_blank"[^>]*rel="[^"]*noopener|rel="[^"]*noopener[^>]*target="_blank"' | cut -d: -f1 | head -5 | paste -sd, -)
+  [ -n "$at" ] && fail "external link without target=\"_blank\" rel=\"noopener noreferrer\" at line $at"
+  grep -Eqi '<title>Two To Four Words</title>' "$file" && warn "the template's placeholder title is still there"
+  at=$(doc_lines '[0-9]+ (minutes?|hours?|days?|weeks?|months?) ago' "$file"); [ -n "$at" ] && warn "relative date at line $at; write the absolute date, the page outlives today"
+
   # House style and metadata.
   grep -Eqi '<title>[^<]+</title>' "$file"     || warn "no <title>"
   grep -Eqi "name=${Q}viewport" "$file"        || warn "no viewport meta"
