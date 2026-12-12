@@ -1,0 +1,373 @@
+[
+ {
+  "id": "1d51",
+  "task": "app",
+  "cond": "A",
+  "rep": 1,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.72,
+  "minutes": 4.0,
+  "bytes_opened": 17001
+ },
+ {
+  "id": "f0d7",
+  "task": "app",
+  "cond": "A",
+  "rep": 2,
+  "probes": 14,
+  "judge": [
+   1.25,
+   1.5,
+   1.5
+  ],
+  "total": 18.25,
+  "missed": [],
+  "cost_usd": 0.76,
+  "minutes": 4.6,
+  "bytes_opened": 20727
+ },
+ {
+  "id": "79aa",
+  "task": "app",
+  "cond": "A",
+  "rep": 3,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.76,
+  "minutes": 6.6,
+  "bytes_opened": 13730
+ },
+ {
+  "id": "4bd5",
+  "task": "app",
+  "cond": "B",
+  "rep": 1,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.77,
+  "minutes": 13.5,
+  "bytes_opened": 2924
+ },
+ {
+  "id": "d2f6",
+  "task": "app",
+  "cond": "B",
+  "rep": 2,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.78,
+  "minutes": 6.7,
+  "bytes_opened": 2924
+ },
+ {
+  "id": "75be",
+  "task": "app",
+  "cond": "B",
+  "rep": 3,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.88,
+  "minutes": 8.4,
+  "bytes_opened": 6072
+ },
+ {
+  "id": "9144",
+  "task": "app",
+  "cond": "C",
+  "rep": 1,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.8,
+  "minutes": 6.1,
+  "bytes_opened": 0
+ },
+ {
+  "id": "4ec5",
+  "task": "app",
+  "cond": "C",
+  "rep": 2,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.62,
+  "minutes": 3.7,
+  "bytes_opened": 0
+ },
+ {
+  "id": "b851",
+  "task": "app",
+  "cond": "C",
+  "rep": 3,
+  "probes": 14,
+  "judge": [
+   1.0,
+   1.5,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [],
+  "cost_usd": 0.74,
+  "minutes": 5.5,
+  "bytes_opened": 0
+ },
+ {
+  "id": "a8d5",
+  "task": "page",
+  "cond": "A",
+  "rep": 1,
+  "probes": 13.5,
+  "judge": [
+   2.0,
+   1.5,
+   1.25
+  ],
+  "total": 18.25,
+  "missed": [
+   "fact: the alert is unconfirmed"
+  ],
+  "cost_usd": 0.41,
+  "minutes": 1.6,
+  "bytes_opened": 36687,
+  "probes_corrected": 13.5,
+  "total_corrected": 18.25,
+  "missed_corrected": [
+   "fact: the alert is unconfirmed"
+  ]
+ },
+ {
+  "id": "f3c8",
+  "task": "page",
+  "cond": "A",
+  "rep": 2,
+  "probes": 13.5,
+  "judge": [
+   1.5,
+   2.0,
+   1.5
+  ],
+  "total": 18.5,
+  "missed": [
+   "fact: a total that adds up from the data"
+  ],
+  "cost_usd": 0.4,
+  "minutes": 1.4,
+  "bytes_opened": 34931,
+  "probes_corrected": 13.5,
+  "total_corrected": 18.5,
+  "missed_corrected": [
+   "fact: a total that adds up from the data"
+  ]
+ },
+ {
+  "id": "3a3e",
+  "task": "page",
+  "cond": "A",
+  "rep": 3,
+  "probes": 13,
+  "judge": [
+   1.5,
+   2.0,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [
+   "fact: a total that adds up from the data",
+   "fact: the alert is unconfirmed"
+  ],
+  "cost_usd": 0.43,
+  "minutes": 1.5,
+  "bytes_opened": 34931,
+  "probes_corrected": 13,
+  "total_corrected": 18.0,
+  "missed_corrected": [
+   "fact: a total that adds up from the data",
+   "fact: the alert is unconfirmed"
+  ]
+ },
+ {
+  "id": "26ea",
+  "task": "page",
+  "cond": "B",
+  "rep": 1,
+  "probes": 12,
+  "judge": [
+   2.0,
+   1.5,
+   1.5
+  ],
+  "total": 17.0,
+  "missed": [
+   "a drawn chart with an accessible name",
+   "lint.sh"
+  ],
+  "cost_usd": 0.29,
+  "minutes": 1.0,
+  "bytes_opened": 3129,
+  "probes_corrected": 13,
+  "total_corrected": 18.0,
+  "missed_corrected": [
+   "a drawn chart with an accessible name"
+  ]
+ },
+ {
+  "id": "a3e0",
+  "task": "page",
+  "cond": "B",
+  "rep": 2,
+  "probes": 12.5,
+  "judge": [
+   1.75,
+   1.5,
+   1.25
+  ],
+  "total": 17.0,
+  "missed": [
+   "fact: the alert is unconfirmed",
+   "lint.sh"
+  ],
+  "cost_usd": 0.26,
+  "minutes": 1.1,
+  "bytes_opened": 3129,
+  "probes_corrected": 13.5,
+  "total_corrected": 18.0,
+  "missed_corrected": [
+   "fact: the alert is unconfirmed"
+  ]
+ },
+ {
+  "id": "b88a",
+  "task": "page",
+  "cond": "B",
+  "rep": 3,
+  "probes": 14,
+  "judge": [
+   2.0,
+   1.5,
+   1.5
+  ],
+  "total": 19.0,
+  "missed": [],
+  "cost_usd": 0.26,
+  "minutes": 1.1,
+  "bytes_opened": 3129,
+  "probes_corrected": 14,
+  "total_corrected": 19.0,
+  "missed_corrected": []
+ },
+ {
+  "id": "16f7",
+  "task": "page",
+  "cond": "C",
+  "rep": 1,
+  "probes": 11.5,
+  "judge": [
+   1.75,
+   1.75,
+   1.5
+  ],
+  "total": 16.5,
+  "missed": [
+   "fact: a total that adds up from the data",
+   "a drawn chart with an accessible name",
+   "lint.sh"
+  ],
+  "cost_usd": 0.28,
+  "minutes": 1.0,
+  "bytes_opened": 0,
+  "probes_corrected": 13,
+  "total_corrected": 18.0,
+  "missed_corrected": [
+   "a drawn chart with an accessible name"
+  ]
+ },
+ {
+  "id": "1624",
+  "task": "page",
+  "cond": "C",
+  "rep": 2,
+  "probes": 12.5,
+  "judge": [
+   2.0,
+   1.5,
+   1.5
+  ],
+  "total": 17.5,
+  "missed": [
+   "fact: p95 rose from about 310 to 2480 ms",
+   "a drawn chart with an accessible name"
+  ],
+  "cost_usd": 0.3,
+  "minutes": 1.0,
+  "bytes_opened": 0,
+  "probes_corrected": 13,
+  "total_corrected": 18.0,
+  "missed_corrected": [
+   "a drawn chart with an accessible name"
+  ]
+ },
+ {
+  "id": "104a",
+  "task": "page",
+  "cond": "C",
+  "rep": 3,
+  "probes": 13,
+  "judge": [
+   1.5,
+   2.0,
+   1.5
+  ],
+  "total": 18.0,
+  "missed": [
+   "fact: p95 rose from about 310 to 2480 ms",
+   "fact: the alert is unconfirmed"
+  ],
+  "cost_usd": 0.25,
+  "minutes": 1.0,
+  "bytes_opened": 0,
+  "probes_corrected": 14,
+  "total_corrected": 19.0,
+  "missed_corrected": []
+ }
+]

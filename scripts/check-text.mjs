@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BUDGET = 1_100_000; // bytes
+const BUDGET = 935_000; // bytes
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && existsSync(join(root, f)));
 const docs = tracked.filter((f) => f.endsWith('.md') && !f.includes('/evals/files/') && !f.startsWith('evals/') && !/\/examples?\//.test(f));
