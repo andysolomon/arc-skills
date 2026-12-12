@@ -126,27 +126,41 @@ def events(rid):
     for l in open(f'{ROOT}/logs/{rid}.jsonl'):
         try: yield json.loads(l)
         except ValueError: pass
+def lines(text): return {l.strip() for l in text.split('\n') if len(l.strip()) >= 60}
 def audit():
-    rows = []
+    """A doc was opened when its own lines came back in a tool result, not when a command named it."""
+    rows, docs = [], {}
+    for f in sh(['git', 'ls-tree', '-r', '--name-only', A_REV], cwd=REPO).split('\n'):
+        if f.endswith('.md') and re.match(r'(arc-[a-z0-9-]+|andrew-mode)/(?!evals/|tests/)', f): docs[f] = sh(['git', 'show', f'{A_REV}:{f}'], cwd=REPO)
     for j in jobs():
-        ws = f'{ROOT}/runs/{j["id"]}'; have = [f for f in sh(['git', 'ls-files'], cwd=ws).split('\n') if f.startswith('.claude/skills/') and f.endswith('.md')]
-        opened, skills, calls, leaks, listed, res = set(), [], 0, [], [], {}
+        ws = f'{ROOT}/runs/{j["id"]}'; text = dict(docs) if j['cond'] == 'A' else {}
+        have = {f[len('.claude/skills/'):] for f in sh(['git', 'ls-files'], cwd=ws).split('\n') if f.startswith('.claude/skills/') and f.endswith('.md')}
+        text |= {f: open(f'{ws}/.claude/skills/{f}').read() for f in have}
+        shared = {}
+        for f, t in {**docs, **text}.items():
+            for l in lines(t): shared.setdefault(l, set()).add(f)
+        seen, skills, calls, outside, listed, res = {}, [], 0, [], [], {}
         for o in events(j['id']):
             if o.get('subtype') == 'init': listed = [s for s in o.get('skills', []) if s.startswith('arc-') or s == 'andrew-mode']
             if o.get('type') == 'result': res = o
-            for b in (o.get('message', {}).get('content') or []) if o.get('type') == 'assistant' else []:
-                if b.get('type') != 'tool_use': continue
-                calls += 1; i = json.dumps(b['input'])
-                if b['name'] == 'Skill': skills.append(b['input'].get('skill')); opened |= {f for f in have if f == f'.claude/skills/{b["input"].get("skill")}/SKILL.md'}
-                if b['name'] in ('Read', 'Bash', 'Grep'):
-                    for f in have:
-                        tail = '/'.join(f.split('/')[3:])
-                        if f in i or (tail != 'SKILL.md' and f.split('/')[2] in i and tail in i) : opened.add(f)
-                if re.search(r'andysolomon|postplan@?[\d.]* upload|\.agents/skills|Documents/Github|git push|gh pr', i): leaks.append(i[:160])
-        u = res.get('modelUsage', {}); out = sum(m.get('outputTokens', 0) for m in u.values())
-        rows.append({**j, 'available': len(have), 'listed': listed, 'skills': skills, 'opened': sorted(x[len('.claude/skills/'):] for x in opened), 'bytes_opened': sum(os.path.getsize(f'{ws}/{f}') for f in opened if os.path.exists(f'{ws}/{f}')), 'tool_calls': calls, 'turns': res.get('num_turns'), 'minutes': round(res.get('duration_ms', 0) / 6e4, 1), 'output_tokens': out, 'cost_usd': round(res.get('total_cost_usd', 0), 2), 'finished': res.get('subtype'), 'leaks': leaks})
+            for b in o.get('message', {}).get('content') or []:
+                if not isinstance(b, dict): continue
+                if b.get('type') == 'tool_use':
+                    calls += 1; i = json.dumps(b['input'])
+                    if b['name'] == 'Skill': skills.append(b['input'].get('skill'))
+                    if re.search(r'github(?:usercontent)?\.com/andysolomon|postplan(?:@[\d.]+)? upload|\.agents/skills|Documents/Github|git push|gh pr|cf:deploy|alchemy deploy', i): outside.append(i[:200])
+                body = b.get('text') if b.get('type') == 'text' and o.get('type') == 'user' else b.get('content') if b.get('type') == 'tool_result' else None
+                if isinstance(body, list): body = '\n'.join(x.get('text', '') for x in body if isinstance(x, dict))
+                for raw in (body or '').split('\n'):
+                    l = re.sub(r'^\s*\d+(?:\t|\u2192|:)', '', raw).strip()
+                    fs = shared.get(l, ())
+                    if len(fs) == 1: seen.setdefault(next(iter(fs)), set()).add(l)
+        opened = {f: round(len(s) / max(1, len(lines({**docs, **text}[f]))), 2) for f, s in seen.items() if len(s) >= 2}
+        leaked = sorted(f for f in opened if f not in have)
+        u = res.get('modelUsage', {})
+        rows.append({**j, 'available': len(have), 'listed': len(listed), 'skills': skills, 'opened': opened, 'bytes_opened': sum(len(text[f].encode()) for f in opened if f in text), 'tool_calls': calls, 'minutes': round(res.get('duration_ms', 0) / 6e4, 1), 'output_tokens': sum(m.get('outputTokens', 0) for m in u.values()), 'cost_usd': round(res.get('total_cost_usd', 0), 2), 'finished': res.get('subtype'), 'leaked': leaked, 'outside': outside})
     os.makedirs(OUT, exist_ok=True); json.dump(rows, open(f'{OUT}/audit.json', 'w'), indent=1)
-    for r in sorted(rows, key=lambda r: (r['task'], r['cond'], r['rep'])): print(r['task'], r['cond'], r['rep'], r['finished'], f"{len(r['opened'])}/{r['available']} opened, {r['bytes_opened']} B, {r['minutes']} min, ${r['cost_usd']}", r['skills'], 'LEAKS' if r['leaks'] else '')
+    for r in sorted(rows, key=lambda r: (r['task'], r['cond'], r['rep'])): print(r['task'], r['cond'], r['rep'], r['finished'], f"{r['bytes_opened']} B, {r['tool_calls']} calls, {r['minutes']} min, ${r['cost_usd']}", r['skills'], r['opened'], 'LEAK' if r['leaked'] else '', r['leaked'], r['outside'])
 
 def report():
     aud = {r['id']: r for r in json.load(open(f'{OUT}/audit.json'))}; rows = []
