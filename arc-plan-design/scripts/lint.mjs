@@ -8,7 +8,8 @@
 //
 // Exit 0 when no FAIL, 1 on any FAIL, 2 on bad usage. Each problem prints as
 // "FAIL <file>: <message>" or "WARN <file>: <message>"; a clean file prints "PASS <file>".
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_THEME, isSlides, pageTheme, readTheme, rootTokens, themeNames } from './themes.mjs';
 
 const MAX_BYTES = 512 * 1024;
@@ -165,7 +166,8 @@ export function lint(html, file = 'page') {
   return { fails, warns };
 }
 
-const isMain = import.meta.url === new URL(process.argv[1], 'file:').href;
+// Skills are installed as symlinks: node resolves import.meta.url but not argv[1], so compare real paths.
+const isMain = Boolean(process.argv[1]) && fileURLToPath(import.meta.url) === realpathSync(process.argv[1]);
 if (isMain) {
   const files = process.argv.slice(2);
   if (!files.length) {

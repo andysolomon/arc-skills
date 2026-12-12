@@ -7,7 +7,7 @@
 // `/* theme: paper. ... */`. Its :root block must then declare every token in
 // themes/<name>.css with the same value. It may add tokens of its own. A page with
 // no theme marker is on the default theme: check it with arc-design's check-tokens.mjs.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, realpathSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,4 +63,5 @@ const main = () => {
   process.exit(failed ? 1 : 0);
 };
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+// Skills are installed as symlinks: node resolves import.meta.url but not argv[1], so compare real paths.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) main();

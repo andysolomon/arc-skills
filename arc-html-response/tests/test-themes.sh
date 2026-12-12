@@ -63,6 +63,10 @@ sed 's|/\* theme rules: paper|/* rules|' "$work/paper.html" > "$work/paper-norul
 run 1 paper-no-rules "theme rules block" node "$check" "$work/paper-norules.html"
 run 1 no-marker "no /* theme: <name> */ marker" node "$check" "$skill/template.html"
 
+# installed skills are symlinks, and the check must still run through one
+ln -s "$skill" "$work/linked"
+run 1 check-through-symlink "rules block" node "$work/linked/scripts/check-theme.mjs" "$work/paper-norules.html"
+
 # With diagram-design installed, its self_check runs too and must not reject the font links.
 dd=
 for d in "$HOME/.claude/skills/diagram-design" "$HOME/.codex/skills/diagram-design" "$HOME/.agents/skills/diagram-design"; do
