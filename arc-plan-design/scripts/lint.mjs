@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Lints a plan page against arc-plan-design: the look (tokens, fonts, light only for
-// the sheet and board, light-dark() tokens for slides, state rules) and the parts of
-// the postplan@0.0.6 HTML policy a static page needs.
+// Lints a plan page against arc-plan-design: its theme's look (tokens, fonts, rules; the
+// theme is the one its `/* theme: <name>. */` comment names), the state rules, and the
+// parts of the postplan@0.0.6 HTML policy a static page needs.
 // Local and offline; run `postplan check` (or `miniplan check`) before upload.
 //
 //   node lint.mjs <page.html> [more.html ...]
@@ -9,54 +9,15 @@
 // Exit 0 when no FAIL, 1 on any FAIL, 2 on bad usage. Each problem prints as
 // "FAIL <file>: <message>" or "WARN <file>: <message>"; a clean file prints "PASS <file>".
 import { readFileSync, statSync } from 'node:fs';
+import { DEFAULT_THEME, isSlides, pageTheme, readTheme, rootTokens, themeNames } from './themes.mjs';
 
 const MAX_BYTES = 512 * 1024;
 
-export const TOKENS = {
-  'color-scheme': 'light',
-  '--paper': '#F6F5F0',
-  '--ink': '#121211',
-  '--grey': '#6C6863',
-  '--ghost': '#A9A59D',
-  '--rule': '#DCD9D1',
-  '--fill': '#ECEAE3',
-  '--red': '#E5402F',
-  '--red-ink': '#B8301F',
-  '--term': '#161614',
-  '--term-fg': '#ECEAE3',
-  '--term-dim': '#8C887F',
-  '--term-key': '#7AA9F7',
-  '--term-str': '#E5402F',
-  '--shadow': '6px 6px 0 var(--ink)',
+const linkKey = (attrs) => {
+  const rel = norm(/\brel\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1] ?? '');
+  const href = (/\bhref\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1] ?? '').replace(/&amp;/g, '&');
+  return `${rel} ${href}`;
 };
-
-// The slides layout: each colour is light-dark(light, dark), plus the second accent.
-export const SLIDE_TOKENS = {
-  'color-scheme': 'light dark',
-  '--paper': 'light-dark(#F6F5F0,#141412)',
-  '--ink': 'light-dark(#121211,#ECEAE3)',
-  '--grey': 'light-dark(#6C6863,#9A968E)',
-  '--ghost': 'light-dark(#A9A59D,#5E5B55)',
-  '--rule': 'light-dark(#DCD9D1,#2E2D29)',
-  '--fill': 'light-dark(#ECEAE3,#22211E)',
-  '--red': 'light-dark(#E5402F,#EF5A48)',
-  '--red-ink': 'light-dark(#B8301F,#F2705F)',
-  '--blue': 'light-dark(#2B5FD3,#7AA9F7)',
-  '--term': 'light-dark(#161614,#0B0B0A)',
-  '--term-fg': '#ECEAE3',
-  '--term-dim': '#8C887F',
-  '--term-key': '#7AA9F7',
-  '--term-str': '#E5402F',
-  '--shadow': '6px 6px 0 var(--ink)',
-};
-
-const FONT_SHEET =
-  'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap';
-const ALLOWED_LINKS = new Set([
-  `preconnect https://fonts.googleapis.com`,
-  `preconnect https://fonts.gstatic.com`,
-  `stylesheet ${FONT_SHEET}`,
-]);
 
 const norm = (v) => v.replace(/\s+/g, ' ').trim().toLowerCase();
 const tight = (v) => v.replace(/\s+/g, '').toLowerCase();
@@ -107,7 +68,17 @@ export function lint(html, file = 'page') {
   if (/<meta[^>]+http-equiv\s*=\s*["']?refresh/i.test(html)) fail('meta refresh');
 
   // Layout: the slides layout marks its CSS with "layout: slides".
-  const slides = /layout:\s*slides/i.test(/<style[^>]*>([\s\S]*?)<\/style>/i.exec(html)?.[1] ?? '');
+  const slides = isSlides(html);
+
+  // Theme: the page names it on the first line of its token block.
+  let name = pageTheme(html);
+  if (!name) fail(`no /* theme: <name> */ comment before :root; start from a template or run apply-theme.mjs ${DEFAULT_THEME}`);
+  else if (!readTheme(name)) {
+    fail(`theme "${name}" has no themes/${name}.css (have: ${themeNames().join(', ')})`);
+    name = null;
+  }
+  const theme = readTheme(name ?? DEFAULT_THEME);
+  const paper = name === 'paper';
 
   // Inputs: only the slides' light and dark switch, <input type="checkbox" id="flip">.
   for (const m of html.matchAll(/<input\b[^>]*>/gi)) {
@@ -122,28 +93,27 @@ export function lint(html, file = 'page') {
   if (/@import/i.test(css)) fail('@import in <style>');
   if (/@font-face/i.test(css)) fail('@font-face in <style>; fonts come from the Google Fonts <link>');
 
-  // Links: only the font block.
-  const links = [...html.matchAll(/<link\b([^>]*)>/gi)];
-  let sheet = false;
-  for (const [, attrs] of links) {
-    const rel = norm(/\brel\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1] ?? '');
-    const href = (/\bhref\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1] ?? '').replace(/&amp;/g, '&');
-    if (!ALLOWED_LINKS.has(`${rel} ${href}`)) fail(`<link rel="${rel}" href="${href}"> is not the font block in look.md`);
-    if (rel === 'stylesheet' && href === FONT_SHEET) sheet = true;
+  // Links: only the theme's font block. Arc has none: Geist where installed, then system fonts.
+  const allowed = new Set(theme.links.map(linkKey));
+  const links = new Set([...html.matchAll(/<link\b([^>]*)>/gi)].map((m) => linkKey(m[1])));
+  for (const key of links) {
+    if (!allowed.has(key)) fail(`<link> ${key} is not the font block of the ${name ?? DEFAULT_THEME} theme (look.md)`);
   }
-  if (!sheet) fail('the Google Fonts stylesheet <link> from look.md is missing');
-
-  // Tokens.
-  const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-  for (const [name, value] of Object.entries(slides ? SLIDE_TOKENS : TOKENS)) {
-    const m = new RegExp(`(?:^|[;{\\s])${name.replace(/-/g, '\\-')}\\s*:\\s*([^;]+);`).exec(root);
-    if (!m) fail(`token ${name} is missing from :root`);
-    else if (tight(m[1]) !== tight(value)) fail(`token ${name} is ${m[1].trim()}, look.md says ${value}`);
+  for (const key of allowed) {
+    if (key.startsWith('stylesheet ') && !links.has(key)) fail('the Google Fonts stylesheet <link> from look.md is missing');
   }
 
-  // The sheet and board are light only; slides switch through light-dark() tokens.
-  if (!slides && /prefers-color-scheme/i.test(css)) fail('prefers-color-scheme: the sheet and board are light only (only slides switch)');
-  if (!slides && /light-dark\(/i.test(css)) fail('light-dark(): the sheet and board are light only (only slides switch)');
+  // Tokens and theme rules, value for value.
+  const root = rootTokens(css);
+  for (const [token, value] of Object.entries(rootTokens(slides ? theme.slideTokens : theme.tokens))) {
+    if (!(token in root)) fail(`token ${token} is missing from :root`);
+    else if (tight(root[token]) !== tight(value)) fail(`token ${token} is ${root[token]}, the theme says ${value}`);
+  }
+  if (theme.rules && !(styles[0]?.[1] ?? '').includes(theme.rules)) fail(`the ${name ?? DEFAULT_THEME} theme's rules block is missing or changed; run apply-theme.mjs again`);
+
+  // Paper's sheet and board are light only; its slides switch through light-dark() tokens.
+  if (paper && !slides && /prefers-color-scheme/i.test(css)) fail('prefers-color-scheme: the paper sheet and board are light only (only slides switch)');
+  if (paper && !slides && /light-dark\(/i.test(css)) fail('light-dark(): the paper sheet and board are light only (only slides switch)');
 
   // Motion only under prefers-reduced-motion: no-preference.
   const unguarded = stripGuardedMotion(css);
@@ -151,9 +121,11 @@ export function lint(html, file = 'page') {
 
   // Look rules.
   if (/linear-gradient|conic-gradient/i.test(css)) fail('gradient: the look is flat (only the .dots grid is allowed)');
-  const radii = [...css.matchAll(/border-radius\s*:\s*([^;}]+)/gi)].map((m) => m[1].trim());
-  if (radii.some((r) => r !== '50%')) fail('border-radius: boxes are square (only the terminal dots are round)');
-  if (/box-shadow\s*:[^;}]*\d+px\s+\d+px\s+[1-9]\d*px/i.test(css)) fail('blurred shadow: the only shadow is --shadow, hard and offset');
+  // Arc rounds its boxes, in its own rules block; a page adds no radius of its own.
+  const ownCss = theme.rules ? css.replace(theme.rules.replace(/\/\*[\s\S]*?\*\//g, ''), '') : css;
+  const radii = [...ownCss.matchAll(/border-radius\s*:\s*([^;}]+)/gi)].map((m) => m[1].trim());
+  if (radii.some((r) => r !== '50%')) fail(paper ? 'border-radius: boxes are square (only the terminal dots are round)' : 'border-radius: the theme rules set every radius');
+  if (/box-shadow\s*:[^;}]*\d+px\s+\d+px\s+[1-9]\d*px/i.test(css)) fail('blurred shadow: neither theme has one');
 
   const nowRows = (html.match(/class="box lift ph\b/g) ?? []).length;
   if (nowRows > 1) fail(`${nowRows} phase rows in the now state; a plan has one`);

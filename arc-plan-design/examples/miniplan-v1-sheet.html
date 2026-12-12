@@ -4,31 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Miniplan v1 Plan</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-/* look: arc-plan-design (look.md). Keep this :root block as it is; lint.mjs compares it. */
+/* theme: arc. Keep this :root block as it is; lint.mjs compares it. */
 :root{
-  color-scheme:light;
-  --paper:#F6F5F0;
-  --ink:#121211;
-  --grey:#6C6863;
-  --ghost:#A9A59D;
-  --rule:#DCD9D1;
-  --fill:#ECEAE3;
-  --red:#E5402F;
-  --red-ink:#B8301F;
-  --term:#161614;
-  --term-fg:#ECEAE3;
-  --term-dim:#8C887F;
-  --term-key:#7AA9F7;
-  --term-str:#E5402F;
-  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
-  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
-  --shadow:6px 6px 0 var(--ink);
+  color-scheme:dark light;
+  --bg:light-dark(#fbfaf7,#000);
+  --fg:light-dark(#141416,#fff);
+  --dim:light-dark(#5d5d66,#a1a1aa);
+  --line:light-dark(#e4e2dc,#27272a);
+  --surface:light-dark(#ffffff,#0e0e11);
+  --hi:light-dark(#d1006b,#ff2e93);
+  --ok:light-dark(#127f45,#3ddc84);
+  --bad:light-dark(#c62f34,#ff5a5f);
+  --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --ease:cubic-bezier(.2,.7,.2,1);
+  /* the names the layouts read, set from the tokens above: --red is the accent, --blue is done */
+  --paper:var(--bg);
+  --ink:var(--fg);
+  --grey:var(--dim);
+  --ghost:var(--dim);
+  --rule:var(--line);
+  --fill:var(--surface);
+  --red:var(--hi);
+  --red-ink:var(--hi);
+  --blue:var(--ok);
+  --term:var(--surface);
+  --term-fg:var(--fg);
+  --term-dim:var(--dim);
+  --term-key:var(--fg);
+  --term-str:var(--fg);
+  --display:var(--sans);
+  --shadow:0 0 0 0 transparent;
 }
 *{box-sizing:border-box}
 html{background:var(--paper)}
@@ -126,6 +133,43 @@ section .cap{margin-top:28px}
   .packet{grid-template-columns:1fr}
   section{margin-top:56px}
 }
+/* theme rules: arc */
+h1,.hd h1,.slide h1{font-weight:700;line-height:1;letter-spacing:-.03em}
+h2,.slide h2{font-weight:650;line-height:1.1;letter-spacing:-.02em}
+.chip{background:none;color:var(--dim);border:1px solid var(--line);border-radius:999px;font:500 12px/1 var(--mono);letter-spacing:0;text-transform:none;padding:7px 12px}
+.kick,.slide .kick,.packet dt{font:500 12px/1.4 var(--mono);letter-spacing:0;text-transform:none}
+.kick.done{color:var(--ok)}
+.box{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.box.lift{border-color:var(--hi);background:color-mix(in srgb,var(--hi) 6%,var(--surface))}
+.box.ghost{border:1px dashed var(--line);background:none}
+.box.alert{border-color:var(--bad)}
+.box.alert .val.red{color:var(--bad)}
+.track,.track>span{border-radius:2px}
+.track>span,.ticks i:not(.off){background:var(--ok)}
+.foot .track>span{background:var(--dim)}
+.ticks i{border-radius:1px}
+.struck{text-decoration-color:var(--dim)}
+.slide .struck::after{background:var(--dim)}
+.cap{color:var(--dim);font-weight:500}
+.cap b{background:none;color:var(--fg);padding:0;font-weight:600}
+.term{border:1px solid var(--line);border-radius:12px}
+.term .bar i{background:var(--line)}
+.term .k{font-weight:600}
+.dash{border-top:1px dashed var(--dim)}
+.dash::after{border-left-color:var(--dim)}
+.dots{background-image:none}
+.hd{border-bottom:1px solid var(--line)}
+.packet{border-top:1px solid var(--line)}
+.page::before,.slide::before{display:none}
+.page{padding:40px 40px 72px}
+.rail{height:2px;border-radius:1px;background:var(--line)}
+.legs i{border-left-width:1px}
+.legs i:not([class]){border-color:var(--dim)}
+.pager a{border:1px solid var(--dim);border-radius:50%}
+.mode .sw{border:1px solid var(--dim);border-radius:50%;overflow:hidden}
+.mode input:focus-visible+.sw{outline:2px solid var(--hi);outline-offset:2px}
+@media (max-width:720px){.page{padding:24px 16px 56px}}
+/* end theme rules */
 </style>
 </head>
 <body>
@@ -147,15 +191,15 @@ claim: what was left for bigplan -> struck list
   <p class="kick"><b>01</b> Phases →</p>
   <h2>Each phase was one tracer bullet, one issue.</h2>
   <div class="phases">
-    <div class="box fill ph enter"><span class="n">1</span><div><p class="t">walking skeleton</p><p class="s">#2 · 8 tasks</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">2</span><div><p class="t">Postgres and Garage, with persistence</p><p class="s">#3 · 8 tasks</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">3</span><div><p class="t">API Key auth</p><p class="s">#4 · 6 tasks</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">4</span><div><p class="t">check</p><p class="s">#5 · 4 tasks</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">5</span><div><p class="t">upload and serve a single-page Draft</p><p class="s">#6 · 6 tasks</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">6</span><div><p class="t">multi-page Drafts</p><p class="s">#7 · 4 tasks, 3 landed with phases 4 and 5</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">7</span><div><p class="t">manage Drafts</p><p class="s">#8 · 4 tasks, ran beside phase 6</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">8</span><div><p class="t">exit gate</p><p class="s">#9 · 5 tasks, gate run from a fresh clone</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">9</span><div><p class="t">register miniplan elsewhere</p><p class="s">#10 · 2 tasks, human in the loop</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">1</span><div><p class="t">walking skeleton</p><p class="s">#2 · 8 tasks</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">2</span><div><p class="t">Postgres and Garage, with persistence</p><p class="s">#3 · 8 tasks</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">3</span><div><p class="t">API Key auth</p><p class="s">#4 · 6 tasks</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">4</span><div><p class="t">check</p><p class="s">#5 · 4 tasks</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">5</span><div><p class="t">upload and serve a single-page Draft</p><p class="s">#6 · 6 tasks</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">6</span><div><p class="t">multi-page Drafts</p><p class="s">#7 · 4 tasks, 3 landed with phases 4 and 5</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">7</span><div><p class="t">manage Drafts</p><p class="s">#8 · 4 tasks, ran beside phase 6</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">8</span><div><p class="t">exit gate</p><p class="s">#9 · 5 tasks, gate run from a fresh clone</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">9</span><div><p class="t">register miniplan elsewhere</p><p class="s">#10 · 2 tasks, human in the loop</p></div><span class="kick done st">Done</span></div>
   </div>
 </section>
 

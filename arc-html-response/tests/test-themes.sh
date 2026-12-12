@@ -75,15 +75,16 @@ else
   echo "skip    paper-kit-with-self-check: diagram-design not installed"
 fi
 
-# Paper is arc-plan-design's slide look, value for value: fail when the two drift.
-plan="$skill/../arc-plan-design/scripts/lint.mjs"
+# Paper is the slide look of arc-plan-design's paper theme, value for value: fail when the two drift.
+plan="$skill/../arc-plan-design/scripts/themes.mjs"
 if [ -f "$plan" ]; then
   out=$(node --input-type=module -e "
-    import { SLIDE_TOKENS } from '$plan';
+    import { readTheme, rootTokens } from '$plan';
+    const SLIDE_TOKENS = rootTokens(readTheme('paper').slideTokens);
     import { themeTokens } from '$check';
     const paper = themeTokens('paper');
-    const norm = (v) => v.replace(/\s+/g, '');
-    const bad = Object.entries(SLIDE_TOKENS).filter(([k, v]) => paper.get(k) !== norm(v)).map(([k, v]) => k + ' paper=' + paper.get(k) + ' plan=' + norm(v));
+    const norm = (v) => (v ?? 'missing').replace(/\s+/g, '').replace(/\x27/g, '\x22');
+    const bad = Object.entries(SLIDE_TOKENS).filter(([k, v]) => norm(paper.get(k)) !== norm(v)).map(([k, v]) => k + ' paper=' + paper.get(k) + ' plan=' + norm(v));
     console.log(bad.length ? 'DRIFT ' + bad.join('; ') : 'SAME');
   " 2>&1)
   run 0 paper-matches-plan-look SAME echo "$out"

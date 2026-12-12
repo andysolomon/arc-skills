@@ -1,0 +1,53 @@
+/* The cream paper look, for a plan page whose user asks for it. look.md explains it.
+   The sheet and board are light only. Slides take the second token block.
+   scripts/apply-theme.mjs puts this on a page. It has no theme rules: the layouts' own CSS is drawn for it. */
+/* link: <link rel="preconnect" href="https://fonts.googleapis.com"> */
+/* link: <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> */
+/* link: <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"> */
+/* ---- theme tokens ---- */
+/* theme: paper. Keep this :root block as it is; lint.mjs compares it. */
+:root{
+  color-scheme:light;
+  --paper:#F6F5F0;
+  --ink:#121211;
+  --grey:#6C6863;
+  --ghost:#A9A59D;
+  --rule:#DCD9D1;
+  --fill:#ECEAE3;
+  --red:#E5402F;
+  --red-ink:#B8301F;
+  --term:#161614;
+  --term-fg:#ECEAE3;
+  --term-dim:#8C887F;
+  --term-key:#7AA9F7;
+  --term-str:#E5402F;
+  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:6px 6px 0 var(--ink);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+/* ---- theme tokens: slides ---- */
+/* theme: paper. Keep this :root block as it is; lint.mjs compares it. */
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#F6F5F0,#141412);
+  --ink:light-dark(#121211,#ECEAE3);
+  --grey:light-dark(#6C6863,#9A968E);
+  --ghost:light-dark(#A9A59D,#5E5B55);
+  --rule:light-dark(#DCD9D1,#2E2D29);
+  --fill:light-dark(#ECEAE3,#22211E);
+  --red:light-dark(#E5402F,#EF5A48);
+  --red-ink:light-dark(#B8301F,#F2705F);
+  --blue:light-dark(#2B5FD3,#7AA9F7);
+  --term:light-dark(#161614,#0B0B0A);
+  --term-fg:#ECEAE3;
+  --term-dim:#8C887F;
+  --term-key:#7AA9F7;
+  --term-str:#E5402F;
+  --display:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  --sans:Inter,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:6px 6px 0 var(--ink);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}

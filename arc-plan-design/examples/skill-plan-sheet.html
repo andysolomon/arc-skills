@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-/* look: arc-plan-design (look.md). Keep this :root block as it is; lint.mjs compares it. */
+/* theme: paper. Keep this :root block as it is; lint.mjs compares it. */
 :root{
   color-scheme:light;
   --paper:#F6F5F0;
@@ -147,9 +147,9 @@ claim: what the skill will not do -> struck list
   <p class="kick"><b>01</b> Phases →</p>
   <h2>The look is picked; the skill is being written.</h2>
   <div class="phases">
-    <div class="box fill ph enter"><span class="n">1</span><div><p class="t">extract the look</p><p class="s">724 s film, 60 frames, 6 stills, 2 colours sampled</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">2</span><div><p class="t">try it on Miniplan and Postplan</p><p class="s">4 variants, 8 uploads, every receipt "ok": true</p></div><span class="kick st">Done</span></div>
-    <div class="box fill ph enter"><span class="n">3</span><div><p class="t">pick a variant</p><p class="s">sheet for the plan, board for status</p></div><span class="kick st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">1</span><div><p class="t">extract the look</p><p class="s">724 s film, 60 frames, 6 stills, 2 colours sampled</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">2</span><div><p class="t">try it on Miniplan and Postplan</p><p class="s">4 variants, 8 uploads, every receipt "ok": true</p></div><span class="kick done st">Done</span></div>
+    <div class="box fill ph enter"><span class="n">3</span><div><p class="t">pick a variant</p><p class="s">sheet for the plan, board for status</p></div><span class="kick done st">Done</span></div>
     <div class="box lift ph enter"><span class="n">4</span><div><p class="t">write the skill</p><p class="s">SKILL.md, look.md, two templates, lint.mjs</p></div><span class="kick now st">Now →</span></div>
     <div class="box ph enter"><span class="n">5</span><div><p class="t">evals</p><p class="s">evals.json and a fresh-agent run</p></div><span class="kick st">Next</span></div>
     <div class="box ghost ph enter"><span class="n">6</span><div><p class="t">ship</p><p class="s">pull request into main</p></div><span class="kick st">Later</span></div>
@@ -160,8 +160,8 @@ claim: what the skill will not do -> struck list
   <p class="kick"><b>02</b> Now →</p>
   <h2>Phase 4 turns the picked page into a template.</h2>
   <div class="box tasks">
-    <div class="task done"><span>look.md: tokens, states, rules</span><span class="kick">Done</span></div>
-    <div class="task done"><span>sheet.html and board.html</span><span class="kick">Done</span></div>
+    <div class="task done"><span>look.md: tokens, states, rules</span><span class="kick done">Done</span></div>
+    <div class="task done"><span>sheet.html and board.html</span><span class="kick done">Done</span></div>
     <div class="task"><span>lint.mjs and its tests</span><span class="kick now">Now</span></div>
     <div class="task"><span>SKILL.md and the README row</span><span class="kick">Next</span></div>
   </div>
