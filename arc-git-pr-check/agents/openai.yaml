@@ -1,0 +1,4 @@
+interface:
+  display_name: "Git PR Check"
+policy:
+  allow_implicit_invocation: false

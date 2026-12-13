@@ -1,10 +1,13 @@
 ---
 name: arc-defining-work
-description: Destination router for new work-item creation across GitHub Issues, Linear, or Agile Accelerator. Use when asked to create stories, build a backlog, define work from codebase analysis, or convert requirements into tracked work items and the destination tracker is not yet fixed. Do not use for implementation planning of existing work.
+description: Picks a tracker and creates the work items.
+disable-model-invocation: true
 ---
 # Arc Defining Work
 
 Route new-work requests to the right creation skill. The leading word is **destination-first**: ask where to create work before analysis or mutation, then delegate to the destination specialist. This skill creates work items itself only for Agile Accelerator.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

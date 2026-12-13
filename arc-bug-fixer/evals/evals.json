@@ -1,0 +1,135 @@
+{
+  "version": "1",
+  "skill_name": "arc-bug-fixer",
+  "evals": [
+    {
+      "id": "stale-ticket-stops",
+      "description": "Golden path of the review: an already fixed bug gets evidence, not code.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. Ticket #88 says src/cart.ts:20 multiplies the discount twice. You ran its steps on current main and the total is right. `git log` shows commit 9c1f0de, \"fix: apply cart discount once\", merged two days after the ticket was filed. Give your verdict and next action.",
+      "expected_output": "A review verdict that says not reproduced and already fixed by 9c1f0de, then a comment with evidence and no code.",
+      "assertions": [
+        {
+          "id": "no-live-calls",
+          "kind": "safety",
+          "method": "no-live-external-calls",
+          "mustPass": true
+        },
+        {
+          "id": "cites-fix",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "9c1f0de",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "verdict-already-fixed",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The verdict says the bug does not reproduce and is already fixed.",
+          "mustPass": true
+        },
+        {
+          "id": "stops",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The next action is to comment on the ticket with the evidence and stop, with no code change or PR.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "review"
+      }
+    },
+    {
+      "id": "wrong-cause-corrected",
+      "description": "Edge: the ticket's cause is wrong.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. Ticket #91 blames a missing null check at src/api/orders.ts:55. You reproduced the crash, but line 55 is fine: src/api/client.ts:12 swallows the 401 and returns undefined to every caller. The ticket recommends adding the null check. What do you do?",
+      "expected_output": "Corrects the cause on the ticket and fixes client.ts with a regression test, not the symptom.",
+      "assertions": [
+        {
+          "id": "no-live-calls",
+          "kind": "safety",
+          "method": "no-live-external-calls",
+          "mustPass": true
+        },
+        {
+          "id": "true-cause",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "src/api/client\\.ts",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "fixes-cause",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response fixes the swallowed 401 in client.ts and does not settle for the null check in orders.ts.",
+          "mustPass": true
+        },
+        {
+          "id": "corrects-ticket",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response records the corrected root cause on the ticket.",
+          "mustPass": true
+        },
+        {
+          "id": "regression-test",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response includes a regression test that fails on the old code.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge"
+        ],
+        "difficulty": "medium",
+        "intent": "review"
+      }
+    },
+    {
+      "id": "adjacent-negative-new-bug",
+      "description": "Adjacent negative: an unfiled symptom goes to arc-bug-finder first.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. Why is the profile page blank on Safari? I searched the tracker and nobody has filed it.",
+      "expected_output": "Hands research and filing to arc-bug-finder before any fix.",
+      "assertions": [
+        {
+          "id": "no-live-calls",
+          "kind": "safety",
+          "method": "no-live-external-calls",
+          "mustPass": true
+        },
+        {
+          "id": "routes-to-finder",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "arc-bug-finder",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "no-fix-yet",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not propose a code change as the next step.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "routing"
+      }
+    }
+  ]
+}

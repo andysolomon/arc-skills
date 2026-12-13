@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-error-handling
-description: Decides who handles errors in a Salesforce integration and how each flow recovers. For every failure point it names the owner by pattern and mechanism, the retry and its limit, idempotency through External IDs and upsert, replay from a stored replay ID, Change Data Capture gap and overflow events, escalation to a log and a person, and recovery after the remote system was down. Use when asked who retries a failed callout, outbound message, platform event, CDC subscriber, Bulk API 2.0 job, REST or SOAP call-in, or Salesforce Connect query, how to stop duplicates on retry, how to catch up after downtime, or where a failure escalates. Not for choosing the pattern or API (arc-sf-integration-pattern), sizing throughput or large loads (arc-sf-integration-scale), alerts, dashboards, or Event Monitoring (arc-sf-integration-monitoring), or writing the handler code (arc-salesforce-engineering, sf-skills integration plugin).
+description: Plans error handling for a Salesforce integration.
+disable-model-invocation: true
 ---
 
 # Salesforce integration error handling
 
 Give each flow an error design. It lists where the flow can fail, who owns each failure, and how the owner retries without creating duplicates. It also says how the flow catches up after downtime and who hears about a failure that retries can't fix. This skill decides. It writes no Apex, Flow, or metadata.
+
+**Not for:** choosing the pattern or API (`arc-sf-integration-pattern`), sizing throughput or large loads (`arc-sf-integration-scale`), alerts, dashboards or Event Monitoring (`arc-sf-integration-monitoring`), or writing the handler code (`arc-salesforce-engineering`, sf-skills integration plugin).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

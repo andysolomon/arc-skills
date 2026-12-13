@@ -1,11 +1,14 @@
 ---
 name: arc-article-to-images
-description: Turn articles, essays, or technical posts into source-grounded covers, subsection covers, visual explainers, and educational carousels. Use for article-to-image requests, arc-reader cover art, or field-notes-style graphics with bold typography, cobalt accents, and diagrams. Do not use for text-only summaries or general website design.
+description: Turns an article into covers and explainer images.
+disable-model-invocation: true
 ---
 
 # Article to Images
 
 Translate an article's ideas into readable, standalone images. Default to the editorial field-notes style in [references/field-notes.md](references/field-notes.md); a user-supplied style or brand takes precedence. Produce images, not just generation prompts, unless the user asks for a storyboard or prompts only.
+
+**Not for:** text-only summaries or general website design.
 
 ## Workflow
 

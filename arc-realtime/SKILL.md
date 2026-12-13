@@ -1,6 +1,7 @@
 ---
 name: arc-realtime
-description: Adds live connections to a Foldkit app built from arc-web-production's template - a room WebSocket held by the app's Durable Object, presence, a screen for every connection state with backoff and catch-up after a reconnect, and a WebRTC data channel signalled through the same socket. Use when asked to make an app live, to show another person's change without a reload, to show who is connected, or to add, test or debug a WebSocket, reconnect logic or WebRTC signalling. Not for data that changes every few minutes (the template's poll is enough), for choosing where a socket, TURN or media server runs (arc-system-architecture), or for camera and microphone calls, which are documented but not verified.
+description: Adds WebSockets, presence and WebRTC to a Foldkit app.
+disable-model-invocation: true
 ---
 
 # Realtime
@@ -8,6 +9,10 @@ description: Adds live connections to a Foldkit app built from arc-web-productio
 A live connection here is one WebSocket per open page, to a room the server holds. In Foldkit the socket is a Subscription, which is a stream of Messages from outside the app. Sending is a Command. Every frame is decoded with a Schema before it becomes a Message, and every connection state has its own screen.
 
 This skill builds level 4 of `arc-design`'s pyramid and starts from `arc-web-production`'s template. [overlay/](overlay) is a working example on the template's notes app: a note added by one person shows for everyone, each person sees how many are connected, the socket reconnects with backoff and catches up, and two pages open a WebRTC data channel through the same socket. Copy from it. This skill builds the app side and says what the server must do. Where that server runs is `arc-system-architecture`'s decision.
+
+**Not for:** data that changes every few minutes (the template's poll is enough), choosing where a socket, TURN or media server runs (`arc-system-architecture`), or camera and microphone calls, which are documented but not verified.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

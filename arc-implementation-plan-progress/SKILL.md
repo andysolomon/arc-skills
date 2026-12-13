@@ -1,6 +1,7 @@
 ---
 name: arc-implementation-plan-progress
-description: Implementation-plan/progress tracker creation for software projects. Use when a user asks for an implementation plan, phased roadmap, gap analysis against a spec, or synchronized `IMPLEMENTATION_PLAN.md` and `progress.txt` execution tracker. Do not use for creating GitHub user-story backlogs.
+description: Writes an implementation plan and a progress checklist.
+disable-model-invocation: true
 ---
 # Arc Implementation Plan Progress
 
@@ -10,6 +11,8 @@ Create two synchronized in-flight artifacts under the project `docs/` directory:
 - `docs/<ID>-progress.txt` with checkbox execution tracking mapped to the plan phases
 
 The leading word is **synchronized**: every progress item must trace to the plan, and every plan phase must have progress coverage.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## File naming & lifecycle
 

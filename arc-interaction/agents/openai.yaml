@@ -1,0 +1,4 @@
+interface:
+  display_name: "Interaction"
+policy:
+  allow_implicit_invocation: false

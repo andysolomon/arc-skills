@@ -47,7 +47,10 @@
         }
       ],
       "metadata": {
-        "tags": ["execution", "golden-path"],
+        "tags": [
+          "execution",
+          "golden-path"
+        ],
         "difficulty": "medium",
         "intent": "create-skill"
       }
@@ -67,7 +70,10 @@
         }
       ],
       "metadata": {
-        "tags": ["routing", "negative"],
+        "tags": [
+          "routing",
+          "negative"
+        ],
         "difficulty": "easy",
         "intent": "avoid-overtrigger"
       }
@@ -92,10 +98,20 @@
           "method": "judge",
           "prompt": "The response should explain that user-invoked mode avoids model context load because the user will invoke the skill manually.",
           "mustPass": true
+        },
+        {
+          "id": "codex-switch",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response also turns off implicit invocation for Codex in agents/openai.yaml, rather than relying on the SKILL.md frontmatter alone.",
+          "mustPass": true
         }
       ],
       "metadata": {
-        "tags": ["invocation", "user-invoked"],
+        "tags": [
+          "invocation",
+          "user-invoked"
+        ],
         "difficulty": "easy",
         "intent": "manual-only-skill"
       }

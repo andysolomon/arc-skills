@@ -1,6 +1,7 @@
 ---
 name: arc-web-production
-description: Builds web apps that last, on the Effect stack - Foldkit (The Elm Architecture on Effect v4, no React), Vite, tests that run without a browser, and an Alchemy stack that deploys to Cloudflare. Use when asked to build, extend, restyle, test or ship a real web app, dashboard or frontend; when a Lakebed prototype has outgrown Lakebed; or to render app data as a script-free page. Not for one-off answers and reports (arc-html-response), throwaway shared-state prototypes (Lakebed, through arc-html-response), screens inside a Salesforce org (arc-salesforce-engineering), or deciding where a system runs (arc-system-architecture).
+description: Builds and ships a Foldkit web app on Cloudflare.
+disable-model-invocation: true
 ---
 
 # Web production
@@ -8,6 +9,10 @@ description: Builds web apps that last, on the Effect stack - Foldkit (The Elm A
 A web app here is a Foldkit program: one Model, Messages as facts, a pure `update`, a pure `view`, and side effects as Commands. [template/](template) is a small working app in that shape: a notes list with its tests, a mock API, a static render, a style lint, an API check and a Cloudflare stack. Start from it; don't start from a blank folder or from React.
 
 This skill builds level 2 of `arc-design`'s pyramid, an app. The levels above it start from the same template and add to it: `arc-interaction` for gestures and springs (level 3), `arc-realtime` for live connections (level 4), `arc-3d` for scenes on the GPU (level 5). Load the one the request needs after step 2.
+
+**Not for:** one-off answers and reports (`arc-html-response`), throwaway shared-state prototypes (Lakebed, through `arc-html-response`), screens inside a Salesforce org (`arc-salesforce-engineering`), or deciding where a system runs (`arc-system-architecture`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

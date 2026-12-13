@@ -9,6 +9,9 @@
 # OpenCode Go refuses requests without an x-opencode-session header; models.json sends $OPENCODE_SESSION,
 # which this script sets once per run.
 # arc-skill-eval comes from $ARC_SKILL_EVAL (a path to its CLI .js) or else npx.
+# Skills here are manual-only, and Pi leaves those out of the prompt. So the suite runs from a staged
+# copy whose prompts start with /skill:<name>, the way a user starts the skill. Its siblings are linked
+# beside it, so a handoff to ../<skill>/SKILL.md resolves. Runs still land in <skill-dir>/evals-runs.
 # diagram-design, when installed, is loaded as an extra skill, since arc-html-response routes figures to it.
 set -euo pipefail
 
@@ -36,11 +39,28 @@ export OPENCODE_API_KEY
 export OPENCODE_SESSION="arc-evals-$(date +%s)-$RANDOM"
 
 for d in "$HOME/.claude/skills/diagram-design" "$HOME/.agents/skills/diagram-design"; do
-  [ -f "$d/SKILL.md" ] && { extra=(--extra-skill "$d" "${extra[@]}"); break; }
+  [ -f "$d/SKILL.md" ] && { extra=(--extra-skill "$d" ${extra[@]+"${extra[@]}"}); break; }
 done
 
 if [ -n "${ARC_SKILL_EVAL:-}" ]; then cli=(node "$ARC_SKILL_EVAL"); else cli=(npx -y arc-skill-eval@0.26.1); fi
 cd "$repo"
-exec "${cli[@]}" run "$skill" --runtime pi-sdk --agent-dir "$here" \
+name=$(basename "$(cd "$skill" && pwd)")
+stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
+for d in "$repo"/*/; do
+  d=${d%/}
+  if [ -f "$d/SKILL.md" ] && [ "${d##*/}" != "$name" ]; then ln -s "$d" "$stage/${d##*/}"; fi
+done
+mkdir -p "$skill/evals-runs" "$stage/$name"
+tar -C "$skill" --exclude ./evals-runs --exclude node_modules -cf - . | tar -C "$stage/$name" -xf -
+ln -s "$(cd "$skill/evals-runs" && pwd)" "$stage/$name/evals-runs"
+node -e '
+const fs = require("fs"), [dir, name] = process.argv.slice(1), file = dir + "/evals/evals.json";
+if (!/^disable-model-invocation: *true$/m.test(fs.readFileSync(dir + "/SKILL.md", "utf8").split("\n---\n")[0])) process.exit();
+const suite = JSON.parse(fs.readFileSync(file, "utf8"));
+for (const c of suite.evals) c.prompt = `/skill:${name} ${c.prompt}`;
+fs.writeFileSync(file, JSON.stringify(suite, null, 2));
+' "$stage/$name" "$name"
+
+"${cli[@]}" run "$stage/$name" --runtime pi-sdk --agent-dir "$here" \
   --model "opencode-go/$runner" --judge-model "opencode-go/$judge" --sandbox none \
-  "${cases[@]}" "${extra[@]}"
+  ${cases[@]+"${cases[@]}"} ${extra[@]+"${extra[@]}"}

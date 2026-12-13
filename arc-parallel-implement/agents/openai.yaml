@@ -1,0 +1,4 @@
+interface:
+  display_name: "Parallel Implement"
+policy:
+  allow_implicit_invocation: false

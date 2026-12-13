@@ -1,4 +1,5 @@
 interface:
   display_name: "Implementation Plan Progress"
-  short_description: "Build precise implementation plans + progress logs"
-  default_prompt: "Use $implementation-plan-progress to create an implementation plan and progress.txt for this project based on current repo state and missing scope."
+  default_prompt: "Use $arc-implementation-plan-progress to create an implementation plan and progress.txt for this project based on current repo state and missing scope."
+policy:
+  allow_implicit_invocation: false

@@ -1,6 +1,7 @@
 ---
 name: arc-ideabrowser-openclaw-flow
-description: IdeaBrowser extraction into scaffold-ready specs. Use when crawling an IdeaBrowser idea page, extracting startup idea details, or producing a deterministic scaffold spec for implementation planning/progress tracking. Playwright CLI is primary; OpenClaw is fallback.
+description: Turns an IdeaBrowser idea into a project spec.
+disable-model-invocation: true
 metadata:
   short-description: Crawl IdeaBrowser pages and generate scaffold-ready extraction
 ---

@@ -1,6 +1,7 @@
 ---
 name: arc-system-architecture
-description: Decides where and how things run - which machine, platform or cloud service each part of a system runs on, how it is reached, what triggers it, where state and secrets live - and draws it as an architecture page, then writes it as code (an Alchemy stack, a compose file, a Tailscale serve, a schedule, manifests) when asked. Use when asked where something should run or be hosted, how to expose, tunnel, schedule or wire services together, to draw or review an architecture or deployment, or to move something to a different platform. Not for building the app itself (arc-web-production), work inside a Salesforce org (arc-salesforce-engineering), or learning system design step by step (arc-system-design).
+description: Decides where each part of a system runs.
+disable-model-invocation: true
 ---
 
 # System architecture
@@ -10,6 +11,10 @@ An architecture here is a placement. It records every component, where it runs, 
 In `arc-design`'s pyramid this skill is the architecture side of every level: what has to run behind a page, an app, a live connection or a 3D scene. [references/placement.md](references/placement.md) says which rung each level needs.
 
 This skill owns the wiring between parts: platforms, tunnels, hosts, schedules, clusters, DNS, and the infrastructure code for them. The app inside a part belongs to its own layer: `arc-web-production` for a web app (its deploy guide covers its own Alchemy stack), `arc-salesforce-engineering` for an org.
+
+**Not for:** building the app itself (`arc-web-production`), work inside a Salesforce org (`arc-salesforce-engineering`), or learning system design step by step (`arc-system-design`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

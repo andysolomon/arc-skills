@@ -1,6 +1,7 @@
 ---
 name: arc-plan-schedule
-description: Turns a written plan (a Postplan page, PRD or plan doc) into a GitHub spec issue, tracer-bullet stories joined by native "blocked by" links, and a schedule page with Gantt charts and the waves of stories that can run in parallel, which a workflow rebuilds after every merged pull request. Use when asked to break a plan into stories or tickets and track them, to draw a Gantt of the work or show what can be worked on in parallel, to put stories already filed under a spec or PRD on a schedule, to keep a plan's schedule current as pull requests merge, or to apply a new version of a plan to issues already filed. Not for a single story or bug (arc-creating-user-stories, arc-bug-finder), for planning how to build one issue (arc-planning-work), or for deciding what the plan should be.
+description: Turns a plan into GitHub stories and a schedule page.
+disable-model-invocation: true
 ---
 
 # Plan schedule
@@ -8,6 +9,10 @@ description: Turns a written plan (a Postplan page, PRD or plan doc) into a GitH
 Take a plan from prose to tracked work: a spec, tracer-bullet stories, and a schedule page that answers "what is built, what can start now, and what can run side by side". GitHub is the source of truth; the page is rebuilt from it.
 
 `<skill-dir>` is this skill's folder.
+
+**Not for:** a single story or bug (`arc-creating-user-stories`, `arc-bug-finder`), planning how to build one issue (`arc-planning-work`), or deciding what the plan should be.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

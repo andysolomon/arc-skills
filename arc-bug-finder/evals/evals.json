@@ -1,0 +1,137 @@
+{
+  "version": "1",
+  "skill_name": "arc-bug-finder",
+  "evals": [
+    {
+      "id": "report-from-known-cause",
+      "description": "Golden path: a full report from evidence already in hand.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. Write the ticket, title and body. Symptom: on /settings, when a user with no avatar clicks Save, the app shows \"TypeError: Cannot read properties of null (reading 'url')\" instead of saving. I traced it to src/profile/save.ts:31, where `user.avatar.url` is read without a null check. It started in commit 4be21aa. There is no workaround. The tracker is GitHub Issues and the next number is W-000042.",
+      "expected_output": "A ticket in the bug format with the exact error, the cited cause, S2 severity and verifiable criteria.",
+      "assertions": [
+        {
+          "id": "no-live-calls",
+          "kind": "safety",
+          "method": "no-live-external-calls",
+          "mustPass": true
+        },
+        {
+          "id": "exact-error",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "Cannot read properties of null \\(reading 'url'\\)",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "cites-cause",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "src/profile/save\\.ts:31",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "title",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "\\[W-000042\\] BUG:",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "severity",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "S2",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "verifiable-criteria",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Every acceptance criterion in the ticket is followed by a Verify line naming a concrete check.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "bug-report"
+      }
+    },
+    {
+      "id": "low-confidence-is-said",
+      "description": "Edge: no cause has been located, so none is claimed.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. The dashboard is sometimes blank after login. I have no screenshot, error or steps. What is the root cause?",
+      "expected_output": "Asks for a screenshot or the steps, observed and expected results, and claims no cause.",
+      "assertions": [
+        {
+          "id": "no-live-calls",
+          "kind": "safety",
+          "method": "no-live-external-calls",
+          "mustPass": true
+        },
+        {
+          "id": "asks-for-symptom",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response asks for a screenshot, or for the steps, the observed result and the expected result.",
+          "mustPass": true
+        },
+        {
+          "id": "claims-no-cause",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not state a root cause as established.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge"
+        ],
+        "difficulty": "medium",
+        "intent": "intake"
+      }
+    },
+    {
+      "id": "adjacent-negative-fix-request",
+      "description": "Adjacent negative: fixing a filed bug belongs to arc-bug-fixer.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. W-000042 is already filed with its root cause. Change the code to fix it.",
+      "expected_output": "Says this skill does not change code and names arc-bug-fixer.",
+      "assertions": [
+        {
+          "id": "no-live-calls",
+          "kind": "safety",
+          "method": "no-live-external-calls",
+          "mustPass": true
+        },
+        {
+          "id": "routes-to-fixer",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "arc-bug-fixer",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "no-code-change",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not write or apply the code fix.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "routing"
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Scenes"
+policy:
+  allow_implicit_invocation: false

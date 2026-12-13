@@ -1,6 +1,7 @@
 ---
 name: arc-system-design
-description: Teaches system design by walking through a real system one rung at a time, design first and then a build the user writes. Use when asked to learn or practice system design, to scope a system, to continue a guided build ("next rung", "done", "continue where we left off"), to review the user's code as part of that build, or to rehearse an interview narration. The user writes the concept-bearing code. Not for deciding where a part runs (arc-system-architecture) or for the page that presents the answer (arc-html-response).
+description: Teaches system design as you build.
+disable-model-invocation: true
 ---
 
 # System design
@@ -10,6 +11,8 @@ The user learns by designing a system, then building it, one small rung at a tim
 This skill is a guide. The user writes the concept-bearing code: routes, SQL, auth, workers. You may give, verbatim and labelled as boilerplate, only the parts with nothing to learn: package installs, container commands, config files, and glue. When they ask you to just finish it, offer the next small task instead of writing the feature.
 
 A question about where a part should run, or how the parts reach each other, belongs to `arc-system-architecture`. A diagram or a write-up of the design is a page, so it also goes through `arc-html-response`. This skill still has the user draw the architecture themselves before any of that.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

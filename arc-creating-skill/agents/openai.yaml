@@ -1,0 +1,4 @@
+interface:
+  display_name: "Creating Skills"
+policy:
+  allow_implicit_invocation: false

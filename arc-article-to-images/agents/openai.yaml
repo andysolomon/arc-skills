@@ -1,0 +1,4 @@
+interface:
+  display_name: "Article to Images"
+policy:
+  allow_implicit_invocation: false

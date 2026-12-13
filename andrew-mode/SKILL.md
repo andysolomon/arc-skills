@@ -1,12 +1,14 @@
 ---
 name: andrew-mode
-description: Andrew's working conventions for agents. Use for /andrew-mode, "andrew mode", or a request to work in his style.
+description: Sets Andrew's working rules for the agent.
 disable-model-invocation: true
 ---
 
 # Andrew mode
 
 How the user wants work done. This skill governs behavior, not routing. It never chooses the work and never ships it.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Scope
 
