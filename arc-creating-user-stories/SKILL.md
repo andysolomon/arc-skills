@@ -52,4 +52,4 @@ This skill owns the canonical story format for the arc skill family. For the sto
 - Use `arc-planning-work` when the user asks to plan implementation of an existing issue.
 - Use `arc-defining-work` when the destination tracker has not been chosen yet; it routes here once the user picks GitHub Issues.
 - Use `arc-prd-to-issues` to slice a PRD into tracer-bullet issues; it writes each body in this skill's format. When the user names this skill for slices that already exist, convert them per step 2 instead of routing away.
-- Use `arc-linear-issue-creator` when the destination is Linear; it consumes this skill's [STORY_FORMAT.md](STORY_FORMAT.md).
+- For Linear, use `arc-defining-work`; it creates the issues in this skill's [STORY_FORMAT.md](STORY_FORMAT.md).

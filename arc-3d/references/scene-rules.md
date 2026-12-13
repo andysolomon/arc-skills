@@ -72,7 +72,7 @@ Everything except `scene.ts` and `entry.ts` imports cleanly in Node. `scene.ts` 
 - **Cap the pixel ratio** at `MAX_PIXEL_RATIO` (2). A 3x screen gets a 2x buffer.
 - **Reduced motion is one frame.** At the start of each transition the scene asks `prefers-reduced-motion`. When it is `reduce`, progress starts at 1, so the change is drawn once and the loop stops.
 - **Motion shows meaning.** A bar grows in when its note is added and slides when its state changes lane. The view turns when a turn button is pressed. Nothing spins on its own.
-- **Report what the loop does.** The scene writes `data-scene-state` (`idle`, `animating`, `stopped`, `lost`, `disposed`) and `data-scene-frames` on the canvas. The browser test reads them, and so can `arc-webgl-performance`.
+- **Report what the loop does.** The scene writes `data-scene-state` (`idle`, `animating`, `stopped`, `lost`, `disposed`) and `data-scene-frames` on the canvas. The browser test reads them.
 - **Instance what repeats.** One `InstancedMesh` draws every bar in one call. When it must grow, dispose the old one first.
 - **`dispose` frees what `startScene` built.** Every geometry, every material, the instanced mesh, then `renderer.dispose()` and `renderer.forceContextLoss()`. A browser limits how many WebGL contexts a page may hold (the number is not checked here), so give this one back at once.
 

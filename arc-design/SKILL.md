@@ -15,7 +15,7 @@ Each level has a UI side, which is what the browser has to run, and an architect
 | 2 App | State, a server and tests: a Lakebed prototype first, then Foldkit on Effect. | A server that keeps state: Lakebed for a try, then a Worker with a Durable Object. | `arc-web-production` |
 | 3 Interaction | Drag, swipe, springs and layout moves, where CSS keyframes stop being enough. | Nothing new. It all runs in the browser. | `arc-interaction` |
 | 4 Realtime | Live connections: WebSockets, presence, WebRTC. | A server that holds connections open. WebRTC media also needs a TURN or media server. | `arc-realtime` |
-| 5 3D | Scenes on the GPU: three.js, WebGL, shaders. | Storage for models and textures. An offline render needs a host with a GPU. | `arc-3d`, with `arc-webgl-performance` for frame rate |
+| 5 3D | Scenes on the GPU: three.js, WebGL, shaders. | Storage for models and textures. An offline render needs a host with a GPU. | `arc-3d` |
 
 Two layer skills sit beside the levels:
 

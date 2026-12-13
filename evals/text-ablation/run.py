@@ -25,6 +25,12 @@ def write(p, b): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').w
 def skill_files(): return [f for f in sh(['git', 'ls-files'], cwd=REPO).split('\n') if re.match(r'(arc-[a-z0-9-]+|andrew-mode)/', f) and not re.match(r'[^/]+/(evals|tests)/', f)]
 
 def prepare():
+    for d, setup in (('base-app', ['npm', 'ci', '--no-audit', '--no-fund']), ('grader', ['npm', 'i', '--no-audit', '--no-fund', 'playwright-core@1.65.1', 'axe-core@4.14.1'])):
+        if os.path.exists(f'{ROOT}/{d}/node_modules'): continue
+        os.makedirs(f'{ROOT}/{d}', exist_ok=True)
+        if d == 'base-app': shutil.copytree(f'{REPO}/arc-web-production/template', f'{ROOT}/{d}', dirs_exist_ok=True)
+        else: write(f'{ROOT}/{d}/package.json', b'{"private": true}')
+        sh(setup, cwd=f'{ROOT}/{d}')
     untracked = [f for f in sh(['git', 'ls-files', '-o', '--exclude-standard'], cwd=REPO).split('\n') if re.match(r'arc-[a-z0-9-]+/(?!tests/)', f)]
     for task in TASKS:
         d = f'{ROOT}/{task}/repo'

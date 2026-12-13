@@ -61,11 +61,11 @@ After posting the issue comment, also create synchronized in-flight artifacts un
 - `docs/issue-<number>-IMPLEMENTATION_PLAN.md`
 - `docs/issue-<number>-progress.txt`
 
-Follow `arc-implementation-plan-progress/references/output-contract.md`. Initialize progress with:
+Follow [OUTPUT_CONTRACT.md](OUTPUT_CONTRACT.md). Initialize progress with:
 
 ```bash
 mkdir -p docs
-arc-implementation-plan-progress/scripts/init_progress_txt.sh \
+<skill-dir>/scripts/init_progress_txt.sh \
   docs/issue-<number>-IMPLEMENTATION_PLAN.md \
   docs/issue-<number>-progress.txt
 ```

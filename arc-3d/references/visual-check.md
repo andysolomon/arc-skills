@@ -82,7 +82,7 @@ Stop on the first of these:
 
 The stop conditions are adapted from dream-loop's exit rules. dream-loop scores out of 10 on composition, lighting, materials and details. This level uses `PASS` and `FAIL` lines, because its scenes are flat and unlit and the question is whether the data reads.
 
-Frame rate is not part of this loop. dream-loop checks it; here it belongs to `arc-webgl-performance`.
+Frame rate is not part of this loop. dream-loop checks it; here it needs a real GPU.
 
 ## With dream-loop installed
 

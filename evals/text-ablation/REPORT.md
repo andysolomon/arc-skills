@@ -1,6 +1,6 @@
 # Which text earns its context window?
 
-On the two tasks tested, none of it did. Agents with a short root file and this repo's lints did as well as agents with every skill installed. The text that lost has been deleted; the rest is listed below as untested.
+On the two tasks tested, none of it did. Agents with a short root file and this repo's lints did as well as agents with every skill installed. The text that lost has been deleted. The rest is untested, and kept unless noted below.
 
 Plan and prune rule, committed before the scored runs: [PREREGISTRATION.md](PREREGISTRATION.md). Raw numbers: [results/](results/).
 
@@ -56,7 +56,7 @@ All docs together went from 1,075 KB to 972 KB. The two skills keep their frontm
 | The mock API and the Worker behave the same | `template/test/api.test.ts` | `npm test` |
 | No sideways scroll, clipped text, weak contrast or tiny text, at three widths, light and dark | `arc-html-response/scripts/check-layout.mjs` | CI, and per page |
 | Named charts, safe external links, no placeholder title or relative dates | `arc-html-response/scripts/lint.sh` | CI, and per page |
-| Links and paths resolve, version pins match, nothing said twice, a byte budget that only goes down | `scripts/check-text.mjs` | CI |
+| Links, paths and skill names resolve, version pins match, nothing said twice, a byte budget that only goes down | `scripts/check-text.mjs` | CI |
 
 Each new check has a test that breaks something on purpose and expects the check to notice.
 
@@ -76,12 +76,12 @@ It agreed with a blind hand reading on 31 of 48 sampled claims (65%). That is go
 
 ## Never opened
 
-In 720 local sessions outside this repo, 109 of the 190 docs were never opened (567 KB). These whole skills were not either:
+In 720 local sessions outside this repo, 109 of the 190 docs were never opened (567 KB). Sessions on other machines weren't counted.
 
-- **In place for over a month:** `arc-gitlab-glab`, `arc-contract-review`, `arc-bug-fixer`, `arc-webgl-performance`, `arc-linear-issue-creator`, `arc-ideabrowser-openclaw-flow`, `arc-implementation-plan-progress`, `arc-project-deploy-portfolio-sync`.
-- **New, so this says little:** `arc-feature-map`, `arc-formal-verification`, `arc-verification`.
+Eleven whole skills were among them. The prune rule doesn't cover skills the tasks never use, so the repo's owner decided:
 
-They were not deleted. Neither task exercises them, and the plan said untested text would be reported, not removed. Sessions on other machines weren't counted.
+- **Deleted, after over a month without use:** `arc-gitlab-glab`, `arc-contract-review`, `arc-bug-fixer`, `arc-webgl-performance`, `arc-linear-issue-creator`, `arc-ideabrowser-openclaw-flow`, `arc-implementation-plan-progress`, `arc-project-deploy-portfolio-sync`. `arc-planning-work` still needed `arc-implementation-plan-progress`'s file contract and two scripts, so they moved there. The docs are now 858 KB.
+- **Kept, because they are days old:** `arc-feature-map`, `arc-formal-verification`, `arc-verification`.
 
 ## Limits
 
@@ -94,4 +94,4 @@ They were not deleted. Neither task exercises them, and the plan said untested t
 
 ## Run it again
 
-`python3 run.py prepare | run | grade | audit | report | confirm`, from this folder. Workspaces go to `~/.cache/arc-ablation`.
+`python3 run.py prepare | run | grade | audit | report | confirm`, from this folder. Workspaces go to `~/.cache/arc-ablation` (about 12 GB; safe to delete after). The raw transcripts from this round were deleted; the scores in `results/` are what remains.

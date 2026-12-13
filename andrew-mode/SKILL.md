@@ -19,7 +19,7 @@ Hand every workflow step to the arc skill that owns it. Do not restate their rul
 | implement one issue | arc-work-issue |
 | implement a batch | arc-parallel-implement |
 | file a defect | arc-bug-finder |
-| fix a filed defect | arc-bug-fixer |
+| fix a filed defect | arc-work-issue |
 | commit format | arc-conventional-commits |
 | branch, PR, merge | arc-git-pr-check |
 

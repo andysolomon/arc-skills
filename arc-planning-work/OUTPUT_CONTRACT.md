@@ -6,7 +6,8 @@ collide in `docs/`: the tracked work-item ID when one exists
 (`docs/W-000025-IMPLEMENTATION_PLAN.md`, `docs/W-000025-progress.txt`), else a short
 kebab-case feature slug (`docs/rate-limit-IMPLEMENTATION_PLAN.md`,
 `docs/rate-limit-progress.txt`). The plan and its progress file MUST share one prefix.
-On completion (all items `[x]` / shipping PR merged), move both into `docs/archive/`.
+On completion (all items `[x]` / shipping PR merged), move both into `docs/archive/` with
+`<skill-dir>/scripts/archive_plan.sh <plan-file> <progress-file>`.
 
 ## Plan File
 Use `docs/<ID>-IMPLEMENTATION_PLAN.md` (or a user-specified filename under `docs/`).

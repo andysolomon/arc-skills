@@ -15,7 +15,7 @@
  * pixel ratio is capped, and reduced motion draws one frame.
  *
  * It does not prove frame rate. Headless Chromium draws WebGL in software (SwiftShader),
- * so timing here says nothing about a real GPU. Use arc-webgl-performance for that.
+ * so timing here says nothing about a real GPU. Measure frame rate on real hardware.
  *
  * Start it on an API with no notes to also check the empty state.
  */

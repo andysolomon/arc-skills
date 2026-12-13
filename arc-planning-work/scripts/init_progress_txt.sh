@@ -38,11 +38,11 @@ NOW="$(date "+%Y-%m-%d %H:%M:%S %Z")"
 # - ## Phase 1 - Foundation
 # - ## Phase A - Security
 # - ## 1) Phase 1: Foundation
-PHASES="$(rg '^\s*##\s+((Phase\s+[A-Za-z0-9]+)|([0-9]+\)\s+Phase\s+[A-Za-z0-9]+)).*$' "$PLAN_FILE" || true)"
+PHASES="$(grep -E '^[[:space:]]*##[[:space:]]+([0-9]+\)[[:space:]]+)?Phase[[:space:]]+[A-Za-z0-9]+' "$PLAN_FILE" || true)"
 
 if [[ -z "$PHASES" ]]; then
   # Fallback: any level-2 heading
-  PHASES="$(rg '^\s*##\s+.+$' "$PLAN_FILE" || true)"
+  PHASES="$(grep -E '^[[:space:]]*##[[:space:]]+.+' "$PLAN_FILE" || true)"
 fi
 
 if [[ -z "$PHASES" ]]; then
@@ -65,14 +65,13 @@ if [[ ! -f "$PROGRESS_FILE" ]]; then
   exit 0
 fi
 
-# Merge mode: preserve completed entries from existing file where labels match.
-cp "$TMP_NEW" "$TMP_MERGED"
-while IFS= read -r done_line; do
-  label="$(echo "$done_line" | sed -E 's/^\[x\]\s*//')"
-  if [[ -n "$label" ]]; then
-    sed -i '' -E "s|^\[ \][[:space:]]*${label//\//\\/}$|[x] ${label}|" "$TMP_MERGED" || true
-  fi
-done < <(rg '^\[x\]\s+' "$PROGRESS_FILE" || true)
+# Merge mode: an item that was done stays done, if its line is otherwise the same.
+awk '
+  { key = $0; sub(/\[[ x]\]/, "", key); sub(/^[[:space:]]+/, "", key) }
+  NR == FNR { if ($0 ~ /^[[:space:]]*\[x\]/) done[key] = 1; next }
+  key in done { sub(/\[ \]/, "[x]") }
+  { print }
+' "$PROGRESS_FILE" "$TMP_NEW" > "$TMP_MERGED"
 
 mv "$TMP_MERGED" "$PROGRESS_FILE"
 echo "Updated $PROGRESS_FILE (completed items preserved where labels matched)"

@@ -8,7 +8,7 @@ description: >
   arc-creating-user-stories and plan formatting to arc-planning-work.
   TRIGGER when: user reports a bug, shares a screenshot of broken behavior,
   asks "why is this happening", or asks to file/triage/research a defect.
-  DO NOT TRIGGER when: user asks to implement a fix (use arc-bug-fixer), or to
+  DO NOT TRIGGER when: user asks to implement a fix (use arc-work-issue), or to
   plan greenfield features (use arc-defining-work).
 ---
 
@@ -19,7 +19,7 @@ reported defect as deeply as the repo and the open web allow, then files a
 high-quality, root-cause-backed bug in whatever tracker the project already uses.
 
 The output of this skill is a **filed bug ticket**, not a code change. Handing the
-fix off to implementation is a separate step ([arc-bug-fixer](../arc-bug-fixer/SKILL.md)).
+fix off to implementation is a separate step ([arc-work-issue](../arc-work-issue/SKILL.md)).
 
 ## Operating Principles
 
@@ -190,7 +190,6 @@ duplicate.
 |------|-------------|
 | Story body & acceptance-criteria format | [arc-creating-user-stories](../arc-creating-user-stories/SKILL.md) |
 | Fix/implementation plan to attach (incl. GitHub plan-comment workflow) | [arc-planning-work](../arc-planning-work/SKILL.md) |
-| Bulk Linear creation mechanics & W-number sequencing | [arc-linear-issue-creator](../arc-linear-issue-creator/SKILL.md) |
 | Branch/commit naming for the eventual fix | [arc-conventional-commits](../arc-conventional-commits/SKILL.md) |
 
 ### W-number sequencing
@@ -231,11 +230,10 @@ glab issue create \
 If `glab` is unavailable, use the REST API:
 `POST /projects/:id/issues` with `PRIVATE-TOKEN: $GITLAB_TOKEN`.
 
-### Linear (GraphQL)
+### Linear
 
-Follow [arc-linear-issue-creator](../arc-linear-issue-creator/SKILL.md) for context
-resolution (team/project/labels/W-number) and the `issueCreate` mutation. Set the
-issue to the bug-equivalent label/state for the team.
+Use the Linear MCP server, or the GraphQL API with `LINEAR_API_KEY`. Ask for the team
+key, and reuse the labels the team already has.
 
 ## Screenshot Handling per Tracker
 

@@ -65,7 +65,7 @@ A Worker serves the app and its static assets from one origin. Pick the service 
 
 ### 4. CI runner
 
-A scheduled job that fetches, computes and writes somewhere else, with nothing reaching in, can run on the repo's CI (a GitHub Actions `schedule:` or a GitLab pipeline schedule through `arc-gitlab-glab`). There is no host to keep up.
+A scheduled job that fetches, computes and writes somewhere else, with nothing reaching in, can run on the repo's CI (a GitHub Actions `schedule:` or a GitLab pipeline schedule). There is no host to keep up.
 - Secrets are CI secrets.
 - Runs are best-effort on time (minutes late is normal), and minutes are limited on private repos.
 - Verify: `actionlint` when it is installed; otherwise read the workflow, and after it is pushed (when asked), start one run by hand (`workflow_dispatch`).
@@ -128,4 +128,4 @@ Every scheduled job is safe to run twice: a retry or an overlapping run must not
 
 ## Not on the ladder
 
-Vercel isn't used for new work. An existing Vercel deploy, such as the portfolio, stays with `arc-project-deploy-portfolio-sync`.
+Vercel isn't used for new work. An existing Vercel deploy, such as the portfolio, stays where it is.

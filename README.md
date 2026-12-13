@@ -34,21 +34,18 @@ flowchart TD
         DW[arc-defining-work<br/>destination router]
         CUS[arc-creating-user-stories<br/>GitHub Issues backlog]
         PRD[arc-prd-to-issues<br/>PRD → tracer-bullet slices]
-        LIN[arc-linear-issue-creator<br/>Linear bulk creation]
-        AA[Agile Accelerator path<br/>inline in arc-defining-work]
+        AA[Linear and Agile Accelerator<br/>inline in arc-defining-work]
         BF[arc-bug-finder<br/>defect intake]
     end
 
     subgraph plan [2 — Plan]
-        PW[arc-planning-work<br/>plan an existing item]
-        IPP[arc-implementation-plan-progress<br/>docs/ plan + progress artifacts]
+        PW[arc-planning-work<br/>plan an existing item<br/>docs/ plan + progress files]
         PS[arc-plan-schedule<br/>spec, linked stories, waves + schedule page]
     end
 
     subgraph execute [3 — Execute & ship]
         WI[arc-work-issue<br/>one issue, worktree → PR per --ship]
         PI[arc-parallel-implement<br/>batch of planned stories]
-        BX[arc-bug-fixer<br/>work a filed bug]
         PRL[arc-pr-review-loop<br/>review → comment → iterate]
         CC[arc-conventional-commits]
         PRC[arc-git-pr-check<br/>--ship merge / auto / pr]
@@ -56,15 +53,12 @@ flowchart TD
 
     DW -->|GitHub + codebase/ideas| CUS
     DW -->|GitHub + PRD| PRD
-    DW -->|Linear| LIN
-    DW -->|Agile Accelerator| AA
-    BF -->|files ticket| BX
+    DW -->|Linear, Agile Accelerator| AA
+    BF -->|files ticket| WI
 
     CUS --> PW
     PRD --> PW
-    LIN --> PW
     AA --> PW
-    PW -.->|shares the plan/progress artifact contract| IPP
     PRD -->|filed stories| PS
     PS -->|wave 1| PI
 
@@ -72,7 +66,6 @@ flowchart TD
     PW --> PI
     WI --> CC --> PRC
     PI --> CC
-    BX --> CC
     PRC -->|--ship pr| PRL
     PRL -->|approved| PRC
 ```

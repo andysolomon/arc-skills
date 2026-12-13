@@ -41,6 +41,7 @@ CHECKS=(
   "feature map tool and example|bash arc-feature-map/tests/test-map.sh"
   "formal verification tool|bash arc-formal-verification/tests/test-formal.sh"
   "verification inventory|bash arc-verification/tests/test-inventory.sh"
+  "plan progress scripts|bash arc-planning-work/tests/test-progress.sh"
   "arc-3d entry guard|bash arc-3d/tests/test-entry-guard.sh"
 )
 TEMPLATES=(

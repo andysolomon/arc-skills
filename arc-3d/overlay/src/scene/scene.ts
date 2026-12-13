@@ -133,7 +133,7 @@ export const startScene = (canvas: HTMLCanvasElement, init: SceneInit): SceneHan
 
   const animating = (): boolean => barProgress < 1 || turnProgress < 1
   const open = (): boolean => !disposed && canRender(gate) && size.width > 0
-  /** For the browser test and for arc-webgl-performance: what the loop is doing. */
+  /** For the browser test: what the loop is doing. */
   const report = (): void => {
     canvas.dataset.sceneFrames = String(frames)
     canvas.dataset.sceneState = disposed ? "disposed" : gate.contextLost ? "lost" : !open() ? "stopped" : animating() ? "animating" : "idle"
