@@ -21,6 +21,9 @@ try "faint text in dark only fails, and names the view" 1 "320 dark" "@media (pr
 try "shrunken SVG text fails" 1 "text renders at" "svg{width:100%}" '<svg viewBox="0 0 2000 200"><text x="10" y="50" font-size="14">tiny</text></svg>'
 node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null
 if node "$skill/scripts/check-layout.mjs" "$work/worst.html" > "$work/out" 2>&1; then echo "PASS worst-case page"; pass=$((pass + 1)); else echo "FAIL worst-case page"; cat "$work/out"; fail=$((fail + 1)); fi
+# Fonts differ between machines, and the fallback ones are wider.
+sed 's#</style>#body{letter-spacing:.06em}</style>#' "$work/worst.html" > "$work/wide.html"
+if node "$skill/scripts/check-layout.mjs" "$work/wide.html" > "$work/out" 2>&1; then echo "PASS worst-case page in a wider font"; pass=$((pass + 1)); else echo "FAIL worst-case page in a wider font"; cat "$work/out"; fail=$((fail + 1)); fi
 for f in template components scripted; do
   if node "$skill/scripts/check-layout.mjs" "$skill/$f.html" > "$work/out" 2>&1; then echo "PASS $f.html"; pass=$((pass + 1)); else echo "FAIL $f.html"; cat "$work/out"; fail=$((fail + 1)); fi
 done
