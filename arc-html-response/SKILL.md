@@ -1,6 +1,7 @@
 ---
 name: arc-html-response
-description: Answers with an HTML page instead of terminal prose. Use when a reply explains, compares, plans, reviews, recommends or reports finished work, or has structure (steps, options, numbers, a flow), and when the user asks for a page, write-up, report, chart or diagram. Covers static pages for T3 Code and Postplan, a scripted rung for a click CSS can't handle (a strict Back-and-Next walk, a sortable table), choices asked through the harness's question dialog, and requests that need shared state (a vote, a shared checklist, live numbers), which it routes to a Lakebed app. Skip for one-liners, yes/no answers, commands to copy, and clarifying questions.
+description: Answers with an HTML page.
+disable-model-invocation: true
 ---
 
 # HTML response
@@ -13,6 +14,8 @@ node <skill-dir>/scripts/check-layout.mjs <page>     # --shots <dir> to look at 
 ```
 
 Show the page, and reply in a line or two: the main point, the link, and what you didn't verify.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Cases
 

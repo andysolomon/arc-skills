@@ -1,12 +1,15 @@
 ---
 name: arc-creating-user-stories
-description: User-story backlog creation for GitHub Issues using job stories with verifiable checklist acceptance criteria. Use when asked to create development stories, write GitHub issues from a plan, build a feature backlog, turn feature ideas into tracked user stories, or rewrite drafted slices or tickets into verifiable stories. Do not use for implementation planning after issues already exist.
+description: Writes user stories as GitHub issues.
+disable-model-invocation: true
 ---
 # Arc Creating User Stories
 
 Create a tracked backlog of independently deliverable user stories. The leading word is **verifiable**: every acceptance criterion must name the concrete method that proves it.
 
 This skill owns the canonical story format for the arc skill family. For the story-body template, numbering, and acceptance-criteria rules, load [STORY_FORMAT.md](STORY_FORMAT.md). For `gh` commands, labels, Projects, and auth details, read [GITHUB.md](GITHUB.md) before step 4, including when you only describe the commands.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

@@ -1,6 +1,7 @@
 ---
 name: arc-salesforce-engineering
-description: Builds screens and configuration inside a Salesforce org, as source in a Salesforce DX project - Lightning Web Components, Apex, permission sets, Flows and other metadata - tested with Jest before any org and with Apex tests in one, and deployed with the sf CLI. Use when asked to build, change, restyle, test or deploy something that runs inside a Salesforce org or changes its configuration (a component, a field, a permission set, a trigger, a Flow, a Lightning page). Not for web apps outside the org that read Salesforce data (arc-web-production, with arc-sf-jwt-bearer for server-to-server auth), or for a report about an org (arc-html-response).
+description: Builds and deploys LWC, Apex and Salesforce metadata.
+disable-model-invocation: true
 ---
 
 # Salesforce engineering
@@ -10,6 +11,10 @@ Work in an org is source in a Salesforce DX project: every change is a file in `
 In `arc-design`'s pyramid an org is a host, not a level: a screen here follows the same rules as a level 2 app and takes the host exception for its accent and theme.
 
 `sf` below means `npx -y @salesforce/cli@2.159.7` (see Pins).
+
+**Not for:** web apps outside the org that read Salesforce data (`arc-web-production`, with `arc-sf-jwt-bearer` for server-to-server auth), or a report about an org (`arc-html-response`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

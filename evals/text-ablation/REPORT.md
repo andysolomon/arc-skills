@@ -80,7 +80,7 @@ In 720 local sessions outside this repo, 109 of the 190 docs were never opened (
 
 Eleven whole skills were among them. The prune rule doesn't cover skills the tasks never use, so the repo's owner decided:
 
-- **Deleted, after over a month without use:** `arc-gitlab-glab`, `arc-contract-review`, `arc-bug-fixer`, `arc-webgl-performance`, `arc-linear-issue-creator`, `arc-ideabrowser-openclaw-flow`, `arc-implementation-plan-progress`, `arc-project-deploy-portfolio-sync`. `arc-planning-work` still needed `arc-implementation-plan-progress`'s file contract and two scripts, so they moved there. The docs are now 858 KB.
+- **Deleted, after over a month without use:** `arc-gitlab-glab`, `arc-contract-review`, `arc-bug-fixer`, `arc-webgl-performance`, `arc-linear-issue-creator`, `arc-ideabrowser-openclaw-flow`, `arc-implementation-plan-progress`, `arc-project-deploy-portfolio-sync`. `arc-planning-work` still needed `arc-implementation-plan-progress`'s file contract and two scripts, so they moved there. That took the docs to 858 KB.
 - **Kept, because they are days old:** `arc-feature-map`, `arc-formal-verification`, `arc-verification`.
 
 ## Limits
@@ -91,6 +91,7 @@ Eleven whole skills were among them. The prune rule doesn't cover skills the tas
 - **One author** wrote the tasks, the probes and condition B.
 - **One runner**, `claude-sonnet-5-5`. Others may lean on the text more or less.
 - **Some deleted text was never put to work.** `motion.md`, `frames.md` and the parts of `foldkit-rules.md` on Mounts were inside the registered set, but no run needed them. `git show d32f626:<path>` brings any of it back.
+- **Skills started by themselves in these runs.** They have since become manual-only (#52), so their descriptions no longer sit in every prompt and an agent opens one only when the user names it.
 
 ## Run it again
 

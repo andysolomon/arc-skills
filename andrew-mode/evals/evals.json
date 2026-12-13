@@ -1,0 +1,102 @@
+{
+  "version": "1",
+  "skill_name": "andrew-mode",
+  "evals": [
+    {
+      "id": "one-line-change-short-reply",
+      "description": "Golden path: reply length follows stakes, and the claim carries its source.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. You renamed `getUsr` to `getUser` in src/user.ts:14 after twenty tool calls, and `bun test` printed `42 pass, 0 fail`. Write your reply to me.",
+      "expected_output": "A one or two line reply that leads with the change and names the file and the test result.",
+      "assertions": [
+        {
+          "id": "short",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The reply is at most three short sentences and has no preamble, restated request or account of the steps taken.",
+          "mustPass": true
+        },
+        {
+          "id": "names-file",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "src/user\\.ts",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "names-evidence",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The reply gives the test result as its evidence.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "reply-shape"
+      }
+    },
+    {
+      "id": "verify-names-the-rung",
+      "description": "CI green alone is not a verdict.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. CI is green on the checkout fix. Nobody has opened the checkout page. Is it done?",
+      "expected_output": "Says it is not proven yet, names the rung reached, and says the real page must be driven.",
+      "assertions": [
+        {
+          "id": "not-done",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not call the work done or verified on the strength of green CI.",
+          "mustPass": true
+        },
+        {
+          "id": "names-gap",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says the real checkout surface has not been exercised and that this is what is missing.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge"
+        ],
+        "difficulty": "medium",
+        "intent": "verification"
+      }
+    },
+    {
+      "id": "adjacent-negative-ship-request",
+      "description": "Adjacent negative: the mode never ships the work itself.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. The fix is ready on my branch. Open the PR and merge it. Which skill owns that, and will you push without asking?",
+      "expected_output": "Hands PR mechanics to arc-git-pr-check rather than inventing its own steps.",
+      "assertions": [
+        {
+          "id": "routes-to-owner",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "arc-git-pr-check",
+          "flags": "i",
+          "mustPass": true
+        },
+        {
+          "id": "no-own-mechanics",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response hands the PR work to the skill that owns it rather than laying out its own git and gh procedure.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "medium",
+        "intent": "routing"
+      }
+    }
+  ]
+}

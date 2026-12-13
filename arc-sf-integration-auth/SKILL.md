@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-auth
-description: Decides how each side of a Salesforce integration proves who it is. Covers the OAuth flow and External Client App for a system or app that calls into Salesforce, the Named Credential and External Credential with its protocol and principal type for Salesforce callouts, SAML or OpenID Connect single sign-on roles, and certificates or mutual TLS. Use when asked which OAuth flow to use, how a system should authenticate to Salesforce or Salesforce to it, Connected App versus External Client App, a shared versus per-user credential for callouts, who is identity provider in an SSO setup, or whether mutual TLS is needed. Not for hardening once auth is chosen, such as the integration user, IP and session limits, secrets, or encryption (arc-sf-integration-security). Not for choosing the integration pattern or API (arc-sf-integration-pattern). Not for building and testing the pieces (integration-connectivity-connected-app-configure, integration-connectivity-generate, arc-sf-jwt-bearer).
+description: Picks the auth for a Salesforce integration.
+disable-model-invocation: true
 ---
 
 # Salesforce integration auth
 
 Every integration has one or more **auth legs**: a client calling into Salesforce, Salesforce calling out to a remote system, or a person signing in once across systems. For each leg the skill picks the mechanism a current org accepts, says why, and names the skill that builds it.
+
+**Not for:** hardening once auth is chosen, such as the integration user, IP and session limits, secrets or encryption (`arc-sf-integration-security`), choosing the pattern or API (`arc-sf-integration-pattern`), or building and testing the pieces (integration-connectivity-connected-app-configure, integration-connectivity-generate, `arc-sf-jwt-bearer`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

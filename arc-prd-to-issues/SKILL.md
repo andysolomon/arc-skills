@@ -1,12 +1,15 @@
 ---
 name: arc-prd-to-issues
-description: PRD-to-GitHub-issues slicing with tracer-bullet vertical slices. Use when converting a PRD into independently grabbable GitHub issues, reviewing slice granularity, or creating implementation tickets from a PRD. Do not use for implementation plans of existing issues.
+description: Splits a PRD into GitHub issues.
+disable-model-invocation: true
 ---
 # Arc PRD to Issues
 
 Convert a PRD into GitHub issues. The leading word is **tracer-bullet**: each issue is a narrow, end-to-end vertical slice, not a horizontal layer.
 
 For slice rules and the review list, load [SLICE_FORMAT.md](SLICE_FORMAT.md); issue bodies follow [STORY_FORMAT.md](../arc-creating-user-stories/STORY_FORMAT.md), which SLICE_FORMAT.md extends. For GitHub creation commands, load [GITHUB_CREATION.md](GITHUB_CREATION.md) after the user approves the slice breakdown.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

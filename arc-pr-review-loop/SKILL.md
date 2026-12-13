@@ -1,6 +1,7 @@
 ---
 name: arc-pr-review-loop
-description: Review a PR against its plan, post actionable PR comments, have a coding agent address them, and repeat until approved or a round limit is hit. Invoke with a PR number/URL, e.g. `/arc-pr-review-loop 27`.
+description: Reviews a PR and repeats until it is approved.
+disable-model-invocation: true
 ---
 
 # PR Review Loop
@@ -8,6 +9,8 @@ description: Review a PR against its plan, post actionable PR comments, have a c
 Iterate a PR to plan-alignment through review comments. The leading word is **converge**: every round must either approve or produce actionable comments that shrink the gap to the plan — never a rubber stamp, never vague feedback.
 
 This is the review counterpart to `arc-work-issue --ship pr`: implementation produces an open PR, then this loop supplies the judgment. Merge authority stays with the caller unless `--merge-on-approve` is passed.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Input
 

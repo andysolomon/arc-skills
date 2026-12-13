@@ -14,6 +14,10 @@ Use the CLI or the script, not both: `npx skills update` replaces the links with
 
 One skill installed alone does not bring the ones it uses: `arc-html-response` and `arc-web-production` check their look with `arc-design`; `arc-interaction`, `arc-realtime` and `arc-3d` are overlays on `arc-web-production`'s template. Only `install.sh` copies the diagram-design profile.
 
+## Start a skill
+
+Skills run only when you name them: `/arc-work-issue #14` in Claude Code, `$arc-work-issue #14` in Codex, `/skill:arc-work-issue #14` in Pi. Naming one also allows the skills its steps hand work to, which must be installed beside it. [INVOCATION.md](arc-creating-skill/INVOCATION.md) has the switches, and how to let a skill start by itself.
+
 ## Change a skill
 
 ```bash

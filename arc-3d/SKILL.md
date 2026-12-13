@@ -1,6 +1,7 @@
 ---
 name: arc-3d
-description: Builds a scene drawn on the GPU (three.js on WebGL 2, shaders) inside a Foldkit app - a canvas hosted through a Foldkit Mount, fed from the Model by Commands, coloured from the design tokens, with a screen for every state. Use when asked to add, change or test a 3D scene, a WebGL canvas, a three.js view or a shader in a web app, to bring a Blender model into one, or to check a rendered scene against a target picture. Not for a chart that fits in SVG (arc-html-response or arc-web-production), a scene that shows no data or mechanism, or an offline render or film.
+description: Adds a three.js scene to a Foldkit app.
+disable-model-invocation: true
 ---
 
 # 3D
@@ -8,6 +9,10 @@ description: Builds a scene drawn on the GPU (three.js on WebGL 2, shaders) insi
 A scene here is one `<canvas>` inside a Foldkit view. A Mount builds the three.js renderer when the canvas enters the page and disposes it when the canvas leaves. The Model stays the only state. It says what the scene should show, and Commands carry each change to the running scene. Everything a person reads is HTML around the canvas.
 
 This skill builds level 5 of `arc-design`'s pyramid and starts from `arc-web-production`'s template. [overlay/](overlay) is a working example on the template's notes app: one bar per note, placed by the order the notes were written, sized by their length, in a lane that says whether the server has them. Copy from it. Its data is thin on purpose, so it shows the wiring, not a case for 3D.
+
+**Not for:** a chart that fits in SVG (`arc-html-response` or `arc-web-production`), a scene that shows no data or mechanism, or an offline render or film.
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

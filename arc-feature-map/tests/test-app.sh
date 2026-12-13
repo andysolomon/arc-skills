@@ -51,10 +51,29 @@ step "setup" 0 "playwright-core@" app setup
 app start > /dev/null
 # A command stopped while Chromium starts leaves it starting, and the next command waits for it.
 # It also takes the first start, which is slow on a new machine, out of the timed open below.
-app open > /dev/null 2>&1 & opener=$!
-until ls .verify/sessions/*/browser.log > /dev/null 2>&1 || ! kill -0 $opener 2> /dev/null; do sleep 0.02; done
-kill -9 $opener 2> /dev/null; wait $opener 2> /dev/null
+# app asks ps when the browser started, before it saves its pid. A slow ps holds it there, so that
+# it is always stopped with a browser that the state does not know.
+mkdir "$WORK/slow"; REAL_PS="$(command -v ps)"
+cat > "$WORK/slow/ps" <<SH
+#!/bin/sh
+case "\$*" in *lstart*) if ls .verify/sessions/*/browser.log > /dev/null 2>&1; then touch "$WORK/.launched"; sleep 5; fi ;; esac
+exec "$REAL_PS" "\$@"
+SH
+chmod +x "$WORK/slow/ps"
+stop_mid_start() {
+  rm -f "$WORK/.launched"
+  PATH="$WORK/slow:$PATH" app open > /dev/null 2>&1 & local opener=$!
+  until [ -e "$WORK/.launched" ] || ! kill -0 $opener 2> /dev/null; do sleep 0.02; done
+  kill -9 $opener 2> /dev/null; wait $opener 2> /dev/null
+}
+browsers() { ps -axww -o pid=,pgid=,command= | grep -F -- "--user-data-dir=$(pwd -P)/.verify/" | awk '$1 == $2' | wc -l | tr -d ' '; }
+stop_mid_start
+step "a browser whose command was stopped is ended by app stop" 0 "1, then 0" bash -c "$(declare -f browsers)"'; n=$(browsers); app stop > /dev/null; echo "$n, then $(browsers)"'
+app start > /dev/null
+stop_mid_start
 step "a command stopped while the browser starts does not break the next" 0 "page 1" app open
+step "nor the one after it" 0 "typed" app aria-fill --accessible-name Full --text Ad
+step "and there is one browser" 0 "1" browsers
 step "a page that links to the outside opens at once, with nothing sent there" 0 "page 1" timeout 10 app open
 step "a field that holds what was typed" 0 'typed "Ada"' app aria-fill --accessible-name Full --text Ada
 step "a field that drops part of it is FAIL" 1 'the field holds "Ada", not "Adam"' app aria-fill --accessible-name Name --text Adam

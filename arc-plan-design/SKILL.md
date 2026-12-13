@@ -1,6 +1,7 @@
 ---
 name: arc-plan-design
-description: Designs a plan as an HTML page in the Arc look (black, one pink accent, green for done, Geist) and publishes it to Miniplan or Postplan. The cream paper look is a theme the user can ask for. Three layouts from the same plan - a sheet, the full plan page with phases, tasks, decisions, risks and scope; a board, a one-screen status view; and slides, a deck that animates as it scrolls, with a light and dark switch. Use when the user asks for an HTML plan, a plan page, a designed or styled plan, a plan status board, plan slides or a plan deck, or to create or publish a plan page on Miniplan or Postplan, or when they invoke the skill by name. Not for other write-ups or reports (arc-html-response), for turning a plan into issues and a schedule (arc-plan-schedule), or for deciding what the plan should be (arc-planning-work).
+description: Publishes a plan as a sheet, board or slides.
+disable-model-invocation: true
 ---
 
 # Plan design
@@ -8,6 +9,10 @@ description: Designs a plan as an HTML page in the Arc look (black, one pink acc
 Turn a plan into a page the user reads at a glance: where it stands, what is under way, what comes next, and what was left out. Every page has one of three layouts and one of two themes. **The theme is `arc` unless the user asks for another**, whichever host it is published to.
 
 `<skill-dir>` is this skill's folder.
+
+**Not for:** other write-ups or reports (`arc-html-response`), turning a plan into issues and a schedule (`arc-plan-schedule`), or deciding what the plan should be (`arc-planning-work`).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 

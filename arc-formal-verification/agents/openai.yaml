@@ -1,0 +1,4 @@
+interface:
+  display_name: "Formal Verification"
+policy:
+  allow_implicit_invocation: false

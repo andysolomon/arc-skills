@@ -1,11 +1,16 @@
 ---
 name: arc-sf-integration-pattern
-description: Decides how Salesforce and another system talk. It picks the integration pattern (Request and Reply, Fire and Forget, Batch Data Synchronization, Remote Call-In, UI Update from Data Changes, Data Virtualization, Publish/Subscribe), the mechanism that implements it (External Services, Apex callout, platform event, outbound message, Change Data Capture, Salesforce Connect, or an inbound REST, SOAP, Bulk API 2.0, Composite, GraphQL, Pub/Sub API or Apex service), what the other system must support, a limits check, and the components to build. Use when asked how to integrate Salesforce with an ERP, HR, billing or other system, which pattern or API fits, whether Salesforce calls out or the other system calls in, or whether a design fits governor and API limits. Not for OAuth flows, client apps, credentials or certificates (arc-sf-integration-auth), hardening the integration user, network or secrets (arc-sf-integration-security), or building the design (arc-salesforce-engineering, sf-skills integration plugin).
+description: Picks the pattern and API for a Salesforce integration.
+disable-model-invocation: true
 ---
 
 # Salesforce integration pattern
 
 Turn an integration request into one decision per data flow: the pattern, the Salesforce mechanism, what the remote system must support, the limits it must fit, and a build list that names the skill to run for each component. This skill decides. It writes no Apex, Flow, or metadata.
+
+**Not for:** OAuth flows, client apps, credentials or certificates (`arc-sf-integration-auth`), hardening the integration user, network or secrets (`arc-sf-integration-security`), or building the design (`arc-salesforce-engineering`, sf-skills integration plugin).
+
+**Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 
