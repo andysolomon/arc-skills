@@ -95,6 +95,7 @@ th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);borde
 .stack span{flex:var(--v) 1 0;min-width:2px}
 .s1{background:var(--c1)} .s2{background:var(--c2)} .s3{background:var(--c3)} .s4{background:var(--c4)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--dim);margin-top:10px}
+.legend > span,.units-key > span{min-width:0;overflow-wrap:anywhere}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 @media (prefers-reduced-motion: no-preference){
   .stack{transform-origin:left center;animation:grow var(--t-enter) var(--ease) backwards;animation-delay:calc(var(--i,0) * var(--stagger))}
