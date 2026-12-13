@@ -167,6 +167,7 @@ const running = () => load() ?? fail(3, `no instance in session "${session}": ru
 async function stopAll(state) {
   if (state.exploring) explorer(state, ['detach'], 'ignore');
   if (state.processes[WATCHER]) await end(state, WATCHER, 20); // it writes the trace as it ends
+  findBrowser(state);
   for (const name of Object.keys(state.processes).reverse()) await end(state, name);
   for (let i = 0; ; i++) { try { rmSync(dir, { recursive: true, force: true }); return; } catch (error) { if (i > 20) throw error; await sleep(100); } }
 }
@@ -186,8 +187,21 @@ const portFile = join(dir, 'profile', 'DevToolsActivePort');
 const endpointOf = (state) => config.cdp?.(context(state)) ?? `http://127.0.0.1:${readFileSync(portFile, 'utf8').split('\n')[0]}`; // cdp: an app that is itself a Chromium (Electron)
 /** A window that is covered, or on a screen that sleeps, must still be drawn, or a screenshot waits for ever. Wayland does not draw one; X does. */
 const HEADED = ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(process.platform === 'linux' && process.env.DISPLAY ? ['--ozone-platform=x11'] : [])];
+/** A command stopped between starting the browser and saving its pid leaves one the state does not know. A second one on its profile would hand over to it and exit, so it is found by the profile, which only this session uses. */
+function findBrowser(state) {
+  if (config.cdp || alive(state.processes.browser)) return;
+  const flag = `--user-data-dir=${join(dir, 'profile')} `;
+  for (const line of execFileSync('ps', ['-axww', '-o', 'pid=,pgid=,command='], { encoding: 'utf8', maxBuffer: 2 ** 26 }).split('\n')) {
+    const [, pid, pgid, command] = /^\s*(\d+)\s+(\d+)\s(.*)$/.exec(line) ?? [];
+    if (pid === undefined || pid !== pgid || !`${command} `.includes(flag)) continue; // its helpers are in its group, and do not lead it
+    state.processes.browser = { pid: Number(pid), started: ps(pid, 'lstart'), port: null };
+    save(state);
+    return;
+  }
+}
 async function browser(state) {
   if (!existsSync(join(tools, 'node_modules', 'playwright-core'))) fail(3, 'the browser driver is not installed: run app setup');
+  findBrowser(state);
   if (!config.cdp && !alive(state.processes.browser)) {
     if (state.headed && process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) fail(3, 'there is no display to show a browser on: leave out --headed, or run under xvfb-run');
     rmSync(portFile, { force: true });
