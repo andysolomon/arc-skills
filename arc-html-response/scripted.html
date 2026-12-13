@@ -63,7 +63,7 @@ th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);borde
   table.stack-sm td:first-child{font-weight:600}
   table.stack-sm td[data-label]::before{content:attr(data-label) ": ";font-family:var(--mono);font-size:12px;color:var(--dim)} /* name the column when a stacked cell means nothing without it */
 }
-.row{display:grid;grid-template-columns:1fr 24px 1fr;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
 .row:last-child{border-bottom:1px solid var(--line)}
 .row .from{font-family:var(--mono);font-size:13px;color:var(--dim)}
 .row .arrow{color:var(--hi);text-align:center}

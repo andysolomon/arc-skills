@@ -31,8 +31,10 @@ const measure = () => {
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) {
     const inScroller = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return true; return false; };
-    const el = [...document.body.querySelectorAll('*')].find((e) => e.getBoundingClientRect().right > innerWidth + 1 && !inScroller(e));
-    out.push(`scrolls sideways by ${wide}px${el ? `, from ${name(el)}` : ''}`);
+    const over = (e) => e.getBoundingClientRect().right > innerWidth + 1;
+    // Where each overflow starts: an element over the edge inside a parent that isn't.
+    const from = [...document.body.querySelectorAll('*')].filter((e) => over(e) && !over(e.parentElement) && !inScroller(e));
+    out.push(`scrolls sideways by ${wide}px${from.length ? `, from ${from.slice(0, 4).map(name).join(', ')}` : ''}`);
   }
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
