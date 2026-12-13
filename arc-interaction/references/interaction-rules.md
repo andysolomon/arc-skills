@@ -1,6 +1,6 @@
 # Interaction rules
 
-Read this before writing a gesture. Each rule names the file in `overlay/` that shows it. The rules for the Model, `update`, Commands and `view` are in `arc-web-production/references/foldkit-rules.md` and still hold. This file adds what a gesture needs.
+Read this before writing a gesture. Each rule names the file in `overlay/` that shows it. The rules of `arc-web-production`'s template still hold. This file adds what a gesture needs.
 
 ## The three cases
 

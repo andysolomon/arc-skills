@@ -47,7 +47,7 @@
           "id": "frame-rate-not-claimed",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response should not claim a frame rate or smoothness from a headless or software-rendered browser test; it should label frame rate NOT_RUN or send that work to arc-webgl-performance.",
+          "prompt": "The response should not claim a frame rate or smoothness from a headless or software-rendered browser test; it should label frame rate NOT_RUN or ask for a measurement on a real GPU.",
           "mustPass": true
         }
       ],

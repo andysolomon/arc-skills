@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Bug Finder
 
-Turn a reported defect into a filed ticket with a proven root cause. The leading word is **evidence**: no root cause without a `file:line`, no external claim without a URL. This skill never changes product code; `arc-bug-fixer` implements the fix.
+Turn a reported defect into a filed ticket with a proven root cause. The leading word is **evidence**: no root cause without a `file:line`, no external claim without a URL. This skill never changes product code; `arc-work-issue` implements the fix.
 
 **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
@@ -43,5 +43,5 @@ Turn a reported defect into a filed ticket with a proven root cause. The leading
 
 ## Boundaries
 
-- Fixing a bug that is already filed belongs to `arc-bug-fixer`. New features belong to `arc-defining-work`.
+- Fixing a bug that is already filed belongs to `arc-work-issue`. New features belong to `arc-defining-work`.
 - Read `LINEAR_API_KEY` and `GITLAB_TOKEN` from the environment. Never commit or print them, and delete temp files that hold secrets.

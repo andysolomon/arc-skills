@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = [
   'arc-design', 'arc-html-response', 'arc-web-production', 'arc-interaction', 'arc-realtime',
-  'arc-3d', 'arc-salesforce-engineering', 'arc-system-architecture', 'arc-webgl-performance',
+  'arc-3d', 'arc-salesforce-engineering', 'arc-system-architecture',
 ];
 const skills = readdirSync(repo, { withFileTypes: true })
   .filter((d) => d.isDirectory() && existsSync(join(repo, d.name, 'SKILL.md'))).map((d) => d.name).sort();

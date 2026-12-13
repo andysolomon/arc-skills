@@ -1,5 +1,0 @@
-interface:
-  display_name: "3D Web Performance"
-  default_prompt: "Use $arc-webgl-performance to profile and improve this 3D web rendering path."
-policy:
-  allow_implicit_invocation: false

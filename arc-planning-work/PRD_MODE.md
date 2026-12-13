@@ -34,11 +34,11 @@ Also create synchronized in-flight artifacts under `docs/` using a kebab-case sl
 - `docs/<feature-slug>-IMPLEMENTATION_PLAN.md`
 - `docs/<feature-slug>-progress.txt`
 
-Follow `arc-implementation-plan-progress/references/output-contract.md`. Initialize progress with:
+Follow [OUTPUT_CONTRACT.md](OUTPUT_CONTRACT.md). Initialize progress with:
 
 ```bash
 mkdir -p docs
-arc-implementation-plan-progress/scripts/init_progress_txt.sh \
+<skill-dir>/scripts/init_progress_txt.sh \
   docs/<feature-slug>-IMPLEMENTATION_PLAN.md \
   docs/<feature-slug>-progress.txt
 ```

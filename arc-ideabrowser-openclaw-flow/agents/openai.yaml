@@ -1,5 +1,0 @@
-interface:
-  display_name: "IdeaBrowser OpenClaw Flow"
-  default_prompt: "Use $arc-ideabrowser-openclaw-flow to read my attached IdeaBrowser tab and generate a scaffold-ready project spec."
-policy:
-  allow_implicit_invocation: false

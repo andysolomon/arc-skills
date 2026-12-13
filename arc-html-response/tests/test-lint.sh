@@ -13,17 +13,12 @@ pass=0 fail=0
 # Keep the base cases independent of whether diagram-design is installed.
 export DIAGRAM_DESIGN_DIR=none
 
-# A valid figure plan, so the base cases carry no plan warning. PLAN= drops it.
-PLAN_OK='<!-- figure-plan
-claim: esbuild is fastest | considered: dd:bar, dd:waterfall, kit:stacked | pick: dd:bar | hero
-claim: the follow-ups | pick: none (a list of facts)
--->'
 page() { # page <name> <head-extra> <body>
   cat > "$work/$1.html" <<EOF
 <!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test Page</title><style>body{color:#fff}$2</style></head>
-<body><main>${PLAN-$PLAN_OK}
+<body><main>
 $3</main></body></html>
 EOF
 }
@@ -161,48 +156,21 @@ LINT_FLAGS=--scripted expect 0 sc-no-hidden 'WARN nothing starts hidden'
 page sc-prose '' "$BTN<p>The page never calls fetch( or localStorage.</p><script>1</script>"
 LINT_FLAGS=--scripted expect 0 sc-prose '(0 warning(s)'
 
-# The figure plan: names from figure-catalog.md, a real shortlist, one hero.
-PLAN= page plan-missing '' '<p>x</p>'
-expect 0 plan-missing 'WARN no figure plan'
-PLAN='<!-- figure-plan claim: a | considered: dd:line (slopegraph), dd:bar, kit:stats | pick: dd:line (slopegraph) | hero -->' page plan-one-line '' '<p>x</p>'
-expect 0 plan-one-line '(0 warning(s)'
-PLAN='<!-- figure-plan
-claim: a | considered: dd:bar, dd:barz, kit:stats | pick: dd:bar | hero
--->' page plan-unknown '' '<p>x</p>'
-expect 1 plan-unknown '"dd:barz" is not in figure-catalog.md'
-PLAN='<!-- figure-plan
-claim: a | considered: dd:bar, kit:stats | pick: dd:bar | hero
--->' page plan-short '' '<p>x</p>'
-expect 1 plan-short '2 figure(s) considered'
-PLAN='<!-- figure-plan
-claim: a | considered: dd:bar, dd:waterfall, dd:radar | pick: dd:bar | hero
--->' page plan-one-group '' '<p>x</p>'
-expect 1 plan-one-group 'from one group'
-PLAN='<!-- figure-plan
-claim: a | considered: dd:bar, dd:sankey, kit:stats | pick: dd:fishbone | hero
--->' page plan-pick-outside '' '<p>x</p>'
-expect 1 plan-pick-outside 'not in its considered list'
-PLAN='<!-- figure-plan
-claim: a | considered: dd:bar, dd:sankey, kit:stats | pick: dd:bar | hero
-claim: b | considered: dd:sequence, dd:flowchart, dd:swimlane, dd:er | pick: dd:sequence | hero
--->' page plan-two-heroes '' '<p>x</p>'
-expect 1 plan-two-heroes 'marks 2 hero lines'
-PLAN='<!-- figure-plan
-claim: a | considered: dd:bar, dd:sankey, kit:stats | pick: dd:bar
--->' page plan-no-hero '' '<p>x</p>'
-expect 1 plan-no-hero 'marks 0 hero lines'
-PLAN='<!-- figure-plan
-claim: a | pick: none
--->' page plan-none-no-reason '' '<p>x</p>'
-expect 1 plan-none-no-reason 'needs its reason'
-PLAN='<!-- figure-plan
-claim: a work report with no numbers | pick: none (a list of facts)
--->' page plan-all-none '' '<p>x</p>'
-expect 0 plan-all-none '(0 warning(s)'
-PLAN='<!-- figure-plan
-claim: example, the hero claim | considered: dd:bar, dd:waterfall, kit:stacked | pick: dd:bar | hero
--->' page plan-example '' '<p>x</p>'
-expect 0 plan-example 'WARN figure plan still has the template example'
+# A bar chart needs a name.
+page bars-unnamed '' '<div class="bars"><div class="bar">a</div></div>'
+expect 1 bars-unnamed 'bar chart at line'
+page bars-named '' '<div class="bars" role="img" aria-label="a is 3 times b"><div class="bar">a</div></div>'
+expect 0 bars-named '(0 warning(s)'
+
+# Links, dates and leftovers.
+page link-bare '' '<p><a href="https://example.com">x</a></p>'
+expect 1 link-bare 'external link without'
+page link-safe '' '<p><a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a></p>'
+expect 0 link-safe '(0 warning(s)'
+page date-relative '' '<p>It broke 3 days ago.</p>'
+expect 0 date-relative 'WARN relative date'
+cp "$skill/template.html" "$work/untouched.html"
+expect 0 untouched 'placeholder title'
 
 # diagram-design's self_check runs when the skill is found, and its failure fails the lint.
 stub="$work/dd-stub"; mkdir -p "$stub/scripts"

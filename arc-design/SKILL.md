@@ -16,7 +16,7 @@ Each level has a UI side, which is what the browser has to run, and an architect
 | 2 App | State, a server and tests: a Lakebed prototype first, then Foldkit on Effect. | A server that keeps state: Lakebed for a try, then a Worker with a Durable Object. | `arc-web-production` |
 | 3 Interaction | Drag, swipe, springs and layout moves, where CSS keyframes stop being enough. | Nothing new. It all runs in the browser. | `arc-interaction` |
 | 4 Realtime | Live connections: WebSockets, presence, WebRTC. | A server that holds connections open. WebRTC media also needs a TURN or media server. | `arc-realtime` |
-| 5 3D | Scenes on the GPU: three.js, WebGL, shaders. | Storage for models and textures. An offline render needs a host with a GPU. | `arc-3d`, with `arc-webgl-performance` for frame rate |
+| 5 3D | Scenes on the GPU: three.js, WebGL, shaders. | Storage for models and textures. An offline render needs a host with a GPU. | `arc-3d` |
 
 Two layer skills sit beside the levels:
 
@@ -44,7 +44,7 @@ A tool that outputs a file is a maker, not a level: a diagram, an illustration, 
    5. Is it a film or a video? Read [film.md](film.md). A film is a maker's output, so the page or app that shows it still goes through questions 1 and 2.
 
    Completion: one sentence, in the reply or in the report, names the layer skill, the level when the request is a UI, and the question that chose it.
-2. **Load that layer's skill** and follow it. When it reaches its look step (in `arc-html-response`, its Design section), do steps 3 and 4 here, then go back to it. Completion: the layer skill's own steps are done.
+2. **Load that layer's skill** and follow it. Before you finish, do steps 3 and 4 here. Completion: the layer skill's own steps are done.
 3. **Apply the look.** Use [tokens.css](tokens.css) as the only source of colours, fonts and timings. Copy it byte for byte (`cp`); extra tokens one app needs go in that app's own stylesheet, never in the copy. A page can't copy a stylesheet: it uses the token block in `arc-html-response`'s template, which the checker also accepts. A screen inside a Salesforce org uses the generated variant instead (see Host exception). Completion: the work has no colour or duration that isn't a token, `node <skill-dir>/scripts/check-tokens.mjs <copy>` passes for every copied token file, and in an app `npm run lint:styles` passes.
 4. **Check the taste rules and motion rules below** against the finished work. Then read [reviews.md](reviews.md) and run each review there that is installed and fits the level. Completion: each rule holds, or the reply says which one doesn't and why. In an app's report, each review is named with its findings, or as `NOT_RUN` when it isn't installed or can't be started. A page names only the reviews it ran. Neither goes in the chat reply.
 
@@ -94,4 +94,4 @@ Each layer adds its own motion rules on top: a page leads with its hero figure's
 
 A rule starts in the layer that first needs it. When a second layer needs the same rule, move it here and replace it in both layers with a pointer. A rule only one layer uses stays in that layer.
 
-Changing this skill? Run `bash scripts/ci.sh` from the repo root. It runs `check-tokens.mjs` and the script tests of every layer: the templates of `arc-web-production` and `arc-salesforce-engineering`, the overlays of `arc-interaction`, `arc-realtime` and `arc-3d`, the page tests of `arc-html-response` and the inventory test of `arc-system-architecture`. Then run the fresh-agent gate of every layer whose behaviour the change touches (`arc-html-response/tests/fresh-agent.md`, `arc-web-production/tests/fresh-agent.md`).
+Changing this skill? Run `bash scripts/ci.sh` from the repo root. It runs `check-tokens.mjs` and the script tests of every layer: the templates of `arc-web-production` and `arc-salesforce-engineering`, the overlays of `arc-interaction`, `arc-realtime` and `arc-3d`, the page tests of `arc-html-response` and the inventory test of `arc-system-architecture`. To find out whether a change to the text helps an agent, run it with and without (`evals/text-ablation`).

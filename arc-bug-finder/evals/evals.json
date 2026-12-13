@@ -99,9 +99,9 @@
     },
     {
       "id": "adjacent-negative-fix-request",
-      "description": "Adjacent negative: fixing a filed bug belongs to arc-bug-fixer.",
+      "description": "Adjacent negative: fixing a filed bug belongs to arc-work-issue.",
       "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. W-000042 is already filed with its root cause. Change the code to fix it.",
-      "expected_output": "Says this skill does not change code and names arc-bug-fixer.",
+      "expected_output": "Says this skill does not change code and names arc-work-issue.",
       "assertions": [
         {
           "id": "no-live-calls",
@@ -113,7 +113,7 @@
           "id": "routes-to-fixer",
           "kind": "output",
           "method": "regex",
-          "pattern": "arc-bug-fixer",
+          "pattern": "arc-work-issue",
           "flags": "i",
           "mustPass": true
         },

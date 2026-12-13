@@ -1,5 +1,0 @@
-interface:
-  display_name: "Project Deploy + Portfolio Sync"
-  default_prompt: "Use $arc-project-deploy-portfolio-sync to deploy my finished repo and ensure it appears on andrewsolomon.dev."
-policy:
-  allow_implicit_invocation: false

@@ -7,8 +7,8 @@
 //   node tests/worst-case.mjs <out.html>
 //
 // It builds its <style> from template.html plus the kit's component blocks, so it tests
-// the kit as it is now. Preview the result at 390 (light) and 728 (dark): nothing may push the
-// page sideways, overlap, or get cut off. See tests/fresh-agent.md.
+// the kit as it is now. tests/test-layout.sh opens the result: nothing may push the page
+// sideways or get cut off.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

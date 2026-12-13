@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 # Arc Defining Work
 
-Route new-work requests to the right creation skill. The leading word is **destination-first**: ask where to create work before analysis or mutation, then delegate to the destination specialist. This skill creates work items itself only for Agile Accelerator.
+Route new-work requests to the right creation skill. The leading word is **destination-first**: ask where to create work before analysis or mutation, then delegate to the destination specialist. This skill creates work items itself only for Linear and Agile Accelerator.
 
 **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
@@ -30,14 +30,14 @@ Route new-work requests to the right creation skill. The leading word is **desti
    |---|---|---|
    | GitHub Issues | PRD | `arc-prd-to-issues` (tracer-bullet slices + granularity quiz) |
    | GitHub Issues | codebase/ideas | `arc-creating-user-stories` |
-   | Linear | any | `arc-linear-issue-creator` (for PRD sources, slice per `arc-prd-to-issues/SLICE_FORMAT.md` before bulk creation) |
+   | Linear | any | step 4, then create the approved issues in order with the Linear MCP server, or the GraphQL API with `LINEAR_API_KEY`. Ask for the team key, number on from the highest `W-` in its titles, and reuse its labels. |
    | Agile Accelerator | any | steps 4–5 below |
 
    All destinations share the story contract in `arc-creating-user-stories/STORY_FORMAT.md` (job story + verifiable checklist acceptance criteria + W-numbering).
 
-   Completion criterion: for GitHub or Linear, the run hands off to the specialist skill with destination and source mode stated; for Agile Accelerator, it proceeds to step 4.
+   Completion criterion: for GitHub, the run hands off to the specialist skill with destination and source mode stated; for Linear and Agile Accelerator, it proceeds to step 4.
 
-4. **Agile Accelerator: draft work items for approval.**
+4. **Linear and Agile Accelerator: draft work items for approval.**
    - Follow `arc-creating-user-stories/STORY_FORMAT.md` for story bodies, metadata, and acceptance-criteria rules; for PRD sources, slice per `arc-prd-to-issues/SLICE_FORMAT.md`.
    - Do not create records before user approval unless the user explicitly asked to create without review.
 
@@ -53,5 +53,5 @@ Route new-work requests to the right creation skill. The leading word is **desti
 ## Boundaries
 
 - Use `arc-planning-work` for implementation plans for existing work items.
-- Go directly to `arc-creating-user-stories`, `arc-prd-to-issues`, or `arc-linear-issue-creator` when the user has already fixed the destination; this router adds value only while the destination is open.
+- Go directly to `arc-creating-user-stories` or `arc-prd-to-issues` when the user has already fixed the destination; this router adds value only while the destination is open.
 - Use `arc-bug-finder` for defect intake; this skill defines feature/backlog work.

@@ -1,0 +1,66 @@
+[
+ {
+  "id": "ship-app-1",
+  "task": "app",
+  "cond": "S",
+  "rep": 1,
+  "probes": 14,
+  "missed": [],
+  "cost_usd": 0.65,
+  "minutes": 3.2
+ },
+ {
+  "id": "ship-app-2",
+  "task": "app",
+  "cond": "S",
+  "rep": 2,
+  "probes": 14,
+  "missed": [],
+  "cost_usd": 0.6,
+  "minutes": 3.0
+ },
+ {
+  "id": "ship-app-3",
+  "task": "app",
+  "cond": "S",
+  "rep": 3,
+  "probes": 14,
+  "missed": [],
+  "cost_usd": 0.79,
+  "minutes": 4.2
+ },
+ {
+  "id": "ship-page-1",
+  "task": "page",
+  "cond": "S",
+  "rep": 1,
+  "probes": 13.5,
+  "missed": [
+   "fact: the alert is unconfirmed"
+  ],
+  "cost_usd": 0.26,
+  "minutes": 0.9
+ },
+ {
+  "id": "ship-page-2",
+  "task": "page",
+  "cond": "S",
+  "rep": 2,
+  "probes": 14,
+  "missed": [],
+  "cost_usd": 0.26,
+  "minutes": 1.0
+ },
+ {
+  "id": "ship-page-3",
+  "task": "page",
+  "cond": "S",
+  "rep": 3,
+  "probes": 13.5,
+  "missed": [
+   "fact: p95 rose from about 310 to 2480 ms"
+  ],
+  "cost_usd": 0.29,
+  "minutes": 1.2
+ }
+]

@@ -10,7 +10,7 @@ A scene here is one `<canvas>` inside a Foldkit view. A Mount builds the three.j
 
 This skill builds level 5 of `arc-design`'s pyramid and starts from `arc-web-production`'s template. [overlay/](overlay) is a working example on the template's notes app: one bar per note, placed by the order the notes were written, sized by their length, in a lane that says whether the server has them. Copy from it. Its data is thin on purpose, so it shows the wiring, not a case for 3D.
 
-**Not for:** a chart that fits in SVG (`arc-html-response` or `arc-web-production`), a scene that shows no data or mechanism, frame-rate budgets (`arc-webgl-performance`), or an offline render or film.
+**Not for:** a chart that fits in SVG (`arc-html-response` or `arc-web-production`), a scene that shows no data or mechanism, or an offline render or film.
 
 **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
@@ -25,7 +25,7 @@ This skill builds level 5 of `arc-design`'s pyramid and starts from `arc-web-pro
 7. **Test without a browser.** Story tests for `update` (each change to the picture is a Command), Scene tests that the Mount is present and that each state renders its screen. Completion: `npm run check` passes, and one wrong expectation, in a temporary copy of a test file, was seen to fail.
 8. **Test in a real browser.** `npm install --save-exact --save-dev playwright-core@1.65.1`, then run `test/scene.browser.mjs` as its header says, against the built app and the mock API. Adapt its expectations to your scene. Completion: it passes, or the reply says `NOT_RUN` and why. It must show non-blank pixels, token colours in both colour schemes, a Model change that changes the picture, the fallback, and disposal on leaving.
 9. **Look at the picture.** Follow [references/visual-check.md](references/visual-check.md). Take a screenshot of the running scene, compare it with a written target, fix what differs, and repeat until its stop condition. If the `dream-loop` skill, an image tool and a subagent are available, use them as that file says. If one is missing, say which and do the written-target loop. Completion: the last round's verdict is in the reply, with the screenshot's width and colour scheme.
-10. **Send frame-rate work to `arc-webgl-performance`.** Headless Chromium draws WebGL in software, so the browser test proves the scene draws, reacts and cleans up. It does not prove frame rate. Completion: every frame-rate claim names the hardware it was measured on, or is `NOT_RUN`.
+10. **Measure frame rate on a real GPU.** Headless Chromium draws WebGL in software, so the browser test proves the scene draws, reacts and cleans up. It does not prove frame rate. Completion: every frame-rate claim names the hardware it was measured on, or is `NOT_RUN`.
 11. **Report** through `arc-html-response`, ending with its packet. Completion: every check is labelled `PASS`, `FAIL` or `NOT_RUN`, and Blender, image generation and frame rate each have a label.
 
 ## Pins

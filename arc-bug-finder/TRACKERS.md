@@ -47,7 +47,7 @@ If `glab` is unavailable, use the REST API:
 
 ## Linear
 
-Follow `../arc-linear-issue-creator/SKILL.md` for the team, project, labels, W-number and the `issueCreate` mutation. Use the team's bug label or state.
+Use the Linear MCP server, or the GraphQL API with `LINEAR_API_KEY`. Ask for the team key, and use the team's bug label or state.
 
 ## Attach the screenshot
 

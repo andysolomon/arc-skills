@@ -7,7 +7,7 @@
  * arc-realtime: it also serves the room socket at /api/room with the `ws` package. Both
  * servers run the same frame checks, from cloudflare/room.ts.
  *
- * Switches, to put the app in each state for step 9 ("Look at it"):
+ * Switches, to put the app in each state:
  *   DELAY_MS=1500        every reply waits, so Loading and Saving stay on screen. The socket
  *                        handshake waits too, so "Connecting…" stays on screen
  *   FAIL_SAVES=1         every save answers 500: after its retries the row shows "not saved"

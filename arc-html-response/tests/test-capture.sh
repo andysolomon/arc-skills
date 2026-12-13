@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests for scripts/frames.mjs and the input checks of scripts/stage.mjs and scripts/hairline.mjs.
 # Run: bash arc-html-response/tests/test-capture.sh
-# stage.mjs's capture itself needs Chrome and an installed stageshow, so it runs in the
-# release gate (tests/fresh-agent.md), not here.
+# stage.mjs's capture itself needs Chrome and an installed stageshow, so it is not
+# tested here.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)

@@ -1,0 +1,384 @@
+[
+ {
+  "task": "page",
+  "cond": "C",
+  "rep": 2,
+  "id": "1624",
+  "available": 0,
+  "listed": 0,
+  "skills": [],
+  "opened": {},
+  "bytes_opened": 0,
+  "tool_calls": 7,
+  "minutes": 1.0,
+  "output_tokens": 8421,
+  "cost_usd": 0.3,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "B",
+  "rep": 3,
+  "id": "b88a",
+  "available": 10,
+  "listed": 1,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {
+   "arc-html-response/SKILL.md": 0.93
+  },
+  "bytes_opened": 3129,
+  "tool_calls": 8,
+  "minutes": 1.1,
+  "output_tokens": 8906,
+  "cost_usd": 0.26,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "B",
+  "rep": 2,
+  "id": "a3e0",
+  "available": 10,
+  "listed": 1,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {
+   "arc-html-response/SKILL.md": 0.93
+  },
+  "bytes_opened": 3129,
+  "tool_calls": 9,
+  "minutes": 1.1,
+  "output_tokens": 8622,
+  "cost_usd": 0.26,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "A",
+  "rep": 2,
+  "id": "f3c8",
+  "available": 183,
+  "listed": 46,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {
+   "arc-html-response/SKILL.md": 0.98,
+   "arc-html-response/figure-catalog.md": 1.0,
+   "arc-html-response/charts.md": 1.0
+  },
+  "bytes_opened": 34931,
+  "tool_calls": 11,
+  "minutes": 1.4,
+  "output_tokens": 11482,
+  "cost_usd": 0.4,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "A",
+  "rep": 3,
+  "id": "3a3e",
+  "available": 183,
+  "listed": 46,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {
+   "arc-html-response/SKILL.md": 0.98,
+   "arc-html-response/figure-catalog.md": 1.0,
+   "arc-html-response/charts.md": 1.0
+  },
+  "bytes_opened": 34931,
+  "tool_calls": 10,
+  "minutes": 1.5,
+  "output_tokens": 12600,
+  "cost_usd": 0.43,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "C",
+  "rep": 1,
+  "id": "16f7",
+  "available": 0,
+  "listed": 0,
+  "skills": [],
+  "opened": {},
+  "bytes_opened": 0,
+  "tool_calls": 6,
+  "minutes": 1.0,
+  "output_tokens": 8260,
+  "cost_usd": 0.28,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "B",
+  "rep": 1,
+  "id": "26ea",
+  "available": 10,
+  "listed": 1,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {
+   "arc-html-response/SKILL.md": 0.93
+  },
+  "bytes_opened": 3129,
+  "tool_calls": 9,
+  "minutes": 1.0,
+  "output_tokens": 7753,
+  "cost_usd": 0.29,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "A",
+  "rep": 1,
+  "id": "a8d5",
+  "available": 183,
+  "listed": 46,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {
+   "arc-html-response/SKILL.md": 0.98,
+   "arc-html-response/figure-catalog.md": 1.0,
+   "arc-html-response/charts.md": 1.0,
+   "arc-html-response/decisions.md": 1.0
+  },
+  "bytes_opened": 36687,
+  "tool_calls": 12,
+  "minutes": 1.6,
+  "output_tokens": 13413,
+  "cost_usd": 0.41,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "B",
+  "rep": 3,
+  "id": "75be",
+  "available": 2,
+  "listed": 1,
+  "skills": [
+   "arc-web-production"
+  ],
+  "opened": {
+   "arc-web-production/SKILL.md": 0.93,
+   "arc-web-production/references/deploy.md": 1.0
+  },
+  "bytes_opened": 6072,
+  "tool_calls": 29,
+  "minutes": 8.4,
+  "output_tokens": 35836,
+  "cost_usd": 0.88,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "B",
+  "rep": 2,
+  "id": "d2f6",
+  "available": 2,
+  "listed": 1,
+  "skills": [
+   "arc-web-production"
+  ],
+  "opened": {
+   "arc-web-production/SKILL.md": 0.93
+  },
+  "bytes_opened": 2924,
+  "tool_calls": 24,
+  "minutes": 6.7,
+  "output_tokens": 32456,
+  "cost_usd": 0.78,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "A",
+  "rep": 3,
+  "id": "79aa",
+  "available": 183,
+  "listed": 46,
+  "skills": [
+   "arc-web-production"
+  ],
+  "opened": {
+   "andrew-mode/SKILL.md": 1.0,
+   "arc-web-production/SKILL.md": 0.93
+  },
+  "bytes_opened": 13730,
+  "tool_calls": 17,
+  "minutes": 6.6,
+  "output_tokens": 30710,
+  "cost_usd": 0.76,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "C",
+  "rep": 2,
+  "id": "4ec5",
+  "available": 0,
+  "listed": 0,
+  "skills": [],
+  "opened": {},
+  "bytes_opened": 0,
+  "tool_calls": 16,
+  "minutes": 3.7,
+  "output_tokens": 25821,
+  "cost_usd": 0.62,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "A",
+  "rep": 2,
+  "id": "f0d7",
+  "available": 183,
+  "listed": 46,
+  "skills": [],
+  "opened": {
+   "arc-web-production/SKILL.md": 0.96,
+   "arc-web-production/references/foldkit-rules.md": 1.0
+  },
+  "bytes_opened": 20727,
+  "tool_calls": 16,
+  "minutes": 4.6,
+  "output_tokens": 28657,
+  "cost_usd": 0.76,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "page",
+  "cond": "C",
+  "rep": 3,
+  "id": "104a",
+  "available": 0,
+  "listed": 0,
+  "skills": [
+   "arc-html-response"
+  ],
+  "opened": {},
+  "bytes_opened": 0,
+  "tool_calls": 10,
+  "minutes": 1.0,
+  "output_tokens": 7975,
+  "cost_usd": 0.25,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "B",
+  "rep": 1,
+  "id": "4bd5",
+  "available": 2,
+  "listed": 1,
+  "skills": [
+   "arc-web-production"
+  ],
+  "opened": {
+   "arc-web-production/SKILL.md": 0.93
+  },
+  "bytes_opened": 2924,
+  "tool_calls": 29,
+  "minutes": 13.5,
+  "output_tokens": 31234,
+  "cost_usd": 0.77,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "C",
+  "rep": 3,
+  "id": "b851",
+  "available": 0,
+  "listed": 0,
+  "skills": [],
+  "opened": {},
+  "bytes_opened": 0,
+  "tool_calls": 24,
+  "minutes": 5.5,
+  "output_tokens": 28975,
+  "cost_usd": 0.74,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "C",
+  "rep": 1,
+  "id": "9144",
+  "available": 0,
+  "listed": 0,
+  "skills": [],
+  "opened": {},
+  "bytes_opened": 0,
+  "tool_calls": 23,
+  "minutes": 6.1,
+  "output_tokens": 31606,
+  "cost_usd": 0.8,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ },
+ {
+  "task": "app",
+  "cond": "A",
+  "rep": 1,
+  "id": "1d51",
+  "available": 183,
+  "listed": 46,
+  "skills": [],
+  "opened": {
+   "arc-web-production/references/foldkit-rules.md": 1.0,
+   "arc-web-production/references/deploy.md": 1.0,
+   "andrew-mode/SKILL.md": 1.0
+  },
+  "bytes_opened": 17001,
+  "tool_calls": 16,
+  "minutes": 4.0,
+  "output_tokens": 26706,
+  "cost_usd": 0.72,
+  "finished": "success",
+  "leaked": [],
+  "outside": []
+ }
+]

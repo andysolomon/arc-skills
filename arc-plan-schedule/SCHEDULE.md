@@ -16,7 +16,7 @@ Read this at step 5. The generator is one TypeScript file that Node 24 runs as i
 
 1. Pick a folder, `scripts/<slug>-schedule/` (`<slug>` is a short name for the plan). Copy `<skill-dir>/assets/schedule/build.mts` and `page.html` into it.
 2. Write `plan.json` from `<skill-dir>/assets/schedule/plan.example.json`: title, kicker (`project · topic`), repo, spec number, a phase name per phase, and each story's issue, phase and short label. Leave `draft` empty for now.
-3. Optional: for figures only this project needs, such as a before and after process diagram, write them as `<section>`s in `extra.html` and their styles in `extra.css` in the same folder. The generator places `extra.html` before the last section and adds `extra.css` to the page's one `<style>`. Add each figure's claim line to the figure plan at the top of the folder's `page.html`.
+3. Optional: for figures only this project needs, such as a before and after process diagram, write them as `<section>`s in `extra.html` and their styles in `extra.css` in the same folder. The generator places `extra.html` before the last section and adds `extra.css` to the page's one `<style>`.
 4. Copy `<skill-dir>/assets/schedule-workflow.yml` to `.github/workflows/<slug>-schedule.yml` and replace `__TITLE__`, `__SPEC__`, `__SLUG__`, `__LABEL__` (the epic label) and `__DIR__` (the folder). Match `actions/checkout` and `actions/setup-node` to the repo's other workflows.
 5. Add the folder's `page.html` to `.prettierignore`. Prettier rewrites the arc tokens, for example `--ease`, and the token check then fails.
 6. Build and check:

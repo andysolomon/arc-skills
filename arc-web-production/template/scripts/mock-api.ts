@@ -4,7 +4,7 @@
  * It keeps the one rule a real API must keep: POST is idempotent on the note's id, so a
  * retried save answers 200 and stores nothing new.
  *
- * Switches, to put the app in each state for step 9 ("Look at it"):
+ * Switches, to put the app in each state:
  *   DELAY_MS=1500        every reply waits, so Loading and Saving stay on screen
  *   FAIL_SAVES=1         every save answers 500: after its retries the row shows "not saved"
  *   FAIL_FIRST_SAVE=1    stores the first save, then drops its reply (a lost reply)

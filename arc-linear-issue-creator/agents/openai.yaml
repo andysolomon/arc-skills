@@ -1,4 +1,0 @@
-interface:
-  display_name: "Linear Issue Creator"
-policy:
-  allow_implicit_invocation: false

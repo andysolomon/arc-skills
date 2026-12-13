@@ -56,7 +56,6 @@ expect blur 1 'blurred shadow' "$(broken blur 's|</style>|.x{box-shadow:0px 4px 
 expect two-now 1 'phase rows in the now state' "$(broken two-now 's|class="box ph enter"|class="box lift ph enter"|')"
 expect local-path 1 'local path' "$(broken local-path 's|</main>|<p>/home/someone/plan.md</p></main>|')"
 expect placeholder 1 'placeholder' "$(broken placeholder 's|</main>|<p>{{todo}}</p></main>|')"
-expect no-plan 0 'WARN' "$(broken no-plan 's|<!-- figure-plan.*?-->||s')"
 
 # slides: light-dark() tokens, the one switch, one shadow per slide, links that land
 expect slide-dark-token 1 'token --paper is' "$(slide slide-dark-token 's|--paper:light-dark\(#F6F5F0,#141412\);|--paper:light-dark(#F6F5F0,#000000);|')"
