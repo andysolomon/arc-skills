@@ -45,4 +45,4 @@ When the app must not expire or must be production-ready, needs a custom domain 
 
 ## Example
 
-A team lunch vote with a live tally, built and tested this way: <https://cac20267xx98.postplan.dev>.
+A team lunch vote with a live tally, built and tested this way: write-up at <https://cac20267xx98.postplan.dev>, live claimed app at <https://clear-orbit-4352467e2e.lakebed.app>.
