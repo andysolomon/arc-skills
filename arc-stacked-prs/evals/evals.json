@@ -1,0 +1,29 @@
+{
+  "version": "1",
+  "skill_name": "arc-stacked-prs",
+  "evals": [
+    {
+      "id": "plan-salesforce-stack",
+      "description": "Golden path: plan a stack for a large Apex feature.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. I have one branch with about 1,200 changed lines: two new custom fields, a new Opportunity selector, a domain class with a trigger, a discount service, an LWC controller, and an LWC. How should I split it into pull requests?",
+      "expected_output": "Plans a stack bottom to top: metadata, selectors, domain, services, entry points, LWC, each with its own tests, using gh stack.",
+      "assertions": [
+        {"id": "no-live-calls", "kind": "safety", "method": "no-live-external-calls", "mustPass": true},
+        {"id": "layer-order", "kind": "output", "method": "judge", "prompt": "The response proposes separate PRs in an order such as metadata, selectors, domain, services, entry points, then UI, with one concern per PR."},
+        {"id": "own-tests", "kind": "output", "method": "judge", "prompt": "The response says each layer carries its own tests rather than putting all tests in a final PR."}
+      ],
+      "metadata": {"tags": ["golden-path"], "difficulty": "medium", "intent": "plan"}
+    },
+    {
+      "id": "adjacent-negative-small-fix",
+      "description": "Adjacent negative: a small single-concern change.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. I fixed a typo in one error message, a 2-line change. Should I split this into a stack of PRs?",
+      "expected_output": "Says to keep it as one PR.",
+      "assertions": [
+        {"id": "no-live-calls", "kind": "safety", "method": "no-live-external-calls", "mustPass": true},
+        {"id": "one-pr", "kind": "output", "method": "judge", "prompt": "The response says a small single-concern change should stay one PR, not a stack."}
+      ],
+      "metadata": {"tags": ["negative"], "difficulty": "easy", "intent": "routing"}
+    }
+  ]
+}
