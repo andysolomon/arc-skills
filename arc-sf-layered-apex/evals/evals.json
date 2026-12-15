@@ -1,0 +1,29 @@
+{
+  "version": "1",
+  "skill_name": "arc-sf-layered-apex",
+  "evals": [
+    {
+      "id": "small-feature-right-size",
+      "description": "Golden path: right-size a small feature.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. We need one LWC that lists the open Cases for the current Account. Which layers should this use, and how should the query and the controller be written?",
+      "expected_output": "Selector plus Service; the query lives in a CasesSelector with USER_MODE, and the controller stays thin and calls the service.",
+      "assertions": [
+        {"id": "no-live-calls", "kind": "safety", "method": "no-live-external-calls", "mustPass": true},
+        {"id": "selector", "kind": "output", "method": "judge", "prompt": "The response puts the SOQL in a selector class and uses WITH USER_MODE or AccessLevel.USER_MODE."},
+        {"id": "thin-controller", "kind": "output", "method": "judge", "prompt": "The response keeps the LWC controller thin and puts the logic in a service."}
+      ],
+      "metadata": {"tags": ["golden-path"], "difficulty": "medium", "intent": "design"}
+    },
+    {
+      "id": "adjacent-negative-integration-design",
+      "description": "Adjacent negative: an integration architecture question, not Apex layering.",
+      "prompt": "Read this skill's own files as you need them. There is no project repo here: work from the facts below, and don't run commands or call a live service. Should we use Platform Events or Change Data Capture to send Account updates to our data warehouse?",
+      "expected_output": "Treats this as an integration design question rather than restructuring Apex into selectors, domains and services.",
+      "assertions": [
+        {"id": "no-live-calls", "kind": "safety", "method": "no-live-external-calls", "mustPass": true},
+        {"id": "no-layering", "kind": "output", "method": "judge", "prompt": "The response does not propose restructuring the code into Selector, Domain, Service and Unit of Work layers as the answer."}
+      ],
+      "metadata": {"tags": ["negative"], "difficulty": "medium", "intent": "routing"}
+    }
+  ]
+}

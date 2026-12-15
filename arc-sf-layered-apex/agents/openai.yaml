@@ -1,0 +1,4 @@
+interface:
+  display_name: "Modern Layered Apex"
+policy:
+  allow_implicit_invocation: false
