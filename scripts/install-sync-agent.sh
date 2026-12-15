@@ -92,8 +92,11 @@ EOF
 Description=Catch up global skills when this machine was asleep for a merge
 
 [Timer]
-OnBootSec=2min
-OnUnitActiveSec=6h
+# OnStartupSec counts from when this user's systemd starts, which can be long
+# after boot; OnBootSec had already passed by then, so the timer never fired.
+# OnCalendar uses wall-clock time, so a run missed while asleep or off runs on wake.
+OnStartupSec=2min
+OnCalendar=*-*-* 00/6:00:00
 Persistent=true
 
 [Install]
@@ -101,7 +104,9 @@ WantedBy=timers.target
 EOF
     systemctl --user daemon-reload
     systemctl --user enable --now arc-skills-sync-agent.service
-    systemctl --user enable --now arc-skills-sync.timer
+    systemctl --user enable arc-skills-sync.timer
+    # Restart so a reinstall picks up a changed schedule.
+    systemctl --user restart arc-skills-sync.timer
     ;;
   Darwin)
     agent_dir="${HOME}/Library/LaunchAgents"
