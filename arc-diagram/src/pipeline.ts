@@ -1,0 +1,280 @@
+import { Effect, FileSystem, Path } from "effect";
+import { CURATED_RENDERERS } from "./diagrams/registry.ts";
+import {
+  CuratedRenderUnsupportedError,
+  DiagramRenderError,
+  MermaidParseError,
+  ThemeNotFoundError,
+} from "./errors.ts";
+import { buildFallbackMxFile, embedDrawioContent } from "./export/drawio.ts";
+import { renderDiagramHtml } from "./export/html.ts";
+import { renderSvgToPng } from "./export/png.ts";
+import { enrichSvgAccessibilityAndSource } from "./export/svg.ts";
+import {
+  buildMermaidFallbackDarkCss,
+  prepareMermaid,
+  renderMermaidFallback,
+} from "./parser/mermaid.ts";
+import {
+  resolveTheme,
+  type ColorMode,
+  type FontSource,
+  type ModeOption,
+  type ResolvedTheme,
+  type ThemeName,
+} from "./themes.ts";
+
+export type OutputFormat = "svg" | "drawio.svg" | "html" | "png";
+export const ALL_FORMATS: ReadonlyArray<OutputFormat> = ["svg", "drawio.svg", "html", "png"];
+
+export type RenderEngineChoice = "auto" | "curated" | "mermaid";
+export type SingleRenderMode = ColorMode | "auto";
+
+export interface RenderDiagramOptions {
+  readonly theme?: ThemeName | string | undefined;
+  readonly mode?: SingleRenderMode | undefined;
+  readonly fonts?: FontSource | undefined;
+  readonly title?: string | undefined;
+  readonly eyebrow?: string | undefined;
+  readonly dots?: boolean | undefined;
+  readonly framed?: boolean | undefined;
+  readonly legend?: boolean | undefined;
+  readonly engine?: RenderEngineChoice | undefined;
+  readonly formats?: ReadonlyArray<OutputFormat> | undefined;
+  readonly pngScale?: number | undefined;
+}
+
+export interface RenderedDiagramArtifacts {
+  readonly diagramType: string;
+  readonly engine: "curated-sequence" | "mermaid-fallback";
+  readonly fallbackReason?: string | undefined;
+  readonly title: string;
+  readonly theme: ResolvedTheme;
+  readonly mode: SingleRenderMode;
+  readonly width: number;
+  readonly height: number;
+  readonly mermaidSource: string;
+  readonly warnings: ReadonlyArray<string>;
+  readonly svg: string;
+  readonly drawioSvg?: string | undefined;
+  readonly html?: string | undefined;
+  readonly png?: Uint8Array | undefined;
+}
+
+/**
+ * End-to-end Effect pipeline:
+ * 1. Parse Mermaid source with `mermaid.prepare()`.
+ * 2. Resolve theme & polarity (CLI overrides `%% @arc` annotations, which override defaults).
+ * 3. Attempt curated renderer from `CURATED_RENDERERS` (unless `engine === "mermaid"`).
+ * 4. Automatically fall back to `mermaid.render()` if diagram type is unsupported or curated renderer declines.
+ * 5. Emit requested outputs (`svg`, `drawio.svg`, `html`, `png`).
+ */
+export const renderDiagram = (
+  source: string,
+  options: RenderDiagramOptions = {},
+): Effect.Effect<
+  RenderedDiagramArtifacts,
+  MermaidParseError | ThemeNotFoundError | DiagramRenderError
+> =>
+  Effect.gen(function* () {
+    const prepared = yield* prepareMermaid(source);
+    const ann = prepared.annotations;
+
+    const themeName = options.theme ?? ann.theme ?? "editorial";
+    const annMode: SingleRenderMode | undefined =
+      ann.mode === "both" ? undefined : ann.mode;
+    const requestedMode: SingleRenderMode | undefined = options.mode ?? annMode;
+    const fonts = options.fonts ?? "system";
+
+    const isAuto = requestedMode === "auto";
+    const theme = yield* resolveTheme(themeName, isAuto ? "light" : requestedMode, fonts);
+    const adaptiveDarkTheme = isAuto ? yield* resolveTheme(themeName, "dark", fonts) : undefined;
+    const effectiveMode: SingleRenderMode = isAuto ? "auto" : theme.mode;
+
+    const dots = options.dots ?? ann.dots ?? false;
+    const framed = options.framed ?? false;
+    const formats = new Set<OutputFormat>(options.formats ?? ALL_FORMATS);
+    const engineChoice = options.engine ?? "auto";
+
+    const curatedRenderer =
+      engineChoice !== "mermaid" ? CURATED_RENDERERS.get(prepared.diagramType) : undefined;
+
+    let engine: "curated-sequence" | "mermaid-fallback" = "mermaid-fallback";
+    let fallbackReason: string | undefined;
+    let title = options.title ?? ann.title ?? `${prepared.diagramType} diagram`;
+    let eyebrow = options.eyebrow ?? ann.eyebrow ?? `${prepared.diagramType} · Arc Diagram`;
+    let width = 800;
+    let height = 480;
+    let svg = "";
+    let mxFileXml = "";
+    let html: string | undefined;
+    const warnings = [...prepared.warnings];
+
+    if (curatedRenderer !== undefined) {
+      const curatedAttempt = yield* curatedRenderer
+        .render({
+          prepared,
+          theme,
+          adaptiveDarkTheme,
+          title: options.title,
+          eyebrow: options.eyebrow,
+          dots,
+          framed,
+          showLegend: options.legend,
+        })
+        .pipe(Effect.result);
+
+      if (curatedAttempt._tag === "Success") {
+        const res = curatedAttempt.success;
+        engine = res.engine;
+        title = res.title;
+        eyebrow = res.eyebrow;
+        width = res.width;
+        height = res.height;
+        svg = res.svg;
+        mxFileXml = res.mxFileXml;
+        html = formats.has("html") ? res.html : undefined;
+      } else if (
+        engineChoice === "curated" &&
+        !(curatedAttempt.failure instanceof CuratedRenderUnsupportedError)
+      ) {
+        return yield* Effect.fail(curatedAttempt.failure);
+      } else {
+        fallbackReason =
+          curatedAttempt.failure instanceof CuratedRenderUnsupportedError
+            ? curatedAttempt.failure.reason
+            : curatedAttempt.failure.message;
+        warnings.push(`Fell back to mermaid.js: ${fallbackReason}`);
+      }
+    } else {
+      fallbackReason =
+        engineChoice === "mermaid"
+          ? "requested mermaid engine"
+          : `no curated renderer yet for diagram type "${prepared.diagramType}"`;
+    }
+
+    if (engine === "mermaid-fallback") {
+      const fallback = yield* renderMermaidFallback(prepared.source, theme);
+      width = fallback.width;
+      height = fallback.height;
+      warnings.push(...fallback.warnings);
+
+      svg = enrichSvgAccessibilityAndSource(fallback.svg, {
+        title,
+        description: `Mermaid ${fallback.diagramType} diagram rendered with ${theme.name} (${effectiveMode}) fallback theme.`,
+        mermaidSource: prepared.source,
+        engine: "mermaid-fallback",
+        embeddedCss:
+          adaptiveDarkTheme !== undefined
+            ? buildMermaidFallbackDarkCss(adaptiveDarkTheme)
+            : undefined,
+      });
+
+      mxFileXml = buildFallbackMxFile({
+        title,
+        width,
+        height,
+        mermaidSource: prepared.source,
+        theme,
+      });
+
+      if (formats.has("html")) {
+        html = yield* renderDiagramHtml({
+          title,
+          eyebrow,
+          theme,
+          adaptiveDarkTheme,
+          framed,
+          engine: "mermaid-fallback",
+          mermaidSource: prepared.source,
+          fallbackReason,
+          fallbackSvg: fallback.svg,
+        });
+      }
+    }
+
+    const drawioSvg = formats.has("drawio.svg")
+      ? yield* embedDrawioContent(svg, mxFileXml)
+      : undefined;
+
+    const png = formats.has("png")
+      ? yield* renderSvgToPng(svg, { scale: options.pngScale })
+      : undefined;
+
+    return {
+      diagramType: prepared.diagramType,
+      engine,
+      fallbackReason,
+      title,
+      theme,
+      mode: effectiveMode,
+      width,
+      height,
+      mermaidSource: prepared.source,
+      warnings,
+      svg,
+      drawioSvg,
+      html,
+      png,
+    };
+  });
+
+export const resolveRequestedModeOption = (
+  cliMode: ModeOption | undefined,
+  annotationMode: ModeOption | undefined,
+): ModeOption | undefined => cliMode ?? annotationMode;
+
+export interface WriteArtifactsResult {
+  readonly written: ReadonlyArray<{ readonly format: OutputFormat; readonly path: string }>;
+}
+
+export const writeDiagramArtifacts = (
+  artifacts: RenderedDiagramArtifacts,
+  outDir: string,
+  baseName: string,
+  formats: ReadonlyArray<OutputFormat> = ALL_FORMATS,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    yield* fs.makeDirectory(outDir, { recursive: true });
+    const written: Array<{ readonly format: OutputFormat; readonly path: string }> = [];
+
+    for (const fmt of formats) {
+      switch (fmt) {
+        case "svg": {
+          const outPath = path.join(outDir, `${baseName}.svg`);
+          yield* fs.writeFileString(outPath, artifacts.svg);
+          written.push({ format: "svg", path: outPath });
+          break;
+        }
+        case "drawio.svg": {
+          if (artifacts.drawioSvg !== undefined) {
+            const outPath = path.join(outDir, `${baseName}.drawio.svg`);
+            yield* fs.writeFileString(outPath, artifacts.drawioSvg);
+            written.push({ format: "drawio.svg", path: outPath });
+          }
+          break;
+        }
+        case "html": {
+          if (artifacts.html !== undefined) {
+            const outPath = path.join(outDir, `${baseName}.html`);
+            yield* fs.writeFileString(outPath, artifacts.html);
+            written.push({ format: "html", path: outPath });
+          }
+          break;
+        }
+        case "png": {
+          if (artifacts.png !== undefined) {
+            const outPath = path.join(outDir, `${baseName}.png`);
+            yield* fs.writeFile(outPath, artifacts.png);
+            written.push({ format: "png", path: outPath });
+          }
+          break;
+        }
+      }
+    }
+
+    return { written } satisfies WriteArtifactsResult;
+  });

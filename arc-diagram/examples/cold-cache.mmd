@@ -1,0 +1,20 @@
+sequenceDiagram
+  %% @arc title: Article request, cold cache
+  %% @arc eyebrow: Sequence · Cold Cache
+  %% @arc dots: true
+  %% @arc actor Reader role=input tag=EXT sub="Browser"
+  %% @arc actor Cloudflare role=external tag=EDGE sub="Pages · cache"
+  %% @arc actor Astro role=focal tag=ORIG sub="SSR + MDX"
+  %% @arc actor Analytics role=optional tag=ASY sub="Beacon · async"
+  %% @arc focal-message: 5
+  participant Reader
+  participant Cloudflare
+  participant Astro as Astro Origin
+  participant Analytics
+
+  Reader->>+Cloudflare: GET /articles/slug
+  Cloudflare->>+Astro: Cache miss · origin
+  Astro->>Astro: Render MDX
+  Astro-->>-Cloudflare: 200 · HTML + max-age
+  Cloudflare-->>-Reader: 200 · edge-cached
+  Reader--)Analytics: Pageview beacon

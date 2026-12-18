@@ -1,0 +1,28 @@
+{
+  "name": "arc-diagram",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mermaid diagram renderer built with Effect TS and Effect UI that outputs SVG, drawio.svg, HTML, and PNG with automatic Mermaid fallback.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "render": "node src/cli.ts render",
+    "themes": "node src/cli.ts themes",
+    "check:contrast": "node src/cli.ts check-contrast",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "effect": "^4.2.1",
+    "mermaid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^5.9.3"
+  }
+}
