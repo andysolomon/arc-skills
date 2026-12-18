@@ -1,6 +1,7 @@
 ---
 name: arc-diagram
-description: Renders Mermaid diagrams into SVG, drawio.svg, HTML, and PNG with built-in Arc themes using Effect TS and Effect UI, and falls back to mermaid.js for diagram types without a custom renderer. Use when the user asks for a sequence diagram, a Mermaid diagram exported to SVG, draw.io SVG, HTML, or PNG, or a styled diagram generated from Mermaid syntax. Skip for numeric data charts and prose replies with no diagram.
+description: Renders Mermaid diagrams into SVG, drawio.svg, HTML, and PNG.
+disable-model-invocation: true
 ---
 
 # Arc diagram

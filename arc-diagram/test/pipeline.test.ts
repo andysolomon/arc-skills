@@ -148,4 +148,53 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.html !== undefined && out.html.includes("color-scheme: light dark"));
     assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
   });
+
+  it("resolves all Mermaid v13 CSS variables on stateDiagram-v2 and preserves negative viewBox on gitGraph", async () => {
+    const stateSrc = `stateDiagram-v2
+      [*] --> Queued
+      Queued --> Building: trigger_ci
+      Building --> Live: slo_healthy
+      Live --> [*]
+    `;
+    const stateOut = await Effect.runPromise(
+      renderDiagram(stateSrc, { theme: "cobalt", mode: "dark", formats: ["svg"] }),
+    );
+    assert.equal(stateOut.engine, "mermaid-fallback");
+    assert.doesNotMatch(stateOut.svg, /var\(--_/);
+
+    const gitSrc = `gitGraph
+      commit id: "init"
+      branch feat/canvas
+      checkout feat/canvas
+      commit id: "drag"
+      checkout main
+      merge feat/canvas tag: "v1.1.0"
+    `;
+    const gitOut = await Effect.runPromise(
+      renderDiagram(gitSrc, { theme: "arc", mode: "dark", formats: ["svg"] }),
+    );
+    assert.equal(gitOut.engine, "mermaid-fallback");
+    assert.doesNotMatch(gitOut.svg, /var\(--_/);
+    const vbMatch = /viewBox="([-\d.]+)\s+([-\d.]+)\s+([\d.]+)\s+([\d.]+)"/.exec(gitOut.svg);
+    assert.ok(vbMatch !== null);
+    assert.ok(Number(vbMatch[1]) < -16, "gitGraph negative minX origin should be preserved");
+  });
+
+  it("applies valid %% @arc box bounds overrides while keeping horizontal sync with Mermaid box members", async () => {
+    const src = `sequenceDiagram
+      %% @arc box 0 y=40 h=260
+      box Commerce Core
+        participant Web as Web App
+        participant Checkout as Checkout
+      end
+      participant Stripe as Stripe
+      Web->>Checkout: POST /orders
+      Checkout->>Stripe: Charge
+    `;
+    const out = await Effect.runPromise(
+      renderDiagram(src, { theme: "cobalt", mode: "dark", formats: ["svg"] }),
+    );
+    assert.equal(out.engine, "curated-sequence");
+    assert.match(out.svg, /height="260"/);
+  });
 });

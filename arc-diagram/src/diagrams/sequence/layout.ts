@@ -19,10 +19,12 @@ export interface PositionedActor {
 
 export interface PositionedBox {
   readonly label: string;
+  readonly participants: ReadonlyArray<string>;
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly hasCustomBounds?: boolean | undefined;
 }
 
 export interface PositionedActivation {
@@ -650,21 +652,55 @@ export const layoutSequenceDiagram = (
 
   const lifelineBottomY = round4(Math.max(lifelineTopY + 80, y - 16));
 
-  // 3. Position participant group boxes
+  // 3. Position participant group boxes (enforcing Canvas <-> Mermaid membership sync)
   const positionedBoxes: Array<PositionedBox> = [];
   for (const box of model.boxes) {
     const members = box.participants
       .map((id) => actorById.get(id))
       .filter((a): a is PositionedActor => a !== undefined);
     if (members.length === 0) continue;
-    const minX = Math.min(...members.map((m) => m.x)) - 12;
-    const maxX = Math.max(...members.map((m) => m.x + m.width)) + 12;
+    const memberIdSet = new Set(members.map((m) => m.actor.id));
+    const defaultMinX = Math.min(...members.map((m) => m.x)) - 12;
+    const defaultMaxX = Math.max(...members.map((m) => m.x + m.width)) + 12;
+    const defaultX = round4(Math.max(12, defaultMinX));
+    const defaultY = round4(topY - 28);
+    const defaultWidth = snap4(defaultMaxX - Math.max(12, defaultMinX));
+    const defaultHeight = snap4(lifelineBottomY - (topY - 28) + 12);
+
+    const b = box.bounds;
+    let x = defaultX;
+    let width = defaultWidth;
+    if (b?.x !== undefined || b?.width !== undefined) {
+      const candX = b?.x !== undefined ? round4(Math.max(8, b.x)) : defaultX;
+      const candW = b?.width !== undefined ? Math.max(80, round4(b.width)) : defaultWidth;
+      const candRight = candX + candW;
+      // Box Sync Invariant: custom horizontal bounds are only valid if they enclose every
+      // declared Mermaid box member's lifeline and zero non-member lifelines.
+      const enclosesAllMembers = members.every((m) => m.cx >= candX && m.cx <= candRight);
+      const excludesAllNonMembers = actors.every(
+        (a) => memberIdSet.has(a.actor.id) || a.cx < candX || a.cx > candRight,
+      );
+      if (enclosesAllMembers && excludesAllNonMembers) {
+        x = candX;
+        width = candW;
+      }
+    }
+    const y = b?.y !== undefined ? round4(Math.max(8, b.y)) : defaultY;
+    const height = b?.height !== undefined ? Math.max(48, round4(b.height)) : defaultHeight;
+
+    const hasCustomBounds =
+      b !== undefined &&
+      (b.x !== undefined || b.y !== undefined || b.width !== undefined || b.height !== undefined);
+
+    canvasWidth = Math.max(canvasWidth, snap4(x + width + 24));
     positionedBoxes.push({
       label: box.label,
-      x: round4(Math.max(12, minX)),
-      y: round4(topY - 28),
-      width: snap4(maxX - Math.max(12, minX)),
-      height: snap4(lifelineBottomY - (topY - 28) + 12),
+      participants: members.map((m) => m.actor.id),
+      x,
+      y,
+      width,
+      height,
+      ...(hasCustomBounds ? { hasCustomBounds: true } : {}),
     });
   }
 
@@ -710,6 +746,11 @@ export const layoutSequenceDiagram = (
       legend = { separatorY, eyebrowY, rowY, items };
       totalHeight = snap4(rowY + 32);
     }
+  }
+
+  // Ensure custom-resized boxes never clip past the bottom of the canvas
+  for (const box of positionedBoxes) {
+    totalHeight = Math.max(totalHeight, snap4(box.y + box.height + 24));
   }
 
   return {
