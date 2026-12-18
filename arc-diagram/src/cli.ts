@@ -65,7 +65,7 @@ const renderCmd = Command.make(
     theme: Flag.Literals("theme", THEME_NAMES).pipe(
       Flag.withAlias("t"),
       Flag.optional,
-      Flag.withDescription("Curated diagram-design theme"),
+      Flag.withDescription("Built-in arc-diagram theme"),
     ),
     mode: Flag.Literals("mode", ["light", "dark", "auto", "both"] as const).pipe(
       Flag.withAlias("m"),
@@ -89,11 +89,11 @@ const renderCmd = Command.make(
     ),
     eyebrow: Flag.String("eyebrow").pipe(
       Flag.optional,
-      Flag.withDescription("Override editorial eyebrow text"),
+      Flag.withDescription("Override header eyebrow text"),
     ),
     dots: Flag.Boolean("dots").pipe(
       Flag.withDefault(false),
-      Flag.withDescription("Enable 22x22 dotted editorial paper pattern"),
+      Flag.withDescription("Enable 22x22 dot-grid paper pattern"),
     ),
     framed: Flag.Boolean("framed").pipe(
       Flag.withDefault(false),
@@ -256,7 +256,7 @@ const themesCmd = Command.make("themes", {}, () =>
       );
     }
   }),
-).pipe(Command.withDescription("List curated diagram-design themes"));
+).pipe(Command.withDescription("List built-in arc-diagram themes"));
 
 const checkContrastCmd = Command.make("check-contrast", {}, () =>
   Effect.gen(function* () {

@@ -361,8 +361,7 @@ export const normalizeSequenceModel = (
 
     const statements = yield* convertStatements(raw.statements ?? [], 0);
 
-    // If no focal message was explicitly annotated, gently highlight the first clear primary 200/OK return
-    // following the 1-accent editorial rule (at most 1 automatic focal highlight).
+    // If no focal message was annotated, highlight at most one clear primary 200/OK return.
     const finalStatements =
       annotations.focalMessages.size === 0 ? promoteSinglePrimarySuccess(statements) : statements;
 

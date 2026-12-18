@@ -80,7 +80,7 @@ export const renderDiagram = (
     const prepared = yield* prepareMermaid(source);
     const ann = prepared.annotations;
 
-    const themeName = options.theme ?? ann.theme ?? "editorial";
+    const themeName = options.theme ?? ann.theme ?? "arc";
     const annMode: SingleRenderMode | undefined =
       ann.mode === "both" ? undefined : ann.mode;
     const requestedMode: SingleRenderMode | undefined = options.mode ?? annMode;

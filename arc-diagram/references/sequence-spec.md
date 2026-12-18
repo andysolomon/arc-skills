@@ -26,14 +26,14 @@ Add visual hints as standard Mermaid comments so stock Mermaid renderers ignore 
 
 ```mermaid
 sequenceDiagram
-  %% @arc title: Article request, cold cache
-  %% @arc eyebrow: Sequence · Cold Cache
-  %% @arc theme: editorial
-  %% @arc mode: light
+  %% @arc title: Signed webhook delivery with deduplication
+  %% @arc eyebrow: Sequence · Webhooks
+  %% @arc theme: arc
+  %% @arc mode: dark
   %% @arc dots: true
   %% @arc legend: true
-  %% @arc actor Reader role=input tag=EXT sub="Browser"
-  %% @arc actor Astro role=focal tag=ORIG sub="SSR + MDX"
+  %% @arc actor Producer role=input tag=APP sub="Billing service"
+  %% @arc actor Dispatcher role=focal tag=CORE sub="Webhook worker"
   %% @arc focal-message: 5
   %% @arc link-message: 1
 ```

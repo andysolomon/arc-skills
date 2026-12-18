@@ -1,19 +1,16 @@
-# Curated themes
+# Built-in themes
 
-[`src/themes.ts`](../src/themes.ts) defines six curated themes with Effect Schema. [`src/contrast.ts`](../src/contrast.ts) checks every text token against WCAG 2.1 contrast thresholds when you run `node src/cli.ts check-contrast`.
-
-The color roles and preset palettes come from the MIT-licensed `diagram-design` style guide by Cathryn Lavery at <https://github.com/cathrynlavery/diagram-design>, plus the `arc-postplan` tokens from `arc-design`.
+[`src/themes.ts`](../src/themes.ts) defines five original themes with Effect Schema. [`src/contrast.ts`](../src/contrast.ts) checks every text token against WCAG 2.1 contrast thresholds when you run `node src/cli.ts check-contrast`.
 
 ## Available themes
 
 | Slug | Default mode | Light paper / ink / accent | Dark paper / ink / accent | Use when |
 |---|---|---|---|---|
-| `editorial` | `light` | `#f5f5f5` / `#2d3142` / `#bf4520` | `#2d3142` / `#f5f5f5` / `#f08a59` | Writing general documentation or technical articles |
-| `blueprint` | `light` | `#f4f7fb` / `#1a2744` / `#1b4f9c` | `#1b2436` / `#f4f7fb` / `#7eb3f0` | Documenting protocols, specifications, or deployments |
-| `graphite` | `dark` | `#f3f1ec` / `#1c1b19` / `#a2572c` | `#1c1b19` / `#f3f1ec` / `#e89a5c` | Building dark-mode documentation or slide decks |
-| `mono-print` | `light` | `#f7f7f4` / `#2b2b2b` / `#111111` | `#1c1c1c` / `#f2f2f0` / `#f0f0f0` | Printing to PDF or grayscale paper |
-| `arc-postplan` | `dark` | `#fbfaf7` / `#141416` / `#d1006b` | `#000000` / `#ffffff` / `#ff2e93` | Matching Arc Design pages, T3 Code dark threads, or Postplan |
-| `terminal` | `dark` | `#f5f4f2` / `#141414` / `#c83718` | `#141414` / `#f5f5f5` / `#ff5a36` | Documenting command line tools and developer utilities |
+| `arc` | `dark` | `#fbfaf7` / `#141416` / `#d1006b` | `#000000` / `#ffffff` / `#ff2e93` | Matching Arc Design pages, T3 Code dark threads, or Postplan |
+| `chalk` | `light` | `#f6f7f5` / `#18201b` / `#0f766e` | `#111714` / `#eef2ef` / `#2dd4bf` | Writing general documentation or technical articles |
+| `amber` | `dark` | `#f8f5ef` / `#231d16` / `#9a5200` | `#141210` / `#f5efe6` / `#f5a524` | Building dark-mode documentation or slide decks |
+| `cobalt` | `light` | `#f5f7fa` / `#121c2d` / `#2553c4` | `#0d1320` / `#edf2fa` / `#6b9eff` | Documenting protocols, specifications, or deployments |
+| `ink` | `light` | `#f9f9f7` / `#1a1a1a` / `#000000` | `#121212` / `#f4f4f4` / `#ffffff` | Printing to PDF or grayscale paper |
 
 ## Semantic actor treatments
 
@@ -48,7 +45,7 @@ Every text token (`ink`, `muted`, `soft`, `accent`, `link`, and `ink` composited
 
 | Slot | Font stack | Token |
 |---|---|---|
-| HTML page title | Instrument Serif, then system serif | `--arc-serif` |
+| HTML page title | Newsreader, then system serif | `--arc-serif` |
 | Actor names and notes | Geist, then system sans | `--arc-sans` |
 | Tags, sublabels, message labels, eyebrows, and legend heading | Geist Mono, then system mono | `--arc-mono` |
 

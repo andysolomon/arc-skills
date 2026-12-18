@@ -38,13 +38,13 @@ describe("arc-diagram CLI", () => {
         [
           cliPath,
           "render",
-          join(rootDir, "examples", "cold-cache.mmd"),
+          join(rootDir, "examples", "webhook-delivery.mmd"),
           "--out-dir",
           outDir,
           "--name",
-          "cold-cache",
+          "webhook",
           "--theme",
-          "blueprint",
+          "cobalt",
           "--mode",
           "light",
           "--json",
@@ -60,15 +60,15 @@ describe("arc-diagram CLI", () => {
       };
 
       assert.equal(summary.engine, "curated-sequence");
-      assert.equal(summary.theme, "blueprint");
+      assert.equal(summary.theme, "cobalt");
       assert.equal(summary.mode, "light");
       assert.equal(summary.written.length, 4);
 
       for (const ext of [".svg", ".drawio.svg", ".html", ".png"]) {
-        const target = join(outDir, `cold-cache${ext}`);
+        const target = join(outDir, `webhook${ext}`);
         assert.ok(existsSync(target), `Missing expected file ${target}`);
       }
-      const drawio = readFileSync(join(outDir, "cold-cache.drawio.svg"), "utf8");
+      const drawio = readFileSync(join(outDir, "webhook.drawio.svg"), "utf8");
       assert.match(drawio, /content="&lt;mxfile /);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
@@ -105,13 +105,13 @@ describe("arc-diagram CLI", () => {
         [
           cliPath,
           "render",
-          join(rootDir, "examples", "cold-cache.mmd"),
+          join(rootDir, "examples", "webhook-delivery.mmd"),
           "--out-dir",
           outDir,
           "--name",
-          "cache",
+          "webhook",
           "--theme",
-          "editorial",
+          "arc",
           "--mode",
           "both",
           "--json",
@@ -126,7 +126,7 @@ describe("arc-diagram CLI", () => {
       assert.equal(summary.written.length, 8);
       for (const variant of ["light", "dark"]) {
         for (const ext of [".svg", ".drawio.svg", ".html", ".png"]) {
-          assert.ok(existsSync(join(outDir, `cache-${variant}${ext}`)));
+          assert.ok(existsSync(join(outDir, `webhook-${variant}${ext}`)));
         }
       }
     } finally {

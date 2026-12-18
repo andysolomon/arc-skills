@@ -22,7 +22,7 @@ describe("themes & WCAG contrast", () => {
     assert.equal(res.failure._tag, "ThemeNotFoundError");
   });
 
-  it("passes WCAG 2.1 >= 4.5:1 contrast across all 6 themes x light/dark", async () => {
+  it("passes WCAG 2.1 >= 4.5:1 contrast across all 5 themes x light/dark", async () => {
     const checks = await Effect.runPromise(checkAllThemesContrast());
     assert.equal(checks.length, THEME_NAMES.length * 2 * 6);
     const failures = checks.filter((c) => !c.pass);

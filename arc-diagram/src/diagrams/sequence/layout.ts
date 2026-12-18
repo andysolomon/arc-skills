@@ -138,8 +138,8 @@ const hasNonLatinScript = (text: string): boolean => {
 };
 
 /**
- * Per-character text width budget following diagram-design's style guide:
- * wide CJK/Hangul chars = 1.0em, Latin/mono = advance * em.
+ * Per-character text width estimate:
+ * wide CJK/Hangul characters count as 1.0em, Latin/mono characters count as advance * em.
  */
 export const estimateTextWidth = (
   text: string,
@@ -399,7 +399,7 @@ export const layoutSequenceDiagram = (
       const gapStart = actors[i]!.cx + 12;
       const gapEnd = actors[i + 1]!.cx - 12;
       const gapWidth = gapEnd - gapStart;
-      // Prefer rightmost gap if wide enough (mirrors editorial sequence-example M6), or widest gap
+      // Prefer the rightmost clear gap when wide enough, otherwise pick the widest gap.
       const score = gapWidth >= maskWidth ? gapWidth + (i === rightIdx - 1 ? 20 : 0) : gapWidth * 0.5;
       if (score > bestScore) {
         bestScore = score;

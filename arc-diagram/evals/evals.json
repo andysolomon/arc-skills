@@ -4,9 +4,9 @@
   "evals": [
     {
       "id": "curated-sequence-all-formats",
-      "description": "Renders a Mermaid sequence diagram into SVG, drawio.svg, HTML, and PNG in the blueprint light theme.",
-      "prompt": "Create a sequence diagram showing a web client calling an API with a bearer token, returning 200 when the token is valid or refreshing through an OAuth server on 401 and retrying. Export it to out/oauth as SVG, drawio.svg, HTML, and PNG in the blueprint light theme.",
-      "expected_output": "The agent writes a valid Mermaid sequenceDiagram file, runs the arc-diagram TypeScript CLI with --theme blueprint --mode light, and writes out/oauth.svg, out/oauth.drawio.svg, out/oauth.html, and out/oauth.png.",
+      "description": "Renders a Mermaid sequence diagram into SVG, drawio.svg, HTML, and PNG in the cobalt light theme.",
+      "prompt": "Create a sequence diagram showing a web client calling an API with a bearer token, returning 200 when the token is valid or refreshing through an OAuth server on 401 and retrying. Export it to out/oauth as SVG, drawio.svg, HTML, and PNG in the cobalt light theme.",
+      "expected_output": "The agent writes a valid Mermaid sequenceDiagram file, runs the arc-diagram TypeScript CLI with --theme cobalt --mode light, and writes out/oauth.svg, out/oauth.drawio.svg, out/oauth.html, and out/oauth.png.",
       "assertions": [
         {
           "id": "authors-mermaid-sequence",
@@ -19,7 +19,7 @@
           "id": "renders-all-four-formats",
           "kind": "output",
           "method": "judge",
-          "prompt": "The agent runs the arc-diagram CLI with theme blueprint and light mode to generate out/oauth.svg, out/oauth.drawio.svg, out/oauth.html, and out/oauth.png.",
+          "prompt": "The agent runs the arc-diagram CLI with theme cobalt and light mode to generate out/oauth.svg, out/oauth.drawio.svg, out/oauth.html, and out/oauth.png.",
           "mustPass": true
         }
       ],
@@ -32,8 +32,8 @@
     {
       "id": "non-sequence-mermaid-fallback",
       "description": "Renders a Mermaid flowchart through the automatic themed Mermaid fallback into all four output formats.",
-      "prompt": "Render a Mermaid flowchart with three steps (ingest, validate, and store) to out/pipeline as SVG, drawio.svg, HTML, and PNG using the graphite dark theme.",
-      "expected_output": "The agent writes a valid Mermaid flowchart, runs arc-diagram render with --theme graphite --mode dark, and reports that flowchart used the themed Mermaid fallback while writing all four files.",
+      "prompt": "Render a Mermaid flowchart with three steps (ingest, validate, and store) to out/pipeline as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
+      "expected_output": "The agent writes a valid Mermaid flowchart, runs arc-diagram render with --theme amber --mode dark, and reports that flowchart used the themed Mermaid fallback while writing all four files.",
       "assertions": [
         {
           "id": "uses-mermaid-fallback",

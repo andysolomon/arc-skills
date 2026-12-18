@@ -36,7 +36,7 @@ describe("mermaid parser & @arc annotations", () => {
     const source = `sequenceDiagram
       %% @arc title: Payment Flow
       %% @arc eyebrow: Sequence · Billing
-      %% @arc theme: blueprint
+      %% @arc theme: cobalt
       %% @arc mode: dark
       %% @arc dots: true
       %% @arc legend: false
@@ -48,7 +48,7 @@ describe("mermaid parser & @arc annotations", () => {
     const ann = extractArcAnnotations(source);
     assert.equal(ann.title, "Payment Flow");
     assert.equal(ann.eyebrow, "Sequence · Billing");
-    assert.equal(ann.theme, "blueprint");
+    assert.equal(ann.theme, "cobalt");
     assert.equal(ann.mode, "dark");
     assert.equal(ann.dots, true);
     assert.equal(ann.legend, false);

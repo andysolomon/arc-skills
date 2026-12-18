@@ -13,13 +13,13 @@ describe("end-to-end rendering pipeline", () => {
   it("renders curated sequence diagram to SVG, drawio.svg, HTML, and PNG", async () => {
     const source = readFileSync(join(rootDir, "examples", "oauth-refresh.mmd"), "utf8");
     const out = await Effect.runPromise(
-      renderDiagram(source, { theme: "editorial", mode: "dark", dots: true }),
+      renderDiagram(source, { theme: "chalk", mode: "dark", dots: true }),
     );
 
     assert.equal(out.diagramType, "sequence");
     assert.equal(out.engine, "curated-sequence");
     assert.equal(out.fallbackReason, undefined);
-    assert.equal(out.theme.name, "editorial");
+    assert.equal(out.theme.name, "chalk");
     assert.equal(out.theme.mode, "dark");
 
     // SVG checks
@@ -70,7 +70,7 @@ describe("end-to-end rendering pipeline", () => {
       S-->>-C: 201 Created
     `;
     const out = await Effect.runPromise(
-      renderDiagram(source, { theme: "arc-postplan", mode: "dark" }),
+      renderDiagram(source, { theme: "arc", mode: "dark" }),
     );
     assert.equal(out.engine, "curated-sequence");
     assert.match(out.svg, /data-box="Core"/);
@@ -89,7 +89,7 @@ describe("end-to-end rendering pipeline", () => {
       B --> C[(Database)]
     `;
     const out = await Effect.runPromise(
-      renderDiagram(flowchart, { theme: "graphite", mode: "dark", title: "Ingest flow" }),
+      renderDiagram(flowchart, { theme: "amber", mode: "dark", title: "Ingest flow" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.ok(out.fallbackReason?.includes("no curated renderer yet"));
@@ -106,7 +106,7 @@ describe("end-to-end rendering pipeline", () => {
       Bob-->>Alice: Pong
     `;
     const out = await Effect.runPromise(
-      renderDiagram(source, { engine: "mermaid", theme: "mono-print", mode: "light" }),
+      renderDiagram(source, { engine: "mermaid", theme: "ink", mode: "light" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.equal(out.fallbackReason, "requested mermaid engine");
@@ -116,16 +116,16 @@ describe("end-to-end rendering pipeline", () => {
   it("supports --mode auto with static light fallback attributes and dark media query CSS", async () => {
     const source = readFileSync(join(rootDir, "examples", "oauth-refresh.mmd"), "utf8");
     const out = await Effect.runPromise(
-      renderDiagram(source, { theme: "editorial", mode: "auto", dots: true }),
+      renderDiagram(source, { theme: "chalk", mode: "auto", dots: true }),
     );
     assert.equal(out.mode, "auto");
     assert.match(out.svg, /data-arc-mode="auto"/);
     // Concrete static light paper fallback remains on rect for resvg / draw.io
-    assert.match(out.svg, /class="arc-bg"[^>]*fill="#f5f5f5"/);
+    assert.match(out.svg, /class="arc-bg"[^>]*fill="#f6f7f5"/);
     // Embedded dark-mode media query overrides paper & accent for browsers
     assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
-    assert.match(out.svg, /fill: #2d3142/);
-    assert.match(out.svg, /stroke: #f08a59/);
+    assert.match(out.svg, /fill: #111714/);
+    assert.match(out.svg, /stroke: #2dd4bf/);
     // HTML embeds adaptive light/dark color-scheme and SVG overrides
     assert.ok(out.html !== undefined);
     assert.match(out.html, /color-scheme: light dark/);
@@ -139,7 +139,7 @@ describe("end-to-end rendering pipeline", () => {
       A[Client] -->|ok| B[Server]
     `;
     const out = await Effect.runPromise(
-      renderDiagram(flowchart, { theme: "blueprint", mode: "auto" }),
+      renderDiagram(flowchart, { theme: "cobalt", mode: "auto" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.equal(out.mode, "auto");
