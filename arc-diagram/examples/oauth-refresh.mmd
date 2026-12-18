@@ -1,0 +1,23 @@
+sequenceDiagram
+  %% @arc title: Bearer call with token refresh
+  %% @arc eyebrow: Sequence · OAuth Refresh
+  %% @arc dots: true
+  %% @arc actor Client role=input tag=APP sub="Web client"
+  %% @arc actor API role=focal tag=API sub="Resource server"
+  %% @arc actor Auth role=security tag=IDP sub="OAuth · token"
+  %% @arc focal-message: 2
+  participant Client
+  participant API
+  participant Auth
+
+  Client->>+API: GET /resource + bearer
+  alt token valid
+    API-->>-Client: 200 · body
+  else 401
+    API-->>Client: 401 unauthorized
+    Client->>+Auth: POST /token · refresh
+    Auth-->>-Client: 200 · new access
+    Client->>+API: GET /resource · retry
+    API-->>-Client: 200 · body
+  end
+  Client--)Auth: Audit · async

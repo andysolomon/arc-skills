@@ -1,0 +1,20 @@
+sequenceDiagram
+  %% @arc title: Signed webhook delivery with deduplication
+  %% @arc eyebrow: Sequence · Webhooks
+  %% @arc dots: true
+  %% @arc actor Producer role=input tag=APP sub="Billing service"
+  %% @arc actor Dispatcher role=focal tag=CORE sub="Webhook worker"
+  %% @arc actor Endpoint role=external tag=EXT sub="Partner HTTPS"
+  %% @arc actor Audit role=optional tag=LOG sub="Delivery log"
+  %% @arc focal-message: 5
+  participant Producer
+  participant Dispatcher
+  participant Endpoint
+  participant Audit
+
+  Producer->>+Dispatcher: POST /events/invoice.paid
+  Dispatcher->>Dispatcher: Sign HMAC-SHA256 & dedupe
+  Dispatcher->>+Endpoint: POST /hooks/billing
+  Endpoint-->>-Dispatcher: 200 · received
+  Dispatcher-->>-Producer: 202 · delivered
+  Dispatcher--)Audit: Record delivery latency
