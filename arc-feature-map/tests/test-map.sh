@@ -9,6 +9,7 @@ set -uo pipefail
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEMPLATE="$SKILL_DIR/../arc-web-production/template"
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
+# Edits are perl -pi, not sed -i: BSD sed on macOS reads -i, \n in a replacement and 0,/re/ unlike GNU sed.
 pass=0; fail=0; n=0
 ok() { echo "PASS $1"; pass=$((pass + 1)); }
 no() { echo "FAIL $1"; sed 's/^/  /' "$WORK/.out"; fail=$((fail + 1)); }
@@ -39,48 +40,48 @@ broken() { # broken <label> <text> <command that damages the map or app>
   fresh; bash -c "$3" > "$WORK/.out" 2>&1 || { no "$1 (the damage itself failed)"; return; }
   expect "$1" 1 "$2" $M check
 }
-broken "a new control in the app is an unmapped surface" "unmapped surface: button Delete" "sed -i 's/^export const view/const del = (h) => h.button([h.Type(\"button\")], [\"Delete\"])\nexport const view/' src/main.ts"
-broken "a removed API method is a dead surface" "dead surface: api GET /api/notes" "sed -i '/request.method === \"GET\"/d' cloudflare/worker.ts"
-broken "a sub-feature with no path" 'sub-feature `later` has no path' "sed -i 's/^## How/- \`later\` does something.\n\n## How/' $F/add-note.md"
-broken "an entry point with no path" 'entry point `menu` has no path' "sed -i 's/^## Driving/- \`menu\` Choose it in the menu. Surface: \`button Add\`.\n\n## Driving/' $F/add-note.md"
-broken "an entry point with no surface" 'entry point `get` needs "Surface:' "sed -i 's/ Surface: \`api GET [^\`]*\`\.//' $F/notes-api.md"
-broken "a path with no proof" 'notes-api/list@get: no "Proof:"' "sed -i '/list via get/s/ Proof:.*//' $F/notes-api.md"
-broken "a path with no action" "notes-api/list@get: no command before" "sed -i '/list via get/s/ Run .*Proof:/ Proof:/' $F/notes-api.md"
-broken "a path with no check" "notes-api/list@get: no command after" "sed -i '/list via get/s/\(Proof: [^.]*\.\).*/\1/' $F/notes-api.md"
-broken "a check that checks nothing" "app open checks nothing" "sed -i '/list via get/s/\(Proof: [^.]*\.\).*/\1 Run \`app open\`./' $F/notes-api.md"
-broken "a path that explores" "app explore is for looking into something" "sed -i '/list via get/s/Run \`app http GET/Run \`app explore requests\`. Run \`app http GET/' $F/notes-api.md"
-broken "a path that says how it is watched" "is not part of it" "sed -i '0,/Run \`app open\`/s//Run \`app start --headed\`. Run \`app open\`/' $F/add-note.md"
-broken "a path that only checks for no errors" "every check is for something that is not there" "sed -i '/list via get/s/\(Proof: [^.]*\.\).*/\1 Run \`app errors\`./' $F/notes-api.md"
-broken "a command that is not the skill's own" '"curl" is not an executable in scripts/' "sed -i '/list via get/s/Run \`app http GET/Run \`curl http GET/' $F/notes-api.md"
-broken "a command with unbalanced quotes" "unbalanced quotes" "sed -i '/list via get/s/--json .\[/--json \"[/' $F/notes-api.md"
-broken "a path that only checks for absence" "every check is for something that is not there" "sed -i '/list via get/s/\(Proof: [^.]*\.\).*/\1 Run \`app expect --role alert --count 0\`./' $F/notes-api.md"
+broken "a new control in the app is an unmapped surface" "unmapped surface: button Delete" "perl -pi -e 's/^export const view/const del = (h) => h.button([h.Type(\"button\")], [\"Delete\"])\nexport const view/' src/main.ts"
+broken "a removed API method is a dead surface" "dead surface: api GET /api/notes" "perl -ni -e 'print unless /request.method === \"GET\"/' cloudflare/worker.ts"
+broken "a sub-feature with no path" 'sub-feature `later` has no path' "perl -pi -e 's/^## How/- \`later\` does something.\n\n## How/' $F/add-note.md"
+broken "an entry point with no path" 'entry point `menu` has no path' "perl -pi -e 's/^## Driving/- \`menu\` Choose it in the menu. Surface: \`button Add\`.\n\n## Driving/' $F/add-note.md"
+broken "an entry point with no surface" 'entry point `get` needs "Surface:' "perl -pi -e 's/ Surface: \`api GET [^\`]*\`\.//' $F/notes-api.md"
+broken "a path with no proof" 'notes-api/list@get: no "Proof:"' "perl -pi -e 's/ Proof:.*// if /list via get/' $F/notes-api.md"
+broken "a path with no action" "notes-api/list@get: no command before" "perl -pi -e 's/ Run .*Proof:/ Proof:/ if /list via get/' $F/notes-api.md"
+broken "a path with no check" "notes-api/list@get: no command after" "perl -pi -e 's/(Proof: [^.]*\.).*/\$1/ if /list via get/' $F/notes-api.md"
+broken "a check that checks nothing" "app open checks nothing" "perl -pi -e 's/(Proof: [^.]*\.).*/\$1 Run \`app open\`./ if /list via get/' $F/notes-api.md"
+broken "a path that explores" "app explore is for looking into something" "perl -pi -e 's/Run \`app http GET/Run \`app explore requests\`. Run \`app http GET/ if /list via get/' $F/notes-api.md"
+broken "a path that says how it is watched" "is not part of it" "perl -0pi -e 's/Run \`app open\`/Run \`app start --headed\`. Run \`app open\`/' $F/add-note.md"
+broken "a path that only checks for no errors" "every check is for something that is not there" "perl -pi -e 's/(Proof: [^.]*\.).*/\$1 Run \`app errors\`./ if /list via get/' $F/notes-api.md"
+broken "a command that is not the skill's own" '"curl" is not an executable in scripts/' "perl -pi -e 's/Run \`app http GET/Run \`curl http GET/ if /list via get/' $F/notes-api.md"
+broken "a command with unbalanced quotes" "unbalanced quotes" "perl -pi -e 's/--json .\[/--json \"[/ if /list via get/' $F/notes-api.md"
+broken "a path that only checks for absence" "every check is for something that is not there" "perl -pi -e 's/(Proof: [^.]*\.).*/\$1 Run \`app expect --role alert --count 0\`./ if /list via get/' $F/notes-api.md"
 broken "a wildcard left out for good" 'a "Not mapped" name with *' "echo '- \`script *\` because reasons' >> $F/README.md"
 broken "a wildcard that matches nothing" "dead \"Not mapped\" line: menu *" "echo '- \`menu *\` because not yet mapped' >> $F/README.md"
-broken "a path to an unknown entry point" 'no entry point `put`' "sed -i 's/list via get/list via put/' $F/notes-api.md"
-broken "a missing section" "the H2 sections must be" "sed -i 's/^## Gotchas/## Notes/' $F/notes-api.md"
+broken "a path to an unknown entry point" 'no entry point `put`' "perl -pi -e 's/list via get/list via put/' $F/notes-api.md"
+broken "a missing section" "the H2 sections must be" "perl -pi -e 's/^## Gotchas/## Notes/' $F/notes-api.md"
 broken "unfinished text" "unfinished text: TODO" "echo '- TODO' >> $F/notes-api.md"
-broken "a stale chart and index" "the generated block is out of date" "sed -i 's/^# Notes API/# The API/' $F/notes-api.md"
+broken "a stale chart and index" "the generated block is out of date" "perl -pi -e 's/^# Notes API/# The API/' $F/notes-api.md"
 broken "a feature file nobody indexed" "the generated block is out of date" "sed 's/^# .*/# Copy/' $F/notes-api.md > $F/copy.md"
-broken "not mapped without a reason" 'a "Not mapped" line must read' "sed -i 's/ because it is a maintainer.*//' $F/README.md"
+broken "not mapped without a reason" 'a "Not mapped" line must read' "perl -pi -e 's/ because it is a maintainer.*//' $F/README.md"
 broken "mapped and not mapped at once" "is both mapped by" "echo '- \`page /\` because reasons' >> $F/README.md"
 broken "an inventory that prints nothing" "the inventory printed nothing" "printf '#!/bin/sh\n' > $V/scripts/inventory"
 broken "an inventory that fails" "the inventory exited 3" "printf '#!/bin/sh\necho page /\nexit 3\n' > $V/scripts/inventory"
 broken "a missing README" "features/README.md is missing" "mv $F/README.md $F/README.old"
 broken "a missing inventory" "inventory is missing" "mv $V/scripts/inventory $V/scripts/old"
-fresh; sed -i 's/because it is a maintainer/because not yet mapped: it is a maintainer/' $F/README.md
+fresh; perl -pi -e 's/because it is a maintainer/because not yet mapped: it is a maintainer/' $F/README.md
 expect "a gap left for later is announced" 0 "INCOMPLETE 1 not yet mapped: script static" $M check
-fresh; sed -i 's/^- `script static`.*/- `script *` because not yet mapped./' $F/README.md
+fresh; perl -pi -e 's/^- `script static`.*/- `script *` because not yet mapped./' $F/README.md
 expect "a wildcard stands for many not yet mapped" 0 "INCOMPLETE 1 not yet mapped: script static" $M check
-fresh; sed -i 's/Surface: `api GET \/api\/notes`/Surface: `api GET \/api\/notes`, `page \/`, `status`/' $F/notes-api.md
+fresh; perl -pi -e 's/Surface: `api GET \/api\/notes`/Surface: `api GET \/api\/notes`, `page \/`, `status`/' $F/notes-api.md
 expect "an entry point that claims much and drives little is named" 0 "THIN notes-api: \`get\` claims 3 surfaces with 1 path" $M check
-fresh; sed -i 's/^# Notes API/# The API/' $F/notes-api.md; $M sync > /dev/null
+fresh; perl -pi -e 's/^# Notes API/# The API/' $F/notes-api.md; $M sync > /dev/null
 expect "sync brings the index up to date" 0 "PASS" $M check
 expect "sync keeps the rest of the README" 0 "script static" cat $F/README.md
 
 fresh; RUN="$($M start)"; P=notes-api/list@get
 expect "the evidence folder is ignored by git" 1 "" bash -c 'git status --porcelain | grep .'
 mkdir -p "$RUN/$P"; echo "GET 200" > "$RUN/$P/transcript.txt"; : > "$RUN/empty.txt"; echo outside > "$WORK/outside.txt"
-echo old > "$RUN/old.txt"; touch -d '2020-01-01' "$RUN/old.txt"
+echo old > "$RUN/old.txt"; touch -t 202001010000 "$RUN/old.txt"
 expect "PASS needs evidence" 2 "PASS needs --evidence" $M record "$RUN" $P PASS
 expect "evidence must exist" 2 "no such evidence" $M record "$RUN" $P PASS --evidence nope.txt
 expect "evidence must not be empty" 2 "something in it" $M record "$RUN" $P PASS --evidence "$RUN/empty.txt"
@@ -106,7 +107,7 @@ expect "the same files on another commit keep them" 0 "--- 4 passed" $M report "
 expect "reading results leaves the git index alone" 1 "" bash -c 'git diff --cached --name-only | grep .'
 cp $V/scripts/app.config.mjs "$WORK/app.config.mjs"; echo "// edit" >> $V/scripts/app.config.mjs
 expect "editing the drive undoes them" 1 "passed before the app or the drive changed" $M report "$RUN" notes-api
-cp "$WORK/app.config.mjs" $V/scripts/app.config.mjs; cp $F/notes-api.md "$WORK/notes-api.md"; sed -i '/list via get/s/Proof: 200/Proof: 201/' $F/notes-api.md
+cp "$WORK/app.config.mjs" $V/scripts/app.config.mjs; cp $F/notes-api.md "$WORK/notes-api.md"; perl -pi -e 's/Proof: 200/Proof: 201/ if /list via get/' $F/notes-api.md
 expect "rewriting a path undoes its pass only" 1 "--- 3 passed, 0 failed, 1 not run" $M report "$RUN" notes-api
 cp "$WORK/notes-api.md" $F/notes-api.md
 echo unreadable > locked; chmod 000 locked
