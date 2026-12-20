@@ -19,6 +19,8 @@ node $F verify           # check, run and every break, under a minute
 
 The claim runs `arc-diagram/test/properties.test.ts`, the same file `npm test` runs, so there is one copy of the property. Its program, `claims/nothing-off-canvas/check.ts`, turns the test run into `compared <n>`, or `differ <n>` with the shrunk Mermaid source and the rectangle that left the canvas.
 
+CI runs `verify` after arc-diagram's tests, in `arc-diagram/test/test-ci.sh`. A change to covered code that nobody synced fails CI as `STALE` until someone confirms the claim, as below.
+
 `node $F show` prints what the claim assumes and leaves out. Read it before you repeat the promise to anyone.
 
 ## After a change
