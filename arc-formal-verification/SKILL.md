@@ -1,6 +1,6 @@
 ---
 name: arc-formal-verification
-description: Checks rules about code with TLA+, Lean and property tests.
+description: Checks rules about code with fast-check, TLA+, Lean and Bend.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,8 @@ Runtime verification shows that the app did the right thing this time. Formal ve
 
 - **TLA+**: model a state machine and check that its rules hold in every state, for every order of events. For protocols, retries, locks, queues, sagas, sessions and workflows.
 - **Lean**: write a proof about code and have every logical step checked. For functions and data structures that must be right at every size.
-- **Property tests**: generate many inputs and check a rule on the real code for each. Testing, not proof, for pure code too large to copy into a model: renderers, parsers, layouts.
+- **Bend**: state laws and prove them in a young language with dependent types that also compiles to JavaScript and C. For code written in Bend, or a team that would rather read it than Lean.
+- **fast-check** and other property-test libraries: generate many inputs and check a rule on the real code for each. Testing, not proof, for pure code too large to copy into a model: renderers, parsers, layouts.
 
 The unit is a **claim**: one promise in a plain sentence, the harm if it breaks, the spec that checks it, the code it describes, a bridge to that code, breaks, and limits. Claims live in the repo, in a `formal-<app>` skill, and `formal.mjs verify` runs them all.
 
@@ -40,9 +41,9 @@ Completion: the mode, and the skill's folder, are stated.
    | The question, and the code | Use |
    |---|---|
    | Can some order of events break it? The code has state that requests, retries, tabs or workers change | TLA+: [references/tla.md](references/tla.md) |
-   | Does it hold for every size of input? The rule fits in a line, and the function is small enough to copy step for step | Lean: [references/lean.md](references/lean.md) |
+   | Does it hold for every size of input? The rule fits in a line, and the function is small enough to copy step for step | Lean: [references/lean.md](references/lean.md). Bend, when the code is or will be written in it: [references/bend.md](references/bend.md) |
    | Does this function in Rust, C, Dafny, Go or Java meet its contract? | a verifier that reads that code itself (Kani, Verus, CBMC, Dafny, Gobra, JBMC), as a `command` claim |
-   | Does it hold for every input? The code is pure but too large to copy: a renderer, a parser, a layout, a formatter | property tests on the real code, as a `command` claim: [references/property.md](references/property.md). It is testing: call it that |
+   | Does it hold for every input? The code is pure but too large to copy: a renderer, a parser, a layout, a formatter | property tests on the real code with fast-check or the project's own library, as a `command` claim: [references/property.md](references/property.md). It is testing: call it that |
 
    Prefer the tool that reads the code over a model of it. When the user names a tool that does not fit, such as TLA+ for code with no events and nothing running at once, say so and why, and name the one that fits. Completion: the tool is named, with the reason.
 3. **Lay out the skill.** Make `.agents/skills/formal-<app>/` with `scripts/` and `claims/<id>/`, and link it: `mkdir -p .claude/skills && ln -s ../../.agents/skills/formal-<app> .claude/skills/formal-<app>`. Where the repo keeps its project skills in another folder, use that one. When `git check-ignore` says the folder is ignored, leave `.gitignore` alone and say that committing it takes `git add -f`. Copy `<skill-dir>/assets/formal.mjs` into `scripts/` and don't edit the copy. Run `node scripts/formal.mjs setup tla` or `setup lean`: it fetches pinned tools, checks them by SHA-256 and keeps them in `~/.cache/arc-formal`. Lean takes 600 MB to fetch and 3 GB on disk, so say so first. Completion: `setup` says `ready` or `have`.
@@ -78,6 +79,6 @@ Completion: the mode, and the skill's folder, are stated.
 
 ## Report
 
-Lead with the promise in plain words and the tool's verdict line. Exit 0 is not the verdict: a claim with a known finding exits 0, and its code breaks the promise. Then the counts the tool printed, the bridge's count, and how many breaks were caught. Tell a counterexample as steps in the code's words, with file and line for each, and say whether you replayed it on the real code. Show the chart from `formal.mjs chart`, and each bug as its numbered path. Then the assumptions and what is not covered, in full. Say "proved" only of a Lean theorem, and say what it was proved about. For TLA+ say "checked, with two notes and two posts each" or whatever the bounds are. For property tests say "no failure in 1,000 generated diagrams, seed 7" or whatever ran.
+Lead with the promise in plain words and the tool's verdict line. Exit 0 is not the verdict: a claim with a known finding exits 0, and its code breaks the promise. Then the counts the tool printed, the bridge's count, and how many breaks were caught. Tell a counterexample as steps in the code's words, with file and line for each, and say whether you replayed it on the real code. Show the chart from `formal.mjs chart`, and each bug as its numbered path. Then the assumptions and what is not covered, in full. Say "proved" only of a Lean theorem or a Bend law, and say what it was proved about and which checker did it. For TLA+ say "checked, with two notes and two posts each" or whatever the bounds are. For property tests say "no failure in 1,000 generated diagrams, seed 7" or whatever ran.
 
 Where `arc-feature-map` has a map of the app, add a counterexample a user can cause as a path in it. A page with the charts goes through `arc-html-response`. Where pstack is installed, its `/statechart` draws a small model written for discussion, before there is code to check.
