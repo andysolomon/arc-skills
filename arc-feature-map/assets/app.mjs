@@ -3,7 +3,7 @@
 // Node 20 or later. The browser commands need playwright-core, which `app setup` puts in .verify/tools.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -77,7 +77,9 @@ const dir = join(verify, 'sessions', createHash('sha256').update(session).digest
 const stateFile = join(dir, 'state.json');
 const out = process.env.APP_OUT ? resolve(process.env.APP_OUT) : join(verify, 'out');
 const load = () => (existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : null);
-const save = (state) => writeFileSync(stateFile, JSON.stringify(state, null, 2));
+// The page watcher reads the state as it starts, while the command that launched it writes it. A rename
+// replaces the file at once; writing in place empties it first, and the watcher would read nothing.
+const save = (state) => { const part = `${stateFile}.${process.pid}`; writeFileSync(part, JSON.stringify(state, null, 2)); renameSync(part, stateFile); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, ms, test, code = 3) => { for (const end = Date.now() + ms; ;) { if (await test()) return; if (Date.now() > end) fail(code, `${what} in ${ms} ms`); await sleep(150); } };
 
