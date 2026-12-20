@@ -105,7 +105,7 @@ const claimsDir = join(skillDir, 'claims');
 const KINDS = ['tla', 'lean', 'command'];
 const textField = (v) => typeof v === 'string' && v.trim() !== '' && !/\b(TODO|TBD|FIXME)\b/.test(v);
 const occurrences = (text, part) => text.split(part).length - 1;
-const properties = (c) => (c.kind === 'tla' ? [...(c.invariants ?? []), ...(c.temporal ?? [])] : c.kind === 'lean' ? c.theorems ?? [] : ['run']);
+const properties = (c) => (c.kind === 'tla' ? [...(c.invariants ?? []), ...(c.temporal ?? [])] : c.kind === 'lean' ? c.theorems ?? [] : c.properties ?? ['run']);
 const claimFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? claimFiles(join(dir, f.name)) : f.name === 'sync.json' || f.name === 'chart.mjs' ? [] : [join(dir, f.name)])).sort();
 const claimSha = (dir) => sha(claimFiles(dir).map((f) => `${relative(dir, f)} ${sha(readFileSync(f))}`).join('\n'));
 const inRoot = (path) => { const full = resolve(root, path); return relative(root, full).startsWith('..') ? null : full; };
@@ -128,11 +128,12 @@ function readClaim(id) {
   for (const k of ['promise', 'harm', 'bounds']) if (!textField(c[k])) problems.push(`"${k}" must be a plain sentence, with nothing left to do`);
   for (const k of ['assumptions', 'notCovered']) if (!Array.isArray(c[k]) || c[k].length === 0 || !c[k].every(textField)) todo.push(`"${k}" must list at least one sentence: nothing verified covers everything`);
   if (!KINDS.includes(c.kind)) problems.push(`"kind" must be one of ${KINDS.join(', ')}`);
+  if (c.kind === 'command' && c.properties !== undefined && (!Array.isArray(c.properties) || !c.properties.every((p) => typeof p === 'string'))) return { id, dir, c, problems: ['"properties" must list the names the program checks'], todo, covers: [], stale: [], drift: [] };
   const props = properties(c);
   for (const p of props) if (!/^[\w.']+$/.test(p)) problems.push(`${JSON.stringify(p)} is not a name`);
   // Only values for constants: a CONSTRAINT would hide states and still say that all were checked.
   for (const l of c.constants ?? []) if (typeof l !== 'string' || !/^\w+ *(=|<-) *[^\n\r]+$/.test(l)) problems.push(`"constants" takes lines like "Keys = {k1, k2}", not ${JSON.stringify(l)}`);
-  if (props.length === 0) problems.push(`no ${c.kind === 'lean' ? '"theorems"' : '"invariants" or "temporal"'}`);
+  if (props.length === 0) problems.push(`no ${c.kind === 'lean' ? '"theorems"' : c.kind === 'command' ? '"properties"' : '"invariants" or "temporal"'}`);
   const spec = textField(c.spec) ? join(dir, c.spec) : null;
   const specText = spec && existsSync(spec) ? readFileSync(spec, 'utf8') : '';
   if (c.kind === 'command') { if (!Array.isArray(c.run) || c.run.length === 0) problems.push('"run" must be a command and its arguments'); } else if (!specText) problems.push('"spec" must name a file in the claim');
@@ -188,7 +189,8 @@ function readClaim(id) {
     if (c.kind === 'lean' && b.in === 'spec' && !textField(b.disproof)) problems.push(`break "${b.name}": a proof can stop compiling for many reasons, so "disproof" must be a Lean proof of the opposite of ${b.fails}`);
   }
   const found = new Set(findings.map((f) => f.property));
-  for (const p of props) if (!found.has(p) && !breaks.some((b) => b.fails === p)) todo.push(`no break shows that ${p} can fail`);
+  // A command claim's breaks are all caught by "run": the next line asks for one.
+  if (c.kind !== 'command') for (const p of props) if (!found.has(p) && !breaks.some((b) => b.fails === p)) todo.push(`no break shows that ${p} can fail`);
   if (c.bridge && !breaks.some((b) => b.in !== 'spec' && b.fails === 'bridge')) todo.push('no break in the real code shows that the bridge can fail');
   if (c.kind === 'command' && !breaks.some((b) => b.in !== 'spec')) todo.push('no break in the real code');
 
@@ -418,16 +420,16 @@ function packages(from, to, dir) {
 }
 function external(k, file, params, codeRoot, graph, loads = null) {
   const seconds = k.c.timeout ?? 300;
-  const env = { ...process.env, CODE_ROOT: codeRoot, CLAIM_DIR: k.dir, SPEC: k.spec ?? '', EDGES: graph?.edges ?? '', WALKS: graph?.walks ?? '', ...(loads ? { NODE_V8_COVERAGE: loads } : {}) };
+  const env = { ...process.env, CODE_ROOT: codeRoot, CLAIM_DIR: k.dir, SPEC: k.spec ?? '', EDGES: graph?.edges ?? '', WALKS: graph?.walks ?? '', FINDINGS: k.findings.map((f) => f.property).join(' '), ...(loads ? { NODE_V8_COVERAGE: loads } : {}) };
   if (k.c.kind === 'lean') env.LEAN = leanBin();
   const r = spawnSync(file, params, { cwd: codeRoot, env, encoding: 'utf8', timeout: seconds * 1000, maxBuffer: 1 << 28 });
   const said = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
   if (r.error) return { status: 'ERROR', text: r.error.code === 'ETIMEDOUT' ? `did not finish in ${seconds} s` : r.error.message };
   const compared = Number(/^compared (\d+)/m.exec(said)?.[1] ?? 0);
-  if (r.status === 0) return compared > 0 ? { status: 'PASS', text: `${compared} cases of the real code`, compared } : { status: 'ERROR', text: 'it passed without printing "compared <n>", so it is not known to have run the code' };
+  if (r.status === 0) return compared > 0 ? { status: 'PASS', text: `${compared} cases of the real code`, compared, said } : { status: 'ERROR', text: 'it passed without printing "compared <n>", so it is not known to have run the code' };
   // A crash also exits 1, and shows nothing: a real difference says how many cases differ.
   const differ = Number(/^differ (\d+)/m.exec(said)?.[1] ?? 0);
-  if (r.status === 1 && differ > 0) return { status: 'FAIL', text: said.slice(0, 1500) };
+  if (r.status === 1 && differ > 0) return { status: 'FAIL', text: said.slice(0, 1500), said };
   return { status: 'ERROR', text: `exit ${r.status ?? r.signal} without "differ <n>", so it crashed and compared nothing${k.c.needs ? `. It needs: ${k.c.needs.join('; ')}` : ''}:\n${said.slice(-1500)}` };
 }
 function runBridge(k, codeRoot, graph, loads) { return external(k, join(k.dir, k.c.bridge), [], codeRoot, graph, loads); }
@@ -443,6 +445,17 @@ function uncovered(k, loads) {
   }
   return [...seen].filter((f) => !k.covers.includes(f) && !Object.keys(k.c.ignores ?? {}).includes(f)).sort().map((f) => ({ status: 'TODO', text: `the bridge runs ${f}, and a change to it would not make the claim stale: add it to "covers", or to "ignores" with the reason` }));
 }
+/** A command claim's known findings: with $FINDINGS set, the program checks each apart and says `finding <name>` or `holds <name>`. */
+function commandFindings(k, said) {
+  const lines = said.split('\n');
+  return k.findings.map((f) => {
+    const at = lines.findIndex((l) => new RegExp(`^(finding|holds) ${f.property}\\b`).test(l));
+    if (at < 0) return { status: 'ERROR', text: `the program did not report on ${f.property}: with ${f.property} in $FINDINGS it must print "finding ${f.property}" or "holds ${f.property}"` };
+    if (lines[at].startsWith('holds')) return { status: 'FAIL', text: `${f.property} is listed as a finding and now holds. If the code was fixed, remove the finding and add a break` };
+    const end = lines.findIndex((l, i) => i > at && /^(finding|holds|compared|differ) /.test(l));
+    return { status: 'FINDING', text: `${f.property}: ${f.says}\n${lines.slice(at + 1, end < 0 ? at + 12 : Math.min(end, at + 12)).join('\n')}`.trimEnd() };
+  });
+}
 function graphFor(k) {
   if (k.c.kind !== 'tla') return { file: null };
   const e = edges(k);
@@ -455,7 +468,7 @@ function graphFor(k) {
 }
 
 function run(k) {
-  if (k.c.kind === 'command') { const loads = temp('loads'), r = runCommand(k, root, loads); return [{ status: r.status, text: r.status === 'PASS' ? `the code was checked on ${r.text}` : r.text }, ...uncovered(k, loads)]; }
+  if (k.c.kind === 'command') { const loads = temp('loads'), r = runCommand(k, root, loads); return [{ status: r.status, text: r.status === 'PASS' ? `the code was checked on ${r.text}` : r.text }, ...(r.status === 'ERROR' ? [] : commandFindings(k, r.said)), ...uncovered(k, loads)]; }
   const out = k.c.kind === 'tla' ? runTla(k) : runLean(k);
   if (!k.c.bridge) out.push({ status: 'MODEL', text: `nothing runs the real code beside this: ${k.c.noBridge}` });
   else if (k.c.kind === 'lean' && bad(out)) out.push({ status: 'FAIL', text: 'bridge: not run, because the spec does not compile' });

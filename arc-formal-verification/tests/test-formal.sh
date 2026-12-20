@@ -173,6 +173,38 @@ expect "code that moved on is stale and still run" 1 'break "the remainder is dr
 expect "run still runs it" 0 "320 cases" $F run
 expect "the break no longer fits" 2 "no longer fits the code" $F break
 small; sed -i 's/+ (i < total % n ? 1 : 0)/+ 0/' src/split.mjs; expect "a real regression fails" 1 "FAIL    differ" $F run
+# A command claim with a known finding: the program checks it apart, and the breaks still mean something.
+finding() { # finding [what the program says about same_size]
+  small
+  cat > $C/check.mjs <<'JS'
+#!/usr/bin/env node
+const { split } = await import(`${process.env.CODE_ROOT}/src/split.mjs`);
+const known = (process.env.FINDINGS ?? '').split(' ');
+let compared = 0; const differ = [], uneven = [];
+for (let t = 0; t < 40; t++) for (let n = 1; n < 9; n++) {
+  compared++; const s = split(t, n);
+  if (s.reduce((a, b) => a + b, 0) !== t) differ.push(['adds_up', t, n, s]);
+  if (new Set(s).size > 1) (known.includes('same_size') ? uneven : differ).push(['same_size', t, n, s]);
+}
+if (known.includes('same_size')) console.log(uneven.length ? `finding same_size\n${JSON.stringify(uneven[0])}` : 'holds same_size');
+if (differ.length) { console.log(`differ ${differ.length}\n${JSON.stringify(differ[0])}`); process.exit(1); }
+console.log(`compared ${compared}`);
+JS
+  python3 -c "$EDIT" $C/claim.json 'c["properties"]=["adds_up","same_size"]; c["findings"]=[{"property":"same_size","says":"Some people pay a cent more than others."}]'
+  [ -n "${1:-}" ] && sed -i "s/^if (known.includes('same_size')) console.log.*/$1/" $C/check.mjs
+  git add -A; git commit -qm finding
+}
+finding
+expect "a known finding is told, and the run passes" 0 "FINDING same_size: Some people pay a cent more than others." $F run
+expect "with the case that shows it" 0 '["same_size",1,2,[1,0]]' $F run
+expect "verify says the code breaks the promise" 1 "the code breaks the promise: 1 known finding(s)" $F verify
+expect "breaks are still tried beside a finding" 0 "caught: the remainder is dropped" $F break
+expect "and it can be synced" 0 "synced split-adds-up at" $F sync split-adds-up
+finding "console.log('holds same_size');"; expect "a finding that now holds must be removed" 1 "same_size is listed as a finding and now holds" $F run
+finding "true;"; expect "a program that does not report a finding" 2 'did not report on same_size' $F run
+small; python3 -c "$EDIT" $C/claim.json 'c["findings"]=[{"property":"run","says":"x"},{"property":"nope","says":"x"}]'; expect "a command finding on no property" 2 "nope, which is not a property of the claim" $F check
+small; python3 -c "$EDIT" $C/claim.json 'c["properties"]="adds_up"'; expect "properties that are not a list" 2 '"properties" must list' $F check
+
 mkdir -p "$WORK/elsewhere/scripts"; cp "$SKILL_DIR/assets/formal.mjs" "$WORK/elsewhere/scripts/"; expect "outside a repo it asks for one" 2 "pass --root" node "$WORK/elsewhere/scripts/formal.mjs" check
 
 echo "--- $pass passed, $fail failed"
