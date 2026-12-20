@@ -54,6 +54,7 @@ TEMPLATES=(
   "arc-feature-map app CLI|bash arc-feature-map/tests/test-app.sh"
   "arc-feature-map example, driven|bash arc-feature-map/tests/test-example.sh"
   "arc-formal-verification example, checked|bash arc-formal-verification/tests/test-example.sh"
+  "arc-diagram renderer|bash arc-diagram/test/test-ci.sh"
   "arc-interaction and arc-3d together|bash arc-3d/tests/test-combine.sh"
 )
 run() { local entry; for entry in "$@"; do step "${entry%%|*}" bash -c "${entry#*|}"; done; }
