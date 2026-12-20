@@ -1,6 +1,6 @@
 # TLA+ claims
 
-The tool runs TLC 1.7.4 and writes the config itself: the spec must define `Spec`, and `claim.json` names the constants and properties.
+The tool runs TLC 1.7.4 and writes the config itself. The spec must define `Spec`, and `claim.json` names the constants and properties.
 
 ## Model
 
@@ -29,7 +29,7 @@ Useful when a run fails:
 |---|---|
 | a step can never happen | its guard is wrong, or the bounds are too small for it |
 | thousands of states grow to millions | fewer keys before shorter lives. Two of each thing finds most bugs. Drop variables that no property and no guard reads |
-| a temporal property fails in a loop | a step the world owes you has no fairness, or the code really can wait for ever |
+| a temporal property fails in a loop | a step that the network, a timer or another process must take in the end has no fairness, or the code can wait for ever |
 | the counterexample does not say who acts | put the actor in the action's name or in a variable |
 | it passes at once | look at `reaches`, and at the number of states |
 | `cannot read the value` | keep to numbers, strings, booleans, sets, sequences, records and functions in variables |
@@ -42,12 +42,12 @@ The `EDGES` file holds every step. For each:
 2. Send the code what the action stands for: the message, the request, the call.
 3. Turn the code's new state back into the model's form and compare it with `to`, with the commands it started.
 
-Then the other way: for each state, send each thing that a person, a timer or the network can send there. Where the model has no such step, the code must change nothing.
+Then check the other direction. For each state, send each thing that a person, a timer or the network can send there. Where the model has no such step, the code must change nothing.
 
 States that differ only in what the code can't see give the same comparison: skip repeats. Steps of a server or a queue are compared in the same way, with the real handler on an in-memory store. When the state machine is spread over code that can't be built in a given state, run whole traces instead: each line of `WALKS` is a path from a first state, and together they take every step. Drive the code through each from empty, and compare after every step.
 
-For code that does its steps inside database transactions or requests, put a gate before each step: wrap the database client and the fetch so that a call waits until the walk reaches its step. Then a walk decides the order, and a call that should wait for a lock must be seen to wait. Use a real database of the same kind, one schema or database per walk, and end what you started when `SIGTERM` comes, since the tool stops a bridge at `timeout`. Steps with the same kind of state in different walks give the same comparison: say in `bounds` which you left out.
+For code that does its steps inside database transactions or requests, put a gate before each step. Wrap the database client and the fetch so that a call waits until the walk reaches its step. Then a walk decides the order, and a call that should wait for a lock must be seen to wait. Use a real database of the same kind, one schema or database per walk, and end what you started when `SIGTERM` comes, since the tool stops a bridge at `timeout`. Steps with the same kind of state in different walks give the same comparison. Say in `bounds` which you left out.
 
-What the model calls a failure must fail in the code at that point too: halfway through a transaction, not only before it or after it.
+What the model calls a failure must fail in the code at that point too, halfway through a transaction, not only before or after it.
 
 [The example's bridge](../example/claims/note-saved-once/bridge.mjs) does all of this for a pure `update`, a retrying request and a Worker with SQLite.
