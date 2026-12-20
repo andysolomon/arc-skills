@@ -15,7 +15,8 @@ import type {
   PositionedNote,
   SequenceLayout,
 } from "./layout.ts";
-import { estimateTextWidth } from "./layout.ts";
+import { renderDotOverlay, renderDotPatternDef } from "../shared/svg.ts";
+import { estimateTextWidth } from "../shared/text.ts";
 
 export interface SequenceSvgProps {
   readonly model: SequenceDiagramModel;
@@ -134,26 +135,7 @@ const blendedFragmentSurface = (theme: ResolvedTheme): string => {
 const renderDefs = <M>(h: Html.H<M>, theme: ResolvedTheme, dots: boolean) => {
   const t = theme.tokens;
   return h.defs(
-    ...(dots
-      ? [
-          h.pattern
-            .attrs({
-              id: "arc-dots",
-              width: "22",
-              height: "22",
-              patternUnits: "userSpaceOnUse",
-            })
-            .children(
-              h.circle.attrs({
-                class: "arc-dot",
-                cx: "1",
-                cy: "1",
-                r: "0.9",
-                fill: rgba(t.inkRgb, 0.1),
-              }),
-            ),
-        ]
-      : []),
+    ...(dots ? [renderDotPatternDef(h, theme)] : []),
     h.marker
       .attrs({
         id: "arc-arrow",
@@ -756,16 +738,7 @@ export const renderSequenceSvgView = <M>(h: Html.H<M>, props: SequenceSvgProps) 
         height: String(layout.height),
         fill: t.paper,
       }),
-      ...(dots
-        ? [
-            h.rect.attrs({
-              width: String(layout.width),
-              height: String(layout.height),
-              fill: "url(#arc-dots)",
-              opacity: "0.55",
-            }),
-          ]
-        : []),
+      ...(dots ? [renderDotOverlay(h, layout.width, layout.height)] : []),
       // Participant group boxes
       ...layout.boxes.map((box) =>
         h.g.attrs({ "data-box": box.label }).children(

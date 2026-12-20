@@ -1,0 +1,28 @@
+arc-diagram curated flowchart renderer: progress
+Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
+
+2026-12-20  Plan drafted.
+            - Probed Mermaid 13 prepare() for flowcharts: model shape recorded in the plan.
+            - Spiked @dagrejs/dagre 3.1.5 in the scratchpad: compound layout works and is
+              deterministic. It reserves no room for cluster titles, and edges are polylines.
+            - Decisions taken: dagre; fall back on style/classDef/linkStyle; rounded polylines.
+
+[x] 1 Groundwork: dagre dep, shared/ extract, engine union, neutral HTML, claim re-sync
+[ ] 2 Model + normalize + @arc flowchart annotations + fallback triggers
+[ ] 3 Layout + flowchart property tests
+[ ] 4 View + registry entry (flowcharts go curated)
+[ ] 5 draw.io export with real shapes, containers, attached edges
+[ ] 6 Formal claim, evals, docs, examples, README diagram
+
+2026-12-20  Phase 1 done (uncommitted).
+            - test/snapshots.test.ts pins SVG, drawio.svg and HTML for 6 cases (4 sequence,
+              2 flowchart fallback). They passed unchanged after the refactor.
+            - @dagrejs/dagre ^3.1.5 added. Its usage passes strict tsc (skipLibCheck on).
+            - src/diagrams/shared/text.ts (estimateTextWidth, snap4, round4, hasNonLatinScript)
+              and shared/svg.ts (dot pattern, CuratedView).
+            - src/engine.ts (CuratedEngine, RenderEngine). html.ts and svg.ts no longer import
+              the sequence view. renderSequenceSvgString became renderCuratedSvgString.
+            - Legend primitives left in sequence/ until phase 3.
+            - nothing-off-canvas now covers src/diagrams/shared. verify holds and every break is
+              caught; synced. Re-run `sync` after committing so it records the commit.
+            - npm run check: 34/34 pass.

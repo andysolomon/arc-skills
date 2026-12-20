@@ -1,13 +1,19 @@
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError, DiagramRenderError } from "../errors.ts";
+import type { CuratedEngine } from "../engine.ts";
 import { renderDiagramHtml } from "../export/html.ts";
-import { renderSequenceSvgString } from "../export/svg.ts";
+import { renderCuratedSvgString } from "../export/svg.ts";
 import type { PreparedMermaidDiagram } from "../parser/mermaid.ts";
 import type { ResolvedTheme } from "../themes.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
-import type { SequenceSvgProps } from "./sequence/view.ts";
+import {
+  buildSequenceDarkCss,
+  renderSequenceSvgView,
+  type SequenceSvgProps,
+} from "./sequence/view.ts";
+import type { CuratedView } from "./shared/svg.ts";
 
 export interface CuratedRenderRequest {
   readonly prepared: PreparedMermaidDiagram;
@@ -21,7 +27,7 @@ export interface CuratedRenderRequest {
 }
 
 export interface CuratedRenderOutput {
-  readonly engine: "curated-sequence";
+  readonly engine: CuratedEngine;
   readonly title: string;
   readonly eyebrow: string;
   readonly width: number;
@@ -63,7 +69,19 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
         mermaidSource: req.prepared.source,
       };
 
-      const svg = yield* renderSequenceSvgString(svgProps);
+      const view: CuratedView = {
+        componentName: "ArcSequenceSvg",
+        render: (h) => renderSequenceSvgView(h, svgProps),
+        darkCss: buildSequenceDarkCss,
+      };
+      const svg = yield* renderCuratedSvgString({
+        view,
+        engine: "curated-sequence",
+        title: model.title,
+        description: model.description,
+        mermaidSource: req.prepared.source,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+      });
       const mxFileXml = buildSequenceMxFile(model, layout, req.theme);
       const html = yield* renderDiagramHtml({
         title: model.title,
@@ -73,7 +91,7 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
         framed: req.framed,
         engine: "curated-sequence",
         mermaidSource: req.prepared.source,
-        curatedSequence: svgProps,
+        curated: view,
       });
 
       return {

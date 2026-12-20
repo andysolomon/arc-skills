@@ -58,6 +58,6 @@ Fallback mode still writes `svg`, `drawio.svg`, `html`, and `png`, applies the a
 
 ## Adding another curated diagram type
 
-1. Create `src/diagrams/<type>/` containing `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` using Effect UI, and `drawio.ts`.
-2. Implement the `DiagramRenderer` interface from [`src/diagrams/registry.ts`](../src/diagrams/registry.ts).
+1. Create `src/diagrams/<type>/` containing `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` using Effect UI, and `drawio.ts`. Take text widths, the 4px grid and the dot pattern from `src/diagrams/shared/`.
+2. Implement the `DiagramRenderer` interface from [`src/diagrams/registry.ts`](../src/diagrams/registry.ts). Build a `CuratedView` (from `src/diagrams/shared/svg.ts`) and pass it to `renderCuratedSvgString` and `renderDiagramHtml`. Add the type's engine name to `CuratedEngine` in `src/engine.ts`.
 3. Register the renderer in `CURATED_RENDERERS` under the `diagramType` string returned by `mermaid.prepare()`.

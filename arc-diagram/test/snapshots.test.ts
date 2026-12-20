@@ -1,0 +1,68 @@
+/**
+ * Byte-for-byte snapshots of the SVG, drawio.svg and HTML the pipeline writes. They pin the
+ * output across refactors: a change that moves code without meaning to change a diagram must
+ * leave every file here identical. PNG is left out because it is rasterized from the SVG.
+ *
+ * After a change that is meant to alter output, look at the diff, then rewrite the files:
+ * `UPDATE_SNAPSHOTS=1 node --test test/snapshots.test.ts`.
+ */
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { Effect } from "effect";
+import { renderDiagram, type RenderDiagramOptions } from "../src/pipeline.ts";
+
+const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const snapshotDir = join(rootDir, "test", "snapshots");
+const update = process.env["UPDATE_SNAPSHOTS"] === "1";
+
+const example = (name: string): string =>
+  readFileSync(join(rootDir, "examples", `${name}.mmd`), "utf8");
+
+const FLOWCHART = `flowchart LR
+  subgraph ingest [Ingest stage]
+    A[Ingest] --> B{Valid?}
+  end
+  B -- yes --> C[(Store)]
+  B -. no .-> D([Reject])
+  C ==> E((Done))`;
+
+const cases: ReadonlyArray<{
+  readonly name: string;
+  readonly source: string;
+  readonly options: RenderDiagramOptions;
+}> = [
+  { name: "oauth-chalk-dark-dots", source: example("oauth-refresh"), options: { theme: "chalk", mode: "dark", dots: true } },
+  { name: "oauth-arc-auto-framed", source: example("oauth-refresh"), options: { theme: "arc", mode: "auto", framed: true } },
+  { name: "webhook-cobalt-light", source: example("webhook-delivery"), options: { theme: "cobalt", mode: "light" } },
+  { name: "webhook-ink-dark-no-legend", source: example("webhook-delivery"), options: { theme: "ink", mode: "dark", legend: false } },
+  { name: "flowchart-fallback-amber-dark", source: FLOWCHART, options: { theme: "amber", mode: "dark" } },
+  { name: "flowchart-fallback-arc-auto", source: FLOWCHART, options: { theme: "arc", mode: "auto" } },
+];
+
+const compare = (file: string, actual: string): void => {
+  const path = join(snapshotDir, file);
+  if (update || !existsSync(path)) {
+    mkdirSync(snapshotDir, { recursive: true });
+    writeFileSync(path, actual);
+    return;
+  }
+  assert.equal(actual, readFileSync(path, "utf8"), `${file} differs from its snapshot`);
+};
+
+describe("output snapshots", () => {
+  for (const c of cases) {
+    it(c.name, async () => {
+      const out = await Effect.runPromise(
+        renderDiagram(c.source, { ...c.options, formats: ["svg", "drawio.svg", "html"] }),
+      );
+      compare(`${c.name}.svg`, out.svg);
+      assert.ok(out.drawioSvg !== undefined);
+      compare(`${c.name}.drawio.svg`, out.drawioSvg);
+      assert.ok(out.html !== undefined);
+      compare(`${c.name}.html`, out.html);
+    });
+  }
+});

@@ -41,6 +41,7 @@
   ],
   "covers": [
     "arc-diagram/src/diagrams/sequence",
+    "arc-diagram/src/diagrams/shared",
     "arc-diagram/src/parser",
     "arc-diagram/test/properties.test.ts",
     "arc-diagram/package-lock.json"

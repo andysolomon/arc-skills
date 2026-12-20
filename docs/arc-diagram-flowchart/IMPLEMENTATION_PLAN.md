@@ -1,0 +1,168 @@
+# Plan: a curated flowchart renderer for arc-diagram
+
+Status: decisions taken 2026-12-20 (all three recommendations). Phase 1 done, uncommitted.
+
+## Goal
+
+`flowchart` and `graph` sources render through arc-diagram's own renderer, as sequence diagrams do:
+the arc themes, focal accents, a legend, real draw.io shapes, and a property test that keeps
+everything on the canvas. Today they go to themed `mermaid.render()`, and the `drawio.svg` holds
+only a text box with the Mermaid source in it (`src/export/drawio.ts`, `buildFallbackMxFile`).
+
+Done means:
+
+- `docs/delivery-skills-flow.mmd` renders curated in all four formats, and the PNG passes a look.
+- The `drawio.svg` opens in draw.io with one shape per node, one container per subgraph and edges
+  attached to their nodes.
+- A `flowchart-nothing-off-canvas` claim holds in `formal-arc-diagram`, run in CI.
+- Anything outside the supported set still falls back to Mermaid, with the reason in `--json`.
+
+## What we found
+
+- Mermaid 13's `prepare()` returns a clean model for flowcharts. `graph` and `flowchart` both
+  report `diagramType` `flowchart-v2`. The model holds `direction`, `vertices` (id, text,
+  `labelType`, `type` = shape or `null` for a plain box, `styles`, `classes`, `link`), `edges`
+  (start, end, `type` such as `arrow_point`, `arrow_open`, `arrow_cross`, `arrow_circle`,
+  `double_arrow_point`, `stroke` = `normal` | `dotted` | `thick` | `invisible`, text, `labelType`,
+  `length`), `subgraphs` (id, title, `dir`, `nodes`), `classes`, `links`, `accTitle`, `accDescr`.
+- An edge to a subgraph shows up as a vertex with the subgraph's id (`E --> X`).
+- Mermaid doesn't export its layout. `mermaid/layout-parts` exposes only loaders.
+- A spike with `@dagrejs/dagre` 3.1.5 (the engine Mermaid uses by default) in the scratchpad
+  laid out a compound graph with a cluster. It gave the same result on two runs. It ships ESM and
+  its own `.d.ts`. It has two gaps: it reserves no room for a cluster's title, and its edge points
+  are polylines, not orthogonal routes.
+
+## Scope of version 1
+
+Curated:
+
+- Directions `TB`/`TD`, `BT`, `LR`, `RL`.
+- Shapes: plain box (`null`/`square`), `round`, `stadium`, `diamond`, `circle`, `doublecircle`,
+  `cylinder`, `subroutine`, `hexagon`. A `<br/>` in a label becomes a sublabel, as it does for
+  sequence participants.
+- Edges: every `type` above, the `normal`/`dotted`/`thick` strokes, `invisible` edges as layout-only
+  constraints, edge labels, and `length` as extra ranks (`minlen`).
+- Subgraphs nested up to two levels deep, with titles.
+- `click` links become `<a>` around the node in SVG and HTML.
+- `accTitle` and `accDescr`.
+
+These fall back to Mermaid, with a `CuratedRenderUnsupportedError` reason:
+
+- Any other shape (`lean_right`, `odd`, `doc`, the `@{ shape: … }` catalogue).
+- Markdown labels (`labelType: markdown`).
+- A subgraph with its own `direction`, an edge to or from a subgraph, or subgraphs nested deeper
+  than two levels.
+- `style`, `classDef`/`class`, `linkStyle` (decision 2).
+- More than 40 nodes. The skill tells people to split well before that.
+
+## `%% @arc` comments for flowcharts
+
+These reuse the sequence vocabulary and `actorTreatment` in `src/themes.ts`, so every theme
+already has the colors:
+
+- `%% @arc node <id> role=<focal|backend|store|external|input|optional|security> tag=<TEXT>`
+- `%% @arc focal-node <id>[, <id>]`: at most two.
+- `%% @arc focal-edge <from>-><to>`: at most two.
+- Shared comments that already exist: `title`, `eyebrow`, `theme`, `mode`, `dots`, `legend`.
+
+Default roles: `cylinder` → `store` with tag `DB`, everything else → `backend` with no tag. Only
+the comments above add accents.
+
+## Design
+
+New folder `src/diagrams/flowchart/` laid out like `sequence/`:
+
+| File | Job |
+|---|---|
+| `model.ts` | Effect `Schema` types: `FlowNode` (id, label, sublabel, shape, role, tag, cluster, link), `FlowEdge` (from, to, label, head at each end, stroke, minlen, focal), `FlowCluster` (id, title, parent, children), `FlowchartModel` (direction, title, eyebrow, description). |
+| `normalize.ts` | Mermaid model + annotations → `FlowchartModel`. Fails with `CuratedRenderUnsupportedError` on anything outside the v1 scope. |
+| `layout.ts` | Sizes nodes with `estimateTextWidth`, runs dagre, snaps to the 4 px grid, places cluster titles, edge labels and the legend, and computes the canvas. Returns rectangles only, as `layoutSequenceDiagram` does, so the property test can read them. |
+| `view.ts` | Effect UI `Html` SVG: shapes, edges with rounded bends, arrowheads, cluster frames, legend, dots, the `prefers-color-scheme` dark CSS, and the embedded Mermaid source. |
+| `drawio.ts` | `mxfile` with a vertex per node (shape styles `rhombus`, `ellipse`, `cylinder3`, `hexagon`, `process`, rounded), a container per cluster (`container=1`, children with relative coordinates) and an edge per edge with `source`, `target` and the waypoints. |
+
+Cluster titles: before layout, add a zero-size dummy node at the top rank of each cluster, as
+wide as the title, joined by invisible edges. dagre then makes room for the title band itself and
+nothing needs shifting afterwards. If that fails, run dagre per cluster from the inside out, as
+Mermaid does.
+
+Shared changes:
+
+- Move `estimateTextWidth`, `snap4`/`round4`, the dot pattern and the legend primitives into
+  `src/diagrams/shared/`. The `nothing-off-canvas` claim maps anchors in
+  `sequence/layout.ts`, so this marks it `STALE`. Confirm the anchors still match, re-run
+  `verify` and `sync` it in the same PR.
+- Widen the engine union `"curated-sequence" | "mermaid-fallback"` in `pipeline.ts` and
+  `registry.ts` to include `"curated-flowchart"`.
+- `renderDiagramHtml` takes `curatedSequence: SequenceSvgProps`. Replace it with a renderer-neutral
+  `curated: { view, darkCss }` so HTML doesn't need to know each type.
+- Register under `flowchart-v2` in `CURATED_RENDERERS`.
+
+## Phases
+
+Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every one.
+
+1. **Groundwork. Nothing changes for users.** Add `@dagrejs/dagre`. Extract `shared/`. Widen the
+   engine type. Make `renderDiagramHtml` neutral. Re-sync the sequence claim. Sequence SVG output
+   is byte-identical before and after: add a snapshot test of `examples/*.mmd` first to prove it.
+   Done: legend primitives stayed in `sequence/`, because their items are sequence-specific.
+   They move in phase 3 once the flowchart legend shows what the two share. `export/svg.ts` is
+   neutral too: `renderSequenceSvgString` became `renderCuratedSvgString`, which takes a
+   `CuratedView`.
+2. **Model and normalize.** `model.ts`, `normalize.ts`, the flowchart `%% @arc` comments in
+   `parser/annotations.ts`, and every fallback trigger. Unit tests: each shape, edge type and
+   stroke; subgraph membership; each fallback reason; focal caps.
+3. **Layout.** dagre wrapper, cluster title bands, edge labels, minlen, all four directions,
+   legend, canvas. New `test/flowchart-properties.test.ts` with fast-check (fixed seed, 1,000 runs).
+   It generates 1 to 12 nodes with every v1 shape and long, CJK and Cyrillic labels, edges of
+   every type with and without labels, subgraphs two deep, and every direction. Properties:
+   - Every node, cluster, title, edge point, edge label and legend item lies inside the canvas.
+   - No two node boxes overlap, and no edge label overlaps a node.
+   - Every node lies inside each cluster that holds it. Sibling clusters don't overlap.
+   - Each edge starts on its source's border and ends on its target's, within 1 px.
+   - The same source gives the same layout twice.
+4. **View and registration.** `view.ts`, the registry entry, so flowcharts go curated from here.
+   Pipeline test: `docs/delivery-skills-flow.mmd` → engine `curated-flowchart`, four files. Render
+   it in every theme in light and dark, look at the PNGs, and run `check-contrast`.
+5. **draw.io.** `drawio.ts`. Test: the `mxfile` parses. Vertex count = nodes + clusters, edge count
+   = visible edges, and every edge has a `source` and `target` that exist. Open one in draw.io by
+   hand once.
+6. **Claim, evals, docs.**
+   - `formal-arc-diagram`: add a `flowchart-nothing-off-canvas` claim with `check.ts`, `claim.json`
+     and breaks (for example, drop the cluster title band, or skip edge-label bounds), and add its
+     row to the skill's table.
+   - `evals/evals.json`: the flowchart fallback eval becomes a `stateDiagram-v2` fallback. Add a
+     curated flowchart eval (subgraphs and focal node, cobalt dark) and one that checks a `classDef`
+     source falls back with its reason reported.
+   - Write `references/flowchart-spec.md`. Update the fallback list in `references/sequence-spec.md`.
+     In `SKILL.md` step 1, name flowcharts as curated.
+   - Add `examples/ingest-pipeline.mmd`. Re-render `docs/delivery-skills-flow.svg` with the curated
+     engine for the README.
+
+## Risks
+
+- **Cluster titles.** dagre has no notion of them. The dummy-node trick is the plan, and the
+  property test in phase 3 is what tells us whether it holds.
+- **Edge-label collisions.** dagre places labels as zero-rank dummies, which normally keeps them
+  clear. The overlap property checks it.
+- **Text width is an estimate.** The same limit as sequence: wide fonts can run past a box by a
+  few pixels. Pad boxes by 16 px and say so in the claim's `assumptions`.
+- **dagre 3 is ESM with its own types.** The spike loaded it. Check that `tsc --noEmit` accepts
+  its `.d.ts` under the repo's strict settings in phase 1, before anything depends on it.
+
+## Decisions
+
+Taken 2026-12-20: dagre, fall back on `style`/`classDef`/`linkStyle` (with `--engine curated`
+to force), and polylines with rounded bends. The options weighed are kept below.
+
+
+1. **Layout engine.** Recommended: `@dagrejs/dagre`. It's synchronous, deterministic, about 1.4 MB
+   and is what Mermaid uses, so layouts look familiar. `elkjs` routes edges better (orthogonal
+   routes, ports) but is 8 MB, async and GWT-compiled. A hand-written layered layout needs no
+   dependency but is the biggest job of the lot.
+2. **`style`, `classDef`, `linkStyle`.** Recommended: fall back to Mermaid so the colors people
+   wrote aren't dropped, and let `--engine curated` force the curated look with a warning that
+   lists what was ignored. The other options are mapping fill and stroke onto the theme (this
+   fights the contrast checks) or always ignoring them with a warning.
+3. **Edge look.** Recommended: dagre's polyline with rounded corners at each bend, which is crisp
+   like the sequence arrows. The other options are Mermaid-style smooth curves (`curveBasis`) or
+   true orthogonal routing (needs ELK, or a router of our own as later work).

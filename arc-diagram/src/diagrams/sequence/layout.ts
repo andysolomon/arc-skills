@@ -6,6 +6,7 @@ import type {
   SequenceDiagramModel,
   SequenceStatement,
 } from "./model.ts";
+import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
 
 export interface PositionedActor {
   readonly actor: SequenceActor;
@@ -118,50 +119,6 @@ export interface SequenceLayout {
 export interface LayoutOptions {
   readonly showLegend?: boolean | undefined;
 }
-
-const snap4 = (value: number): number => Math.ceil(value / 4) * 4;
-const round4 = (value: number): number => Math.round(value / 4) * 4;
-
-const isWideChar = (cp: number): boolean =>
-  (cp >= 0x1100 && cp <= 0x115f) ||
-  (cp >= 0x2e80 && cp <= 0xa4cf) ||
-  (cp >= 0xac00 && cp <= 0xd7a3) ||
-  (cp >= 0xf900 && cp <= 0xfaff) ||
-  (cp >= 0xfe10 && cp <= 0xfe6f) ||
-  (cp >= 0xff00 && cp <= 0xff60) ||
-  (cp >= 0xffe0 && cp <= 0xffe6);
-
-const hasNonLatinScript = (text: string): boolean => {
-  for (const ch of text) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (isWideChar(cp) || (cp >= 0x0400 && cp <= 0x04ff)) return true;
-  }
-  return false;
-};
-
-/**
- * Per-character text width estimate:
- * wide CJK/Hangul characters count as 1.0em, Latin/mono characters count as advance * em.
- */
-export const estimateTextWidth = (
-  text: string,
-  fontSize: number,
-  advance = 0.62,
-  letterSpacingEm = 0,
-): number => {
-  let units = 0;
-  for (const ch of text) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (isWideChar(cp)) {
-      units += 1.0;
-    } else if (cp === 0x20) {
-      units += advance * 0.6;
-    } else {
-      units += advance + letterSpacingEm;
-    }
-  }
-  return snap4(Math.ceil(units * fontSize));
-};
 
 const formatMessageText = (
   text: string,
