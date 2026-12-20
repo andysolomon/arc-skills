@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// tui: drives a terminal app the way a user does, one key at a time, and reads what is on its screen.
+// A driver of the same shape as app, for a surface app has no commands for. It needs tmux 3.2 or later.
+// The app runs in a tmux server of its own, named for APP_ROOT and APP_SESSION, so runs side by side
+// never meet and your own tmux is never touched. app.config.mjs starts it as a process:
+//   { name: 'tui', command: [tui, 'serve', '--size', '80x24', '--', 'bin/jot'], env: { ... } }
+// and app stop ends it. Exit codes as app's: 0 it is so, 1 it is not, 2 the command is wrong, 3 no instance.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HELP = `tui: drive a terminal app in a tmux server of its own
+
+  serve [--size <cols>x<rows>] -- <command> [args ...]   run by app start, as a process in app.config.mjs
+  key <key> [<key> ...]          tmux key names: Enter Escape Up Down Tab BSpace C-c, or one character
+  type <text>                    each character as a key of its own, as a person types
+  screen [file]                  print the screen; with a file, also write it to APP_OUT, else .verify/out
+  watch                          attach to it read-only, to watch from your own terminal. Never in a path
+  expect [checks] [--absent] [--timeout <ms>] [--stays <ms>]
+      --shows <t>                the screen includes this text anywhere
+      --line <t>                 a whole line of the screen is this text, spaces at either end aside
+      --exited <n>               the app has ended with this exit code
+      --absent                   the text is not there (with --shows or --line)
+      --timeout <ms>             wait up to this long to become true (5000)
+      --stays <ms>               must be true for all of this time, to show that nothing happens
+
+Exit codes: 0 it happened or it is so; 1 the app did not do it or it is not so; 2 the command is wrong;
+3 the instance is missing. APP_SESSION names the instance, as for app.
+`;
+const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
+const scripts = dirname(realpathSync(fileURLToPath(import.meta.url)));
+const gitRoot = () => { try { return execFileSync('git', ['-C', scripts, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return fail(3, 'not in a git repository: set APP_ROOT'); } };
+const root = () => realpathSync(process.env.APP_ROOT ?? gitRoot());
+const socket = () => `verify-${createHash('sha256').update(`${root()}\n${process.env.APP_SESSION ?? 'default'}`).digest('hex').slice(0, 16)}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const KEY = /^(?:[CMS]-)*(?:.|Enter|Escape|Tab|BTab|BSpace|Space|Up|Down|Left|Right|Home|End|PageUp|PageDown|PgUp|PgDn|NPage|PPage|Insert|Delete|IC|DC|F[1-9]|F1[0-2])$/u;
+
+/** Runs tmux on this instance's server. -f /dev/null: your ~/.tmux.conf must not change what is seen. */
+function tmux(...params) {
+  const r = spawnSync('tmux', ['-L', socket(), '-f', '/dev/null', ...params], { encoding: 'utf8' });
+  if (r.error) fail(3, `tmux did not run: ${r.error.message}`);
+  return r;
+}
+/** Waits a little for the server: app start <process> returns once serve runs, which is before tmux has the app up. */
+async function running() {
+  for (const end = Date.now() + 5000; tmux('has-session', '-t', 'app').status !== 0;) {
+    if (Date.now() > end) fail(3, `no terminal app in session "${process.env.APP_SESSION ?? 'default'}": run app start`);
+    await sleep(100);
+  }
+}
+const state = () => { const [dead, status] = tmux('display-message', '-p', '-t', 'app', '#{pane_dead} #{pane_dead_status}').stdout.trim().split(' '); return { dead: dead === '1', status }; };
+/** The screen as text. When the app has ended, tmux scrolls the last screen up one line to write "Pane is dead"
+ * on the bottom one, so that screen is the line above the pane and all of the pane but that message. */
+function screen() {
+  const dead = state().dead;
+  const lines = tmux('capture-pane', '-p', '-t', 'app', ...(dead ? ['-S', '-1'] : [])).stdout.replace(/\n$/, '').split('\n');
+  return (dead ? lines.slice(0, -1) : lines).map((l) => l.trimEnd()).join('\n').trimEnd();
+}
+const alive = () => { if (state().dead) fail(1, `the app has ended, so it took no key:\n${screen()}`); };
+
+function parse(argv, allowed) {
+  const opts = {}, args = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--') { opts.command = argv.slice(i + 1); break; }
+    if (!argv[i].startsWith('--')) { args.push(argv[i]); continue; }
+    const name = argv[i].slice(2);
+    if (!allowed.includes(name)) fail(2, `unknown option ${argv[i]}. See tui help`);
+    if (name === 'absent') { opts.absent = true; continue; }
+    if (argv[i + 1] === undefined) fail(2, `--${name} needs a value`);
+    opts[name] = argv[++i];
+  }
+  return { opts, args };
+}
+const number = (opts, name, otherwise) => { if (opts[name] === undefined) return otherwise; const n = Number(opts[name]); return Number.isInteger(n) && n >= 0 ? n : fail(2, `--${name} must be a whole number`); };
+
+const commands = {
+  help: () => console.log(HELP),
+  /** Starts the server and the app in it, then waits: app stop's SIGTERM ends both. */
+  async serve(argv) {
+    const { opts } = parse(argv, ['size']);
+    if (!opts.command?.length) fail(2, 'serve needs -- and the command that starts the app');
+    const [cols, rows] = (opts.size ?? '80x24').split('x');
+    if (!/^\d+$/.test(cols) || !/^\d+$/.test(rows)) fail(2, '--size reads <cols>x<rows>, such as 80x24');
+    tmux('kill-server'); // one left by an instance that was killed outright: the name is this session's alone
+    // One call, so the options hold before the app can start or end. remain-on-exit keeps the last screen and the exit code.
+    const r = tmux('start-server', ';', 'set-option', '-g', 'remain-on-exit', 'on', ';', 'set-option', '-g', 'status', 'off', ';',
+      'set-option', '-g', 'default-terminal', 'screen', ';', 'new-session', '-d', '-s', 'app', '-x', cols, '-y', rows, '-c', process.cwd(), '--', ...opts.command);
+    if (r.status !== 0) fail(3, `tmux did not start the app: ${r.stderr}`);
+    console.log(`serving ${opts.command.join(' ')} on tmux -L ${socket()}`);
+    const end = () => { tmux('kill-server'); process.exit(0); };
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, end);
+    // When the server goes, so does this process, so that app doctor says the instance is sick. app stop signals
+    // this whole process group, a has-session in flight too, so a failed look also ends the server, which may live.
+    setInterval(() => { if (tmux('has-session', '-t', 'app').status !== 0) { tmux('kill-server'); console.log('the tmux server ended'); process.exit(1); } }, 500);
+    await new Promise(() => {});
+  },
+  async key(argv) {
+    const { args } = parse(argv, []);
+    if (args.length === 0) fail(2, 'key needs a key, such as Enter or a');
+    // tmux types a name it does not know as text, so a typo would be typed into the app: refuse it here.
+    for (const key of args) if (!KEY.test(key)) fail(2, `no key "${key}": use a tmux key name, such as Enter or C-c, or one character. tui type sends text`);
+    await running();
+    for (const key of args) { alive(); tmux('send-keys', '-t', 'app', key); }
+    console.log(`pressed ${args.join(' ')}`);
+  },
+  async type(argv) {
+    const { args } = parse(argv, []);
+    if (args.length !== 1) fail(2, 'type needs the text, in quotes when it has spaces');
+    await running();
+    for (const c of args[0]) { alive(); tmux('send-keys', '-t', 'app', '-l', c); }
+    console.log(`typed ${JSON.stringify(args[0])}`);
+  },
+  async screen(argv) {
+    const { args } = parse(argv, []);
+    await running();
+    const text = screen();
+    if (args[0]) {
+      const file = resolve(process.env.APP_OUT ?? join(root(), '.verify', 'out'), args[0]);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${text}\n`);
+      console.log(`wrote ${file}`);
+    }
+    console.log(text);
+  },
+  async watch(argv) {
+    parse(argv, []);
+    if (process.env.APP_OUT) fail(2, 'watching is not proof, so a driven path cannot do it');
+    await running();
+    process.exit(spawnSync('tmux', ['-L', socket(), 'attach-session', '-r', '-t', 'app'], { stdio: 'inherit' }).status ?? 2);
+  },
+  async expect(argv) {
+    const { opts } = parse(argv, ['shows', 'line', 'exited', 'absent', 'timeout', 'stays']);
+    const asks = ['shows', 'line', 'exited'].filter((k) => opts[k] !== undefined);
+    if (asks.length !== 1) fail(2, 'expect needs one of --shows, --line or --exited');
+    if (opts.absent && opts.exited !== undefined) fail(2, '--absent is for --shows and --line');
+    if (opts.exited !== undefined) number(opts, 'exited');
+    const timeout = number(opts, 'timeout', 5000), stays = number(opts, 'stays', 0);
+    await running();
+    const test = () => {
+      if (opts.exited !== undefined) { const s = state(); return s.dead && s.status === opts.exited; }
+      const text = screen();
+      const there = opts.shows !== undefined ? text.includes(opts.shows) : text.split('\n').some((l) => l.trim() === opts.line.trim());
+      return there !== Boolean(opts.absent);
+    };
+    const what = opts.exited !== undefined ? `the app to have ended with exit code ${opts.exited}` : `${opts.shows !== undefined ? 'the screen to show' : 'a line to read'} ${JSON.stringify(opts.shows ?? opts.line)}${opts.absent ? ' not at all' : ''}`;
+    let ok = false;
+    for (const end = Date.now() + timeout; ;) { if ((ok = test()) || Date.now() >= end) break; await sleep(100); }
+    if (ok && stays > 0) for (const end = Date.now() + stays; ok && Date.now() < end;) { await sleep(100); ok = test(); }
+    const s = state();
+    const seen = `${screen()}\n--- ${s.dead ? `ended, exit code ${s.status}` : 'running'}`;
+    if (!ok) fail(1, `expected ${what}${stays ? `, and to stay so for ${stays} ms` : ''}. The screen:\n${seen}`);
+    console.log(`seen: ${what}\n${seen}`);
+  },
+};
+
+const [name = 'help', ...argv] = process.argv.slice(2);
+try {
+  if (!Object.hasOwn(commands, name)) fail(2, `no command "${name}". See tui help`);
+  await commands[name](argv);
+  process.exit(0);
+} catch (error) {
+  console.error(Number.isInteger(error.code) ? error.message : error.stack);
+  process.exit(Number.isInteger(error.code) ? error.code : 2);
+}

@@ -15,7 +15,7 @@ The map is written in the CLI's commands, so it can be run as it stands, and the
 
 A **path** is `<feature>/<sub-feature>@<entry-point>`. Paths are the unit of everything: one bullet of `app` commands drives one, one folder of evidence proves one, one line reports one.
 
-`<skill-dir>` is this skill's folder. [example/](example/) is a finished verify skill for a small web app. Read it once before building: copy its shape, not its selectors.
+`<skill-dir>` is this skill's folder. [example/](example/) is a finished verify skill for a small web app, and [example/tui/](example/tui/) one for a terminal app, with a driver of its own. Read the one nearer your app once before building: copy its shape, not its selectors.
 
 **Not for:** unit tests or CI setup, model checking or proofs (`arc-formal-verification`), a map of code or architecture (`arc-system-architecture`), a marketing sitemap or sitemap.xml, or finding the cause of one bug (`arc-bug-finder`).
 
