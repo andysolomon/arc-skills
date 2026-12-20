@@ -655,33 +655,47 @@ describe("flowchart layout regressions", () => {
     return Effect.runPromise(layoutFlowchart(model));
   };
 
-  it("runs a decision's main exit straight on and its other exits out of a side vertex", async () => {
-    const l = await layoutOf(
-      [
-        "%% @arc focal-node: Skill",
-        "%% @arc focal-edge: Q2->Skill",
-        "flowchart TD",
-        "  Start([New workflow]) --> Manual[Do it manually once]",
-        "  Manual --> Q1{Will you repeat<br/>it >3 times?}",
-        "  Q1 -->|no| OneOff([One-off])",
-        "  Q1 -->|yes| Q2{Reusable across<br/>projects?}",
-        "  Q2 -->|no| Note([Project note])",
-        "  Q2 -->|yes| Skill([Write a skill])",
-      ].join("\n"),
-    );
-    const edge = (from: string, to: string) => l.edges.find((e) => e.edge.from === from && e.edge.to === to)!;
-    const node = (id: string) => l.nodes.find((n) => n.node.id === id)!;
+  const SKILL_FLOW = [
+    "%% @arc focal-node: Skill",
+    "%% @arc focal-edge: Q2->Skill",
+    "flowchart TD",
+    "  Start([New workflow]) --> Manual[Do it manually once]",
+    "  Manual --> Q1{Will you repeat<br/>it >3 times?}",
+    "  Q1 -->|no| OneOff([One-off])",
+    "  Q1 -->|yes| Q2{Reusable across<br/>projects?}",
+    "  Q2 -->|no| Note([Project note])",
+    "  Q2 -->|yes| Skill([Write a skill])",
+  ];
+  const finder = (l: FlowchartLayout) => ({
+    edge: (from: string, to: string) => l.edges.find((e) => e.edge.from === from && e.edge.to === to)!,
+    node: (id: string) => l.nodes.find((n) => n.node.id === id)!,
+  });
+
+  it("runs a decision's main exit straight on and puts a dead end beside it, on its row", async () => {
+    const l = await layoutOf(SKILL_FLOW.join("\n"));
+    const { edge, node } = finder(l);
     for (const [from, to] of [["Start", "Manual"], ["Manual", "Q1"], ["Q1", "Q2"], ["Q2", "Skill"]] as const) {
       const pts = edge(from, to).points;
       assert.equal(pts.length, 2, `${from}->${to}: ${JSON.stringify(pts)}`);
       assert.ok(Math.abs(pts[0]!.x - pts[1]!.x) < 0.5, `${from}->${to} is not vertical`);
     }
     for (const [from, to] of [["Q1", "OneOff"], ["Q2", "Note"]] as const) {
-      const start = edge(from, to).points[0]!;
+      const pts = edge(from, to).points;
       const d = node(from);
-      const atSide = Math.abs(start.y - d.cy) < 0.5 && Math.min(Math.abs(start.x - d.x), Math.abs(start.x - d.x - d.width)) < 0.5;
-      assert.ok(atSide, `${from}->${to} leaves from ${JSON.stringify(start)}, not a side vertex`);
+      assert.equal(pts.length, 2, `${from}->${to}: ${JSON.stringify(pts)}`);
+      assert.ok(Math.abs(pts[0]!.x - d.x - d.width) < 0.5 && Math.abs(pts[0]!.y - d.cy) < 0.5, `${from}->${to} leaves from ${JSON.stringify(pts[0])}`);
+      assert.ok(Math.abs(node(to).cy - d.cy) < 0.5, `${to} is not on ${from}'s row`);
     }
+  });
+
+  it("sends a side exit that leads on out of a side vertex, where ELK places its target", async () => {
+    const l = await layoutOf([...SKILL_FLOW, "  OneOff --> Archive[Archive it]"].join("\n"));
+    const { edge, node } = finder(l);
+    const start = edge("Q1", "OneOff").points[0]!;
+    const d = node("Q1");
+    const atSide = Math.abs(start.y - d.cy) < 0.5 && Math.min(Math.abs(start.x - d.x), Math.abs(start.x - d.x - d.width)) < 0.5;
+    assert.ok(atSide, `Q1->OneOff leaves from ${JSON.stringify(start)}, not a side vertex`);
+    assert.ok(node("OneOff").y > d.y + d.height, "OneOff is not below Q1");
   });
 
   it("keeps the ingest example's focal path in one straight line", async () => {

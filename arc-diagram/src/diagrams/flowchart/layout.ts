@@ -412,6 +412,11 @@ export const layoutFlowchart = (
   const attempt = (
     ports: ReturnType<typeof decisionPorts>,
   ): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
+    // A side exit to a dead end puts that node beside the decision, on its row, and the layout
+    // places it there itself: ELK puts every edge's target in a later layer, so it only keeps
+    // the room free, as it does for self-loops.
+    const beside = besideNodes(model, main, ports, labels);
+    const besideEdges = new Set([...beside.values()].map((b) => b.edge));
 
     // Subgraph titles are not ELK labels: a top-left label takes a whole left column as well as
     // the top band, and a centered one doesn't widen its subgraph. The band is top padding, and a
@@ -434,23 +439,32 @@ export const layoutFlowchart = (
           }),
         ),
       ...model.nodes
-        .filter((n) => n.cluster === parent)
+        .filter((n) => n.cluster === parent && !beside.has(n.id))
         .map((n): ElkNode => {
           const s = sized.get(n.id)!;
           const m = loops.get(n.id)?.margins;
-          // ELK computes node margins itself, from labels, so a loop's room is reserved as an
-          // empty label outside the node on that side; nothing else is routed through it.
+          // ELK computes node margins itself, from labels, so the room for a loop or a node
+          // beside this one is reserved as a label outside the node on that side; nothing else
+          // is routed through it.
           const room: Array<ElkLabel> = [];
+          const reserve = (size: number, placement: string, w: number, h: number) => {
+            if (size > 0) room.push({ text: "room", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
+          };
           if (m !== undefined) {
-            const reserve = (size: number, placement: string, w: number, h: number) => {
-              if (size > 0) room.push({ text: "loop", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
-            };
             reserve(m.east.depth, "[H_RIGHT, V_CENTER, OUTSIDE]", m.east.depth, m.east.breadth);
             reserve(m.west.depth, "[H_LEFT, V_CENTER, OUTSIDE]", m.west.depth, m.west.breadth);
             reserve(m.south.depth, "[H_CENTER, V_BOTTOM, OUTSIDE]", m.south.breadth, m.south.depth);
             reserve(m.north.depth, "[H_CENTER, V_TOP, OUTSIDE]", m.north.breadth, m.north.depth);
           }
-          const own = ports.get(n.id);
+          for (const [id, b] of beside) {
+            if (b.decision !== n.id) continue;
+            const leaf = sized.get(id)!;
+            if (b.side === "EAST") reserve(1, "[H_RIGHT, V_CENTER, OUTSIDE]", b.gap + leaf.width, leaf.height);
+            if (b.side === "WEST") reserve(1, "[H_LEFT, V_CENTER, OUTSIDE]", b.gap + leaf.width, leaf.height);
+            if (b.side === "SOUTH") reserve(1, "[H_CENTER, V_BOTTOM, OUTSIDE]", leaf.width, b.gap + leaf.height);
+            if (b.side === "NORTH") reserve(1, "[H_CENTER, V_TOP, OUTSIDE]", leaf.width, b.gap + leaf.height);
+          }
+          const own = ports.get(n.id)?.filter((pt) => !besideEdges.has(pt.edge));
           return {
             id: n.id,
             width: s.width,
@@ -490,7 +504,7 @@ export const layoutFlowchart = (
         "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
       },
       children: childrenOf(undefined, extra),
-      edges: model.edges.filter((e) => e.from !== e.to).map(
+      edges: model.edges.filter((e) => e.from !== e.to && !besideEdges.has(e.index)).map(
         (e): ElkExtendedEdge => {
           const lbl = labels.get(e.index);
           const port = ports.get(e.from)?.find((pt) => pt.edge === e.index);
@@ -536,7 +550,7 @@ export const layoutFlowchart = (
       );
 
     return run(new Map(), 1).pipe(
-      Effect.flatMap((laid) => placeLayout(model, sized, titleTexts, labels, loops, laid, options)),
+      Effect.flatMap((laid) => placeLayout(model, sized, titleTexts, labels, loops, beside, laid, options)),
     );
   };
 
@@ -553,6 +567,7 @@ const placeLayout = (
   titleTexts: ReadonlyMap<string, string>,
   labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
   loops: ReadonlyMap<string, SelfLoopPlan>,
+  beside: ReadonlyMap<string, BesideNode>,
   laid: ElkNode,
   options: FlowchartLayoutOptions,
 ): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
@@ -574,6 +589,28 @@ const placeLayout = (
     }
   };
   walk(laid, 0, 0);
+
+  // ---- nodes beside a decision sit on its row (or column), `gap` past the vertex
+  const besideRoutes = new Map<number, Array<Point>>();
+  for (const [id, b] of beside) {
+    const d = boxes.get(b.decision)!;
+    const leaf = sized.get(id)!;
+    const cx = d.x + d.width / 2;
+    const cy = d.y + d.height / 2;
+    const box =
+      b.side === "EAST" ? { x: d.x + d.width + b.gap, y: cy - leaf.height / 2 }
+      : b.side === "WEST" ? { x: d.x - b.gap - leaf.width, y: cy - leaf.height / 2 }
+      : b.side === "SOUTH" ? { x: cx - leaf.width / 2, y: d.y + d.height + b.gap }
+      : { x: cx - leaf.width / 2, y: d.y - b.gap - leaf.height };
+    boxes.set(id, { ...box, width: leaf.width, height: leaf.height });
+    besideRoutes.set(
+      b.edge,
+      b.side === "EAST" ? [{ x: d.x + d.width, y: cy }, { x: box.x, y: cy }]
+      : b.side === "WEST" ? [{ x: d.x, y: cy }, { x: box.x + leaf.width, y: cy }]
+      : b.side === "SOUTH" ? [{ x: cx, y: d.y + d.height }, { x: cx, y: box.y }]
+      : [{ x: cx, y: d.y }, { x: cx, y: box.y + leaf.height }],
+    );
+  }
 
   // ---- every node must sit inside each subgraph that holds it, or the layout is not used
   for (const n of model.nodes) {
@@ -628,6 +665,11 @@ const placeLayout = (
   const rawRoutes = new Map<number, Array<Point>>();
   for (const e of model.edges) {
     if (e.stroke === "invisible" || e.from === e.to) continue;
+    const straight = besideRoutes.get(e.index);
+    if (straight !== undefined) {
+      rawRoutes.set(e.index, straight);
+      continue;
+    }
     const laidEdge = elkEdges.get(`e${e.index}`);
     const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
     const raw: Array<Point> = [];
@@ -659,10 +701,10 @@ const placeLayout = (
     const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
     const points = clipToOutlines(rawRoutes.get(e.index) ?? [], nodeById.get(e.from)!, nodeById.get(e.to)!);
     const lbl = labels.get(e.index);
-    const placed = laidEdge?.labels?.[0];
+    // placeEdgeLabels moves every label beside its own line; this is only where it starts.
     const label =
-      lbl !== undefined && placed !== undefined
-        ? { ...edgeLabelSize(lbl), x: o.x + (placed.x ?? 0), y: o.y + (placed.y ?? 0), text: lbl.text, uppercase: lbl.uppercase }
+      lbl !== undefined
+        ? { ...edgeLabelSize(lbl), x: o.x, y: o.y, text: lbl.text, uppercase: lbl.uppercase }
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
@@ -830,6 +872,51 @@ const decisionPorts = (
   }
   return result;
 };
+
+interface BesideNode {
+  readonly decision: string;
+  readonly edge: number;
+  readonly side: DecisionPort["side"];
+  /** Length of the straight edge from the decision's vertex to the node. */
+  readonly gap: number;
+}
+
+/**
+ * Nodes drawn beside a decision, on its row: each one is reached only by a side exit of that
+ * decision, leads nowhere and sits in the same subgraph, and no other exit leaves that side.
+ * Others stay where ELK puts them. The gap leaves room for the exit's label.
+ */
+const besideNodes = (
+  model: FlowchartModel,
+  main: ReadonlySet<number>,
+  ports: ReadonlyMap<string, ReadonlyArray<DecisionPort>>,
+  labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
+): ReadonlyMap<string, BesideNode> => {
+  const result = new Map<string, BesideNode>();
+  for (const [decision, own] of ports) {
+    const from = model.nodes.find((n) => n.id === decision)!;
+    for (const pt of own) {
+      if (main.has(pt.edge) || own.some((other) => other !== pt && other.side === pt.side)) continue;
+      const e = model.edges.find((k) => k.index === pt.edge)!;
+      const across = pt.side === "EAST" || pt.side === "WEST";
+      const to = model.nodes.find((n) => n.id === e.to)!;
+      const deadEnd =
+        e.stroke !== "invisible" &&
+        to.shape !== "diamond" &&
+        to.cluster === from.cluster &&
+        !model.clusters.some((c) => c.id === to.id) &&
+        model.edges.every((k) => k.index === e.index || (k.from !== to.id && k.to !== to.id));
+      if (!deadEnd || result.has(to.id)) continue;
+      const lbl = labels.get(e.index);
+      const room = lbl === undefined ? 0 : across ? edgeLabelSize(lbl).width : EDGE_LABEL.height;
+      result.set(to.id, { decision, edge: e.index, side: pt.side, gap: Math.max(BESIDE_GAP, snap4(room + 32)) });
+    }
+  }
+  return result;
+};
+
+/** The shortest straight edge from a decision to a node beside it. */
+const BESIDE_GAP = 64;
 
 // ---------------------------------------------------------------- edge labels
 

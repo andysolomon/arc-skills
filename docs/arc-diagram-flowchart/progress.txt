@@ -135,3 +135,18 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
               subgraph.
             - Next: item 4 (<br/> in diamonds and terminals), item 5 (shape tint and legend),
               item 6 (name weight).
+2026-12-20  Dead-end branches beside their decision (follow-up to item 2).
+            - besideNodes: a non-main side exit whose target has no other edges, sits in the
+              same subgraph and is the only exit on that side. The target and edge are left
+              out of ELK; the room (gap + node) is reserved as an outside label on the
+              decision, and the node is placed on the decision's row (column for LR/RL) with a
+              2-point edge. Gap = max(64, label width + 32).
+            - Shrunk failure fixed on the way: two exits sharing the beside side ran one edge
+              through the reserved room; such a side no longer hosts a beside node.
+            - Regressions: the reference flow's NO edges are 2-point lines from the right
+              vertex with the targets on the diamond's row (fails with the feature off); a
+              side exit that leads on still leaves a side vertex with its target below.
+            - 19/19 at 2000 runs on seeds 31337, 11, 4242, 2024; declines 4-7 of 2000.
+              npm run check 68/68. Snapshots unchanged (no snapshot chart has such a branch).
+            - Not covered: a side branch that is a short chain (ingest's Dead letters ->
+              Page on-call) keeps its elbow.

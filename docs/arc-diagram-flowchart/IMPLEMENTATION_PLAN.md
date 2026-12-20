@@ -154,7 +154,11 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
       they lead to can't be used, the chart is laid out again without them. Known limit: an
       exit that crosses a subgraph boundary can still jog (ELK's Brandes–Köpf placement;
       network simplex straightened it but spread the delivery flow and bent other edges).
-      Done 2026-12-20.
+      A side exit to a dead end (no other edges, same subgraph, the only exit on that side)
+      puts that node beside the decision, on its row, with one straight edge, as
+      diagram-design's reference does. ELK always puts a target in a later layer, so the layout
+      places these nodes itself and ELK only keeps their room free, as for self-loops. A side
+      exit that leads on keeps its elbow. Done 2026-12-20.
    3. **Labels beside the line.** Each edge label sits beside one of its own segments, never
       on a stroke. The layout places it after routing, not ELK: longest segment first, nearest
       its middle, right of a vertical run or above a horizontal one before the other side,
