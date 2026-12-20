@@ -28,7 +28,7 @@ Completion: the mode, and the skill's folder, are stated.
 
 ## Build
 
-1. **Choose the target.** Read the code and list three to five promises whose break would harm a user, with the events or inputs that tests rarely reach: a reply lost after the write, two tabs, a crash between two writes, an empty list, the largest number. Look at what was fixed more than once. Pick the one where the harm is worst and the cases are too many to test. Say no when nothing qualifies. A page that only reads data does not need a proof. Completion: the promise and the harm are one plain sentence each, every function that can break the promise is listed, and the report will say why the others were passed over.
+1. **Choose the target.** Read the code and list three to five promises whose break would harm a user, with the events or inputs that tests rarely reach: a reply lost after the write, two tabs, a crash between two writes, an empty list, the largest number. Find them with the four questions in [references/finding-promises.md](references/finding-promises.md). Pick the one where the harm is worst and the cases are too many to test. When the user named no promise, offer the ranked list as that page says and build the one they pick. Say no when nothing qualifies. A page that only reads data does not need a proof. Completion: the promise and the harm are one plain sentence each, every function that can break the promise is listed, and the report will say why the others were passed over.
 2. **Choose the tool by the question and the shape of the code.**
 
    | The question, and the code | Use |
