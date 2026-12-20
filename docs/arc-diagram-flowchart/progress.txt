@@ -8,7 +8,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             - Decisions taken: dagre; fall back on style/classDef/linkStyle; rounded polylines.
 
 [x] 1 Groundwork: dagre dep, shared/ extract, engine union, neutral HTML, claim re-sync
-[ ] 2 Model + normalize + @arc flowchart annotations + fallback triggers
+[x] 2 Model + normalize + @arc flowchart annotations + fallback triggers
 [ ] 3 Layout + flowchart property tests
 [ ] 4 View + registry entry (flowcharts go curated)
 [ ] 5 draw.io export with real shapes, containers, attached edges
@@ -26,3 +26,15 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             - nothing-off-canvas now covers src/diagrams/shared. verify holds and every break is
               caught; synced. Re-run `sync` after committing so it records the commit.
             - npm run check: 34/34 pass.
+
+2026-12-20  Phase 2 done.
+            - flowchart/model.ts and flowchart/normalize.ts. Shapes include the @{ shape } aliases
+              rect, rounded and diam. Quoted labels have HTML tags stripped and entities decoded.
+            - Annotations: `%% @arc node <id> role= tag= sub=`, `focal-node: A, B` and
+              `focal-edge: A->B`. These use the colon form, like focal-message, not the
+              space form the plan sketched.
+            - Fallback reasons: unknown shape, markdown label, subgraph direction, edge to a
+              subgraph, nesting deeper than 2, more than 40 nodes, and the source's own styles
+              unless forced. The model's `warnings` list what was dropped.
+            - test/flowchart-normalize.test.ts: 9 tests. The suite is 43/43. Claim re-verified
+              and synced (annotations.ts changed).
