@@ -28,7 +28,7 @@ Data folders and databases go under `ctx.dir`, which is made for the instance an
 | Canvas, WebGL | the controls around it, and the pointer and key handlers on it | `aria-drag`, `aria-wheel`, `aria-hover`, `aria-press`; `--css canvas` when it has no name | what the page says about the scene in text or attributes, else a judged screenshot |
 | HTTP API | route table or OpenAPI file | `app http` | its checks, then a second `app http GET` of what changed |
 | CLI | `--help`, recursively, for every subcommand and flag | `app exec -- <command>`: an empty folder with its own `HOME` | `app last`, `app file` |
-| TUI | key bindings table and menus in source | a `tui` executable: a private tmux server (`tmux -L <session>`) with a fixed size, and `key`, `type`, `expect` commands | the pane, captured after each key |
+| TUI | key bindings table and menus in source | a `tui` executable: a private tmux server (`tmux -L <session>`) with a fixed size, and `key`, `type`, `expect` commands. [../example/tui/scripts/tui](../example/tui/scripts/tui) is one | whole lines of the pane, and the exit code once it ends |
 | Desktop (Electron, Tauri) | menus, windows, shortcuts, deep links | the web commands, attached through `cdp` in the config, with its own profile folder | as for web, and files written |
 | Mobile | screens, deep links, share targets | a `device` executable over the simulator tools the harness allows | accessibility tree and screenshot |
 | Library | the public exports | a consumer script that imports the built package | printed results, thrown errors, exit code |
@@ -84,6 +84,8 @@ Never replace a check with `playwright-cli`: its `find` exits 0 when there is no
 ## A driver of your own
 
 For a surface `app` has no commands for, add an executable to `scripts/` with the same shape: small verbs, `APP_SESSION` for whose instance, `APP_OUT` for where files go, exit 0, 1, 2 and 3 as in `app help`, and a `stop` that `app stop` triggers (a process in `app.config.mjs`). To act on the page `app` has open, read `app status`: `folder` holds `profile/DevToolsActivePort`, whose first line is the browser's debugging port, and `pages` are its target ids in order. Name checks so that they only look: `map.mjs check` can only tell for `app`.
+
+[../example/tui/scripts/tui](../example/tui/scripts/tui) is a whole one. `app start` runs its `serve` as the only process, which ends the tmux server on `app stop`'s signal. Its checks wait as `app expect` does. A key name tmux does not know is refused, because `send-keys` would type it as text.
 
 ## Cleanup
 

@@ -52,6 +52,9 @@ jobs:
             test: arc-feature-map/tests/test-app.sh
           - name: arc-feature-map example, driven
             test: arc-feature-map/tests/test-example.sh
+          - name: arc-feature-map terminal example, driven
+            test: arc-feature-map/tests/test-tui.sh
+            apt: tmux
           - name: arc-formal-verification example, checked
             test: arc-formal-verification/tests/test-example.sh
           - name: arc-diagram renderer
@@ -63,4 +66,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - if: matrix.apt
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.apt }}
       - run: bash ${{ matrix.test }}

@@ -54,7 +54,7 @@ step "a Lean chart" 0 "No row is on the screen twice." $F chart rows-shown-once
 also "down to the code" "compared by the bridge"
 also "with no arrow that a longer way says" "n2 --> n1"
 words() { # words <label> <exit> <text> <sed script on chart.mjs>
-  cp "$T/chart.mjs" "$WORK/original"; sed -i "$4" "$T/chart.mjs"
+  cp "$T/chart.mjs" "$WORK/original"; sed -i.bak "$4" "$T/chart.mjs"; rm -f "$T/chart.mjs.bak"
   if cmp -s "$T/chart.mjs" "$WORK/original"; then echo "FAIL $1 (nothing was edited)"; fail=$((fail + 1)); else step "$1" "$2" "$3" $F chart note-saved-once; fi
   cp "$WORK/original" "$T/chart.mjs"
 }
@@ -66,7 +66,7 @@ step "the words are not the claim" 0 "" bash -c "echo '// x' >> $T/chart.mjs; $F
 
 # Mistakes in the app that no listed break makes.
 broken() { # broken <label> <claim> <file> <sed script>
-  cp "$3" "$WORK/original"; sed -i "$4" "$3"
+  cp "$3" "$WORK/original"; sed -i.bak "$4" "$3"; rm -f "$3.bak"
   if cmp -s "$3" "$WORK/original"; then echo "FAIL $1 (the app was not broken)"; fail=$((fail + 1)); else step "$1" 1 "bridge: the model and the real code differ" $F run "$2"; fi
   cp "$WORK/original" "$3"
 }
@@ -79,7 +79,7 @@ broken "a view that hides unsaved rows" rows-shown-once src/main.ts 's/\.\.\.mod
 # Mistakes in the claims that must not pass.
 spec() { # spec <label> <exit> <text> <file> <sed script> <command...>
   local label="$1" code="$2" text="$3" file="$4" script="$5"; shift 5
-  cp "$file" "$WORK/original"; sed -i "$script" "$file"
+  cp "$file" "$WORK/original"; sed -i.bak "$script" "$file"; rm -f "$file.bak"
   if cmp -s "$file" "$WORK/original"; then echo "FAIL $label (nothing was edited)"; fail=$((fail + 1)); else step "$label" "$code" "$text" "$@"; fi
   cp "$WORK/original" "$file"
 }
@@ -111,11 +111,11 @@ c["invariants"].append("StoredOnce"); c["findings"] = [{"property": "StoredOnce"
 json.dump(c, open(sys.argv[1], "w"))
 PY
 step "a finding that no longer fails is said so" 1 "is listed as a finding and now holds" $F run note-saved-once
-sed -i 's/IF @ = 0 THEN 1 ELSE @/IF @ < 2 THEN @ + 1 ELSE @/' $T/Notes.tla
+sed -i.bak 's/IF @ = 0 THEN 1 ELSE @/IF @ < 2 THEN @ + 1 ELSE @/' $T/Notes.tla; rm -f $T/Notes.tla.bak
 step "a chart marks what breaks, whatever the words say" 1 "class s6 breaks" $F chart note-saved-once
 also "and tells the path" "another copy reaches the server. Now: Stored twice"
 also "under the promise's own sentence" "### Broken: A note is stored at most once"
-sed -i "/return 'Stored twice'/d" $T/chart.mjs; step "a break with no name is marked all the same" 1 "No name in any chart stands for the break itself" $F chart note-saved-once; also "where it can happen" "mayBreak"; git checkout -q $T/chart.mjs
+sed -i.bak "/return 'Stored twice'/d" $T/chart.mjs; rm -f $T/chart.mjs.bak; step "a break with no name is marked all the same" 1 "No name in any chart stands for the break itself" $F chart note-saved-once; also "where it can happen" "mayBreak"; git checkout -q $T/chart.mjs
 step "a finding is told with its steps" 1 "FINDING StoredOnce: a note is stored twice" $F verify note-saved-once
 git checkout -q "$S"
 

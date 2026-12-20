@@ -53,6 +53,7 @@ TEMPLATES=(
   "arc-3d overlay|bash arc-3d/tests/test-overlay.sh"
   "arc-feature-map app CLI|bash arc-feature-map/tests/test-app.sh"
   "arc-feature-map example, driven|bash arc-feature-map/tests/test-example.sh"
+  "arc-feature-map terminal example, driven|bash arc-feature-map/tests/test-tui.sh"
   "arc-formal-verification example, checked|bash arc-formal-verification/tests/test-example.sh"
   "arc-diagram renderer|bash arc-diagram/test/test-ci.sh"
   "arc-interaction and arc-3d together|bash arc-3d/tests/test-combine.sh"

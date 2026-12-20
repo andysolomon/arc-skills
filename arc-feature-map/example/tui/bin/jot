@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// Jot: notes in the terminal. The app that example/tui/ maps and drives. No dependencies.
+// Keeps the notes in JOT_FILE, else ~/.jot.json, and writes the file after every change.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+// Every key Jot answers, in each mode. scripts/inventory reads this table.
+const KEYS = {
+  list: { a: 'add', d: 'delete', Up: 'up', Down: 'down', q: 'quit', 'C-c': 'quit' },
+  add: { Enter: 'save', Escape: 'cancel', BSpace: 'erase' },
+  delete: { y: 'remove', n: 'keep', Escape: 'keep' },
+};
+
+if (!process.stdin.isTTY) { console.error('jot: run it in a terminal'); process.exit(2); }
+const file = process.env.JOT_FILE ?? join(homedir(), '.jot.json');
+const notes = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+const save = () => writeFileSync(file, `${JSON.stringify(notes, null, 2)}\n`);
+let mode = 'list', chosen = 0, draft = '', message = '';
+
+const actions = {
+  add() { mode = 'add'; draft = ''; },
+  delete() { if (notes.length === 0) message = 'Nothing to delete.'; else mode = 'delete'; },
+  up() { chosen = Math.max(0, chosen - 1); },
+  down() { chosen = Math.min(notes.length - 1, chosen + 1); },
+  quit() { process.stdout.write('\x1b[H\x1b[2JBye.\r\n'); process.exit(0); },
+  save() {
+    const text = draft.trim();
+    if (!text) { message = 'A note needs some text.'; return; }
+    notes.unshift(text); save();
+    mode = 'list'; chosen = 0; message = `Added "${text}".`;
+  },
+  cancel() { mode = 'list'; message = 'Nothing added.'; },
+  erase() { draft = draft.slice(0, -1); },
+  remove() {
+    const [gone] = notes.splice(chosen, 1); save();
+    chosen = Math.max(0, Math.min(chosen, notes.length - 1)); mode = 'list'; message = `Deleted "${gone}".`;
+  },
+  keep() { mode = 'list'; message = 'Kept it.'; },
+};
+
+function draw() {
+  const lines = [`Jot: ${notes.length} note${notes.length === 1 ? '' : 's'}`, ''];
+  if (notes.length === 0) lines.push('No notes yet. Press a to add one.');
+  notes.forEach((note, i) => lines.push(`${i === chosen ? '>' : ' '} ${note}`));
+  lines.push('');
+  if (mode === 'add') lines.push(`New note: ${draft}`);
+  else if (mode === 'delete') lines.push(`Delete "${notes[chosen]}"? y/n`);
+  else lines.push('a add  d delete  Up/Down choose  q quit');
+  if (message) lines.push(message);
+  process.stdout.write(`\x1b[H\x1b[2J${lines.join('\r\n')}`);
+}
+
+/** The keys in what the terminal sent: one read can hold several, or a whole pasted word. */
+function* keys(chunk) {
+  const named = { '\x1b[A': 'Up', '\x1bOA': 'Up', '\x1b[B': 'Down', '\x1bOB': 'Down' };
+  for (let i = 0; i < chunk.length;) {
+    const seq = Object.keys(named).find((s) => chunk.startsWith(s, i));
+    if (seq) { yield named[seq]; i += seq.length; continue; }
+    const c = chunk[i++];
+    yield { '\x1b': 'Escape', '\r': 'Enter', '\n': 'Enter', '\x7f': 'BSpace', '\b': 'BSpace', '\x03': 'C-c' }[c] ?? c;
+  }
+}
+
+function press(key) {
+  message = '';
+  const action = KEYS[mode][key];
+  if (action) actions[action]();
+  else if (mode === 'add' && key.length === 1 && key >= ' ') draft += key;
+}
+
+process.stdin.setRawMode(true);
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { for (const key of keys(chunk)) press(key); draw(); });
+draw();

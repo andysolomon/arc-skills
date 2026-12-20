@@ -139,7 +139,7 @@ step "nor is one started again" 3 "stopped for part of the time" app errors
 app stop > /dev/null
 
 # A window needs no display to be tested: Chromium draws a headed one to nowhere.
-sed -i "s/ports: \['web'\],/ports: ['web'], chromeArgs: ['--ozone-platform=headless'],/" $S/app.config.mjs
+sed -i.bak "s/ports: \['web'\],/ports: ['web'], chromeArgs: ['--ozone-platform=headless'],/" $S/app.config.mjs; rm -f $S/app.config.mjs.bak
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-none}"
 app start --headed > /dev/null
 step "headed is said" 0 "(headed Chromium" app open

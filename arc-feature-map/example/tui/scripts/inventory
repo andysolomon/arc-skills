@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+// Prints every key a user can press in Jot, one per line as "key <mode> <key>", from the KEYS table
+// in bin/jot. map.mjs check compares this list with the map. Run from the repository root.
+// It misses keys handled outside the table: the characters typed into a note.
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync('bin/jot', 'utf8');
+const table = /^const KEYS = \{\n([\s\S]*?)\n\};$/m.exec(source)?.[1];
+if (!table) { console.error('inventory: no KEYS table in bin/jot'); process.exit(1); }
+for (const [, mode, keys] of table.matchAll(/^\s+(\w+): \{(.*)\},$/gm)) {
+  for (const [, quoted, bare] of keys.matchAll(/(?:'([^']+)'|(\w+)):/g)) console.log(`key ${mode} ${quoted ?? bare}`);
+}
