@@ -17,7 +17,7 @@ import { prepareMermaid } from "../src/parser/mermaid.ts";
 
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
 const SEED = Number(process.env["FC_SEED"] ?? 20261219);
-const params = { numRuns: RUNS, seed: SEED };
+const params = { numRuns: RUNS, seed: SEED, includeErrorInReport: true };
 
 // ---------------------------------------------------------------- generators
 
