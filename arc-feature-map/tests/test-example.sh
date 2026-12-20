@@ -53,7 +53,7 @@ step "every path passed" 0 "--- 17 passed, 0 failed, 0 not run" $M report "$RUN"
 
 BROKEN="$($M start)"
 broken() { # broken <label> <path> <text in the failure> <file> <sed script>
-  cp "$4" "$WORK/original"; sed -i "$5" "$4"
+  cp "$4" "$WORK/original"; sed -i.bak "$5" "$4"; rm -f "$4.bak"
   if cmp -s "$4" "$WORK/original"; then echo "FAIL $1 (the app was not broken)"; fail=$((fail + 1)); else step "$1" 1 "$3" $M drive "$BROKEN" "$2"; fi
   cp "$WORK/original" "$4"
 }
@@ -63,7 +63,8 @@ broken "seen to fail: a save stored twice" notes-api/repeat@post 'at proof: app 
 broken "seen to fail: the failure is not explained" retry-note/not-saved@add-form 'at proof: app expect --text' src/main.ts "s/Couldn't save this note\./Error 500\./"
 step "a path that failed keeps its trace" 0 "app expect" bash -c "app trace open '$BROKEN/retry-note/not-saved@add-form/trace.zip' && app trace actions"
 step "a path that passed does not" 1 "" bash -c "find '$RUN' -name trace.zip | grep ."
-broken "seen to fail: an error nobody sees" add-note/save@add-button 'at proof: app errors: 1 went wrong in the page: page 1: uncaught: quiet' src/main.ts '$a setTimeout(() => { throw new Error("quiet"); }, 800);'
+broken "seen to fail: an error nobody sees" add-note/save@add-button 'at proof: app errors: 1 went wrong in the page: page 1: uncaught: quiet' src/main.ts '$a\
+setTimeout(() => { throw new Error("quiet"); }, 800);'
 cp src/main.ts "$WORK/original"; echo 'setTimeout(() => { throw new Error("quiet"); }, 300);' >> src/main.ts
 step "a path that does not look for errors passes and says there was one" 0 "1 error in the page that no check looked at" $M drive "$BROKEN" view-notes/newest-first@open-page
 step "and so does the report" 1 "1 error in the page, see errors.txt" $M report "$BROKEN" view-notes

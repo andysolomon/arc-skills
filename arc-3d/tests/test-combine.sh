@@ -49,10 +49,13 @@ step "both levels are in the package scripts" node -e '
 # The two edits arc-3d prints. Level 3's import stays.
 wire_entry() {
   grep -q 'kept your src/entry.ts' "$WORK/apply-3d.log"
-  sed -i 's|from "./main.ts"|from "./app.ts"|' src/entry.ts
+  sed -i.bak 's|from "./main.ts"|from "./app.ts"|' src/entry.ts
   if ! grep -q 'scene/scene.css' src/entry.ts; then
-    sed -i '/from "\.\/app.ts"/a import "./scene/scene.css"' src/entry.ts
+    sed -i.bak '/from "\.\/app.ts"/a\
+import "./scene/scene.css"
+' src/entry.ts
   fi
+  rm -f src/entry.ts.bak
   grep -q 'interaction.css' src/entry.ts
   grep -q 'from "./app.ts"' src/entry.ts
   grep -q 'scene/scene.css' src/entry.ts

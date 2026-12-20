@@ -83,7 +83,7 @@ malformed "a Lean break of the promise" 'changes shown_once itself: break the mo
 malformed "ignoring a file without a reason" '"ignores" must say why' R 'c["ignores"]["src/commands.ts"]=""'
 malformed "a file outside the repo" 'must be "spec" or a file in the repo' T 'c["breaks"][-1]["in"]="../../etc/hosts"'
 malformed "a finding on no property" 'which is not a property of the claim' T 'c["findings"]=[{"property":"Nope","says":"x"}]'
-example; sed -i 's/^theorem shown_once/  nonrec def twice (n : Nat) := n + n\n\ntheorem shown_once/' $R/Rows.lean; expect "an indented def tied to nothing" 2 "defines twice" $F check
+example; sed -i.bak 's/^theorem shown_once/  nonrec def twice (n : Nat) := n + n\n\ntheorem shown_once/' $R/Rows.lean; rm -f $R/Rows.lean.bak; expect "an indented def tied to nothing" 2 "defines twice" $F check
 example; echo '{' > "$T/claim.json"; expect "claim.json that is not JSON" 2 "claim.json:" $F check
 example; chmod -x "$T/bridge.mjs"; expect "a bridge that cannot run" 2 "bridge.mjs is not executable" $F check
 
@@ -93,10 +93,10 @@ stale() { # stale <label> <text> <command>
 }
 stale "code that changed" "src/main.ts changed since" "echo '// x' >> src/main.ts"
 stale "a file covered without an anchor" "src/model.ts changed since" "echo '// x' >> src/model.ts"
-stale "an anchor that moved away" "the anchor is in src/main.ts 0 times" "sed -i 's/const refresh = /const reload = /' src/main.ts"
+stale "an anchor that moved away" "the anchor is in src/main.ts 0 times" "sed -i.bak 's/const refresh = /const reload = /' src/main.ts && rm src/main.ts.bak"
 stale "an anchor in two places" "the anchor is in src/main.ts 2 times" "echo '// const refresh = (model: Model)' >> src/main.ts"
 stale "a covered file that is gone" "no such code file: cloudflare/worker.ts" "rm cloudflare/worker.ts"
-stale "a break that does not fit the spec" "is in spec 0 times" "sed -i 's/IF @ = 0 THEN 1 ELSE @/IF @ < 1 THEN 1 ELSE @/' $T/Notes.tla"
+stale "a break that does not fit the spec" "is in spec 0 times" "sed -i.bak 's/IF @ = 0 THEN 1 ELSE @/IF @ < 1 THEN 1 ELSE @/' $T/Notes.tla && rm $T/Notes.tla.bak"
 stale "a model that changed" "the claim itself changed" "echo '\\* x' >> $T/Notes.tla"
 stale "a bridge that changed" "the claim itself changed" "echo '// x' >> $T/bridge.mjs"
 stale "a claim never synced" "never synced" "rm $T/sync.json"
@@ -151,7 +151,7 @@ contract "differ 0 is not a disagreement" 2 "crashed" 'echo differ 0; exit 1'
 contract "a break no check notices" 1 "not caught: the remainder is dropped" 'echo compared 5' break
 contract "breaks are not tried on a claim that fails" 1 "SKIP    the breaks were not tried" 'echo differ 1; exit 1' break
 contract "a break that crashes the check is not caught" 2 "broke instead of failing" 'grep -q "total %" "$CODE_ROOT/src/split.mjs" && echo compared 5 && exit 0; exit 1' break
-small; printf 'import { parts } from "./parts.mjs";\nexport const split = parts;\n' > src/split.mjs.new; cp src/split.mjs src/parts.mjs; sed -i 's/export const split/export const parts/' src/parts.mjs; mv src/split.mjs.new src/split.mjs; python3 -c "$EDIT" $C/claim.json 'c["breaks"][0]["in"]="src/parts.mjs"; c["needs"]=["nothing"]'
+small; printf 'import { parts } from "./parts.mjs";\nexport const split = parts;\n' > src/split.mjs.new; cp src/split.mjs src/parts.mjs; sed -i.bak 's/export const split/export const parts/' src/parts.mjs; rm -f src/parts.mjs.bak; mv src/split.mjs.new src/split.mjs; python3 -c "$EDIT" $C/claim.json 'c["breaks"][0]["in"]="src/parts.mjs"; c["needs"]=["nothing"]'
 cp $C/claim.json "$WORK/claim.json"; python3 -c "$EDIT" $C/claim.json 'c["breaks"][0].update({"in":"src/split.mjs","find":"parts;","replace":"() => [];"})'
 expect "code it runs and does not cover" 1 "the bridge runs src/parts.mjs, and a change to it would not make the claim stale" $F run
 python3 -c "$EDIT" $C/claim.json 'c["covers"]=["src"]'; expect "a folder covers what is in it" 0 "PASS" $F run
@@ -168,11 +168,11 @@ expect "but its breaks are not tried" 1 "the claim is unfinished" $F break
 expect "and it cannot be synced" 2 "no break" $F sync split-adds-up
 small; python3 -c "$EDIT" $C/claim.json 'c["breaks"][0]["name"]=None; c["map"]=[None]'; expect "the tool failing is not a verdict" 2 "formal.mjs itself failed, so nothing was shown" $F check
 small; python3 -c "$EDIT" $C/claim.json 'c["timeout"]=1'; printf '#!/usr/bin/env bash\nsleep 30\n' > $C/check.mjs; expect "a check that hangs" 2 "did not finish in 1 s" $F run
-small; sed -i 's/total % n/total % (n + 0)/' src/split.mjs
+small; sed -i.bak 's/total % n/total % (n + 0)/' src/split.mjs; rm -f src/split.mjs.bak
 expect "code that moved on is stale and still run" 1 'break "the remainder is dropped": "find" is in src/split.mjs 0 times' $F check
 expect "run still runs it" 0 "320 cases" $F run
 expect "the break no longer fits" 2 "no longer fits the code" $F break
-small; sed -i 's/+ (i < total % n ? 1 : 0)/+ 0/' src/split.mjs; expect "a real regression fails" 1 "FAIL    differ" $F run
+small; sed -i.bak 's/+ (i < total % n ? 1 : 0)/+ 0/' src/split.mjs; rm -f src/split.mjs.bak; expect "a real regression fails" 1 "FAIL    differ" $F run
 # A command claim with a known finding: the program checks it apart, and the breaks still mean something.
 finding() { # finding [what the program says about same_size]
   small
@@ -191,7 +191,7 @@ if (differ.length) { console.log(`differ ${differ.length}\n${JSON.stringify(diff
 console.log(`compared ${compared}`);
 JS
   python3 -c "$EDIT" $C/claim.json 'c["properties"]=["adds_up","same_size"]; c["findings"]=[{"property":"same_size","says":"Some people pay a cent more than others."}]'
-  [ -n "${1:-}" ] && sed -i "s/^if (known.includes('same_size')) console.log.*/$1/" $C/check.mjs
+  [ -n "${1:-}" ] && sed -i.bak "s/^if (known.includes('same_size')) console.log.*/$1/" $C/check.mjs && rm $C/check.mjs.bak
   git add -A; git commit -qm finding
 }
 finding

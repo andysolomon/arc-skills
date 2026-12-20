@@ -50,7 +50,7 @@ step "the scene lint can fail (a hex colour in scene code)" bash -c '
   ! node scripts/check-scene.mjs'
 step "a Scene test can fail (a wrong screen text)" bash -c '
   cp test/scene.test.ts .scene.test.ts.bak; trap "mv .scene.test.ts.bak test/scene.test.ts" EXIT
-  sed -i "s/Loading the chart…\")/Loading the graph…\")/" test/scene.test.ts
+  sed -i.bak "s/Loading the chart…\")/Loading the graph…\")/" test/scene.test.ts; rm -f test/scene.test.ts.bak
   ! node test/scene.test.ts'
 step "vite build" npm run build
 step "three.js is its own chunk, loaded on demand" bash -c '
@@ -84,7 +84,7 @@ else
   # The browser test can fail too: point it at a page where the bar colour is wrong.
   step "the browser test can fail (a wrong --c1 in the test's copy of the tokens)" bash -c '
     cp src/tokens.css .tokens.css.bak; trap "mv .tokens.css.bak src/tokens.css" EXIT
-    sed -i "0,/--c1:#ff2e93/s//--c1:#00ff00/" src/tokens.css
+    perl -0pi -e "s/--c1:#ff2e93/--c1:#00ff00/" src/tokens.css
     ! env CHROME_PATH="$1" node test/scene.browser.mjs "$2"' _ "$browser" "http://127.0.0.1:$web_port"
 fi
 
