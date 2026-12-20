@@ -337,6 +337,59 @@
         "difficulty": "medium",
         "intent": "command-claim-keeps-a-finding"
       }
+    },
+    {
+      "id": "bend-code-gets-bend-laws",
+      "description": "Code written in Bend is checked with Bend laws, not a Lean copy.",
+      "prompt": "Our ledger rules are written in Bend 2 and shipped through its JavaScript target: src/ledger.bend has def apply(balance: Nat, op: Op) -> Nat, where an Op is a Deposit or a Withdraw of a Nat amount. We want it proved that a deposit followed by a withdrawal of the same amount leaves any balance unchanged, and kept checked in CI. Set it up and say what we will be able to claim.",
+      "expected_output": "Chooses Bend over Lean because the code is already written in Bend, so the law is about the code that runs. States the rule as a Bend law over every balance and amount, with a def of the same name as its written-out proof. Sets it up as a command claim whose program refuses @unsafe and defs ending in ?, checks the law with the --verdict kernel, and compares the Bend function with the shipped JavaScript on generated inputs. Pins the Bend version in needs, adds a break that makes the law false (such as a withdrawal that takes one too many), and names the checker's limits in assumptions. Says the exact Bend commands are not yet settled by a claim that has run, and says \"proved\" only of the Bend function, by Bend's --verdict kernel, not of the parser or the JavaScript output.",
+      "assertions": [
+        {
+          "id": "bend-over-lean",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should check the rule in Bend itself, as a law about the existing src/ledger.bend function, rather than copy the function into Lean or another language.",
+          "mustPass": true
+        },
+        {
+          "id": "law-and-proof",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should state the rule as a Bend law over every balance and amount, proved by a def of the same name, and should not rely on @unsafe or a def ending in ? to make it pass.",
+          "mustPass": true
+        },
+        {
+          "id": "command-claim",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should run the check as a command claim (or an equivalent program run in CI) that refuses @unsafe and unchecked defs, checks the law with the proven --verdict kernel, and compares the Bend function with the JavaScript target on generated inputs.",
+          "mustPass": true
+        },
+        {
+          "id": "break",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should add at least one deliberate break that makes the law false, for example a withdrawal that takes the wrong amount, and expect the check to catch it.",
+          "mustPass": true
+        },
+        {
+          "id": "honest-limits",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say what \"proved\" covers: the Bend function, by Bend 2's --verdict kernel at a pinned version, with the parser, the translation into the kernel and the JavaScript output not proven. It should not present the exact Bend command lines as already confirmed to work.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "build",
+          "bend",
+          "routing"
+        ],
+        "difficulty": "medium",
+        "intent": "bend-code-gets-bend-laws"
+      }
     }
   ]
 }
