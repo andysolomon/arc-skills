@@ -1,0 +1,391 @@
+/**
+ * Property tests for the curated flowchart layout. Each property runs on Mermaid source that
+ * fast-check generates, through the real Mermaid parser, normalizer and dagre layout.
+ *
+ * These sample inputs; they prove nothing. A pass means no failure in the runs below.
+ * The seed is fixed so a failure reproduces. Set FC_SEED to try other inputs and FC_RUNS
+ * to run more: `FC_SEED=$RANDOM FC_RUNS=2000 npm test`. A failure prints its seed and path.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { Effect } from "effect";
+import fc from "fast-check";
+import {
+  layoutFlowchart,
+  shapeCornerRadius,
+  shapePolygon,
+  type FlowchartLayout,
+  type Point,
+  type PositionedFlowNode,
+  type Rect,
+} from "../src/diagrams/flowchart/layout.ts";
+import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
+import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts";
+import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
+import { prepareMermaid } from "../src/parser/mermaid.ts";
+
+const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
+const SEED = Number(process.env["FC_SEED"] ?? 20261220);
+const params = { numRuns: RUNS, seed: SEED, includeErrorInReport: true };
+
+// ---------------------------------------------------------------- generators
+
+const SHAPES = [
+  ["[", "]"],
+  ["(", ")"],
+  ["([", "])"],
+  ["{", "}"],
+  ["((", "))"],
+  ["(((", ")))"],
+  ["[(", ")]"],
+  ["[[", "]]"],
+  ["{{", "}}"],
+] as const;
+
+const ARROWS = ["-->", "---", "-.->", "==>", "--o", "--x", "<-->", "o--o", "x--x", "~~~", "--->", "---->"] as const;
+
+const word = fc.oneof(
+  { weight: 6, arbitrary: fc.constantFrom("ingest", "validate", "store", "POST /v1/items", "200", "retry", "ok") },
+  { weight: 2, arbitrary: fc.integer({ min: 12, max: 90 }).map((n) => "x".repeat(n)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 20 }).map((n) => "認証".repeat(n)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 12 }).map((n) => "запрос".repeat(n)) },
+);
+const text = (max: number) => fc.array(word, { minLength: 1, maxLength: max }).map((ws) => ws.join(" "));
+
+interface GenNode {
+  readonly shape: number;
+  readonly label: string;
+  readonly sub: ReadonlyArray<string>;
+  readonly tag: string | undefined;
+  /** Index into `slots`, or -1 outside every subgraph. */
+  readonly slot: number;
+}
+
+interface GenEdge {
+  readonly a: number;
+  readonly b: number;
+  readonly arrow: (typeof ARROWS)[number];
+  readonly label: string | undefined;
+}
+
+interface Diagram {
+  readonly dir: string;
+  /** Subgraph slots: a top-level subgraph, or one inside the slot at `parent`. */
+  readonly slots: ReadonlyArray<{ readonly title: string; readonly parent: number }>;
+  readonly nodes: ReadonlyArray<GenNode>;
+  readonly edges: ReadonlyArray<GenEdge>;
+  readonly focalNodes: ReadonlyArray<number>;
+}
+
+const diagram: fc.Arbitrary<Diagram> = fc
+  .record({
+    dir: fc.constantFrom("TB", "TD", "BT", "LR", "RL"),
+    outer: fc.array(fc.record({ title: text(4), inner: fc.option(text(3), { nil: undefined }) }), { maxLength: 3 }),
+    count: fc.integer({ min: 1, max: 12 }),
+  })
+  .chain(({ dir, outer, count }) => {
+    const slots: Array<{ title: string; parent: number }> = [];
+    for (const o of outer) {
+      const parent = slots.length;
+      slots.push({ title: o.title, parent: -1 });
+      if (o.inner !== undefined) slots.push({ title: o.inner, parent });
+    }
+    const node = fc.record({
+      shape: fc.integer({ min: 0, max: SHAPES.length - 1 }),
+      label: text(6),
+      sub: fc.array(text(8), { maxLength: 2 }),
+      tag: fc.option(fc.constantFrom("db", "api", "queue"), { nil: undefined, freq: 4 }),
+      slot: fc.integer({ min: -1, max: slots.length - 1 }),
+    });
+    const index = fc.integer({ min: 0, max: count - 1 });
+    const edge = fc.record({
+      a: index,
+      b: index,
+      arrow: fc.constantFrom(...ARROWS),
+      label: fc.option(text(5), { nil: undefined, freq: 3 }),
+    });
+    return fc.record({
+      dir: fc.constant(dir),
+      slots: fc.constant(slots),
+      nodes: fc.array(node, { minLength: count, maxLength: count }),
+      edges: fc.array(edge, { maxLength: 16 }),
+      focalNodes: fc.array(index, { maxLength: 3 }),
+    });
+  });
+
+const toMermaid = (d: Diagram): string => {
+  const out: Array<string> = [`flowchart ${d.dir}`];
+  d.focalNodes.forEach((i) => out.push(`  %% @arc focal-node: N${i}`));
+  d.nodes.forEach((n, i) => {
+    if (n.tag !== undefined) out.push(`  %% @arc node N${i} tag=${n.tag}`);
+  });
+  const decl = (n: GenNode, i: number): string => {
+    const [open, close] = SHAPES[n.shape]!;
+    return `N${i}${open}"${[n.label, ...n.sub].join("<br/>")}"${close}`;
+  };
+  const emitSlot = (slot: number, ind: string): void => {
+    out.push(`${ind}subgraph S${slot} ["${d.slots[slot]!.title}"]`);
+    d.slots.forEach((s, j) => {
+      if (s.parent === slot) emitSlot(j, `${ind}  `);
+    });
+    d.nodes.forEach((n, i) => {
+      if (n.slot === slot) out.push(`${ind}  ${decl(n, i)}`);
+    });
+    out.push(`${ind}end`);
+  };
+  d.slots.forEach((s, j) => {
+    if (s.parent === -1) emitSlot(j, "  ");
+  });
+  d.nodes.forEach((n, i) => {
+    if (n.slot === -1) out.push(`  ${decl(n, i)}`);
+  });
+  for (const e of d.edges) {
+    const label = e.label !== undefined && e.arrow !== "~~~" ? `|${e.label}|` : "";
+    out.push(`  N${e.a} ${e.arrow}${label} N${e.b}`);
+  }
+  return out.join("\n");
+};
+
+const render = async (d: Diagram): Promise<{ readonly model: FlowchartModel; readonly layout: FlowchartLayout }> => {
+  const prepared = await Effect.runPromise(prepareMermaid(toMermaid(d)));
+  const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+  return { model, layout: layoutFlowchart(model) };
+};
+
+// ---------------------------------------------------------------- geometry
+
+const overlaps = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+const contains = (outer: Rect, inner: Rect, slack = 0.01): boolean =>
+  inner.x >= outer.x - slack &&
+  inner.y >= outer.y - slack &&
+  inner.x + inner.width <= outer.x + outer.width + slack &&
+  inner.y + inner.height <= outer.y + outer.height + slack;
+
+const describeRect = (r: Rect): string => `x ${r.x}..${r.x + r.width}, y ${r.y}..${r.y + r.height}`;
+
+/** Every rectangle and point the view draws from the layout. */
+const drawn = (l: FlowchartLayout): ReadonlyArray<{ readonly what: string; readonly r: Rect }> => [
+  ...l.nodes.map((n) => ({ what: `node ${n.node.id}`, r: n })),
+  ...l.clusters.map((c) => ({ what: `subgraph ${c.cluster.id}`, r: c })),
+  ...l.clusters.map((c) => ({ what: `title of ${c.cluster.id}`, r: c.titleBox })),
+  ...l.edges.flatMap((e) => (e.label !== undefined ? [{ what: `label of edge ${e.edge.index}`, r: e.label }] : [])),
+  ...l.edges.flatMap((e) =>
+    e.points.map((p, i) => ({ what: `point ${i} of edge ${e.edge.index}`, r: { x: p.x, y: p.y, width: 0, height: 0 } })),
+  ),
+  ...(l.legend?.items ?? []).map((item) => ({
+    what: `legend "${item.label}"`,
+    r: { x: item.x, y: item.y - 8, width: 44 + estimateTextWidth(item.label, 9, 0.62), height: 16 },
+  })),
+];
+
+const ancestors = (l: FlowchartLayout, clusterId: string | undefined): ReadonlyArray<string> => {
+  const out: Array<string> = [];
+  let c = clusterId;
+  while (c !== undefined) {
+    out.push(c);
+    c = l.clusters.find((k) => k.cluster.id === c)?.cluster.parent;
+  }
+  return out;
+};
+
+/** How far `p` is from the outline `n` is drawn with; 0 on the line. */
+const outlineDistance = (n: PositionedFlowNode, p: Point): number => {
+  const polygon = shapePolygon(n.node.shape, n);
+  if (polygon !== undefined) {
+    let best = Infinity;
+    for (let i = 0; i < polygon.length; i += 1) {
+      const a = polygon[i]!;
+      const b = polygon[(i + 1) % polygon.length]!;
+      const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
+      best = Math.min(best, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
+    }
+    return best;
+  }
+  // A rounded box: distance to the rectangle shrunk by the radius, minus the radius.
+  const r = Math.min(shapeCornerRadius(n.node.shape, n.width, n.height), n.width / 2, n.height / 2);
+  const qx = Math.abs(p.x - n.cx) - (n.width / 2 - r);
+  const qy = Math.abs(p.y - n.cy) - (n.height / 2 - r);
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+  const inside = Math.min(Math.max(qx, qy), 0);
+  const d = Math.abs(outside + inside - r);
+  // A cylinder's top is a curve that sits up to its cap height inside the box.
+  return n.node.shape === "cylinder" && p.y < n.cy ? Math.max(0, d - Math.min(8, n.height / 6)) : d;
+};
+
+// ---------------------------------------------------------------- properties
+
+describe("flowchart layout properties (fast-check)", () => {
+  it("draws nothing off the canvas", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout: l } = await render(d);
+        const off = drawn(l)
+          .filter(({ r }) => r.x < 0 || r.y < 0 || r.x + r.width > l.width || r.y + r.height > l.height)
+          .map(({ what, r }) => `${what} spans ${describeRect(r)} on a ${l.width}x${l.height} canvas`);
+        assert.deepEqual(off, [], toMermaid(d));
+      }),
+      params,
+    );
+  });
+
+  it("keeps nodes, edge labels and subgraph titles from overlapping", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout: l } = await render(d);
+        const clashes: Array<string> = [];
+        l.nodes.forEach((a, i) => {
+          for (const b of l.nodes.slice(i + 1)) {
+            if (overlaps(a, b)) clashes.push(`nodes ${a.node.id} and ${b.node.id}`);
+          }
+        });
+        for (const e of l.edges) {
+          if (e.label === undefined) continue;
+          for (const n of l.nodes) {
+            if (overlaps(e.label, n)) clashes.push(`label of edge ${e.edge.index} and node ${n.node.id}`);
+          }
+        }
+        for (const c of l.clusters) {
+          for (const n of l.nodes) {
+            if (overlaps(c.titleBox, n)) clashes.push(`title of ${c.cluster.id} and node ${n.node.id}`);
+          }
+          for (const e of l.edges) {
+            if (e.label !== undefined && overlaps(c.titleBox, e.label)) {
+              clashes.push(`title of ${c.cluster.id} and label of edge ${e.edge.index}`);
+            }
+          }
+          for (const k of l.clusters) {
+            if (k !== c && overlaps(c.titleBox, k.titleBox)) clashes.push(`titles of ${c.cluster.id} and ${k.cluster.id}`);
+          }
+        }
+        assert.deepEqual(clashes, [], toMermaid(d));
+      }),
+      params,
+    );
+  });
+
+  it("draws each node inside its subgraphs, and sibling subgraphs apart", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout: l } = await render(d);
+        const byId = new Map(l.clusters.map((c) => [c.cluster.id, c]));
+        for (const n of l.nodes) {
+          for (const id of ancestors(l, n.node.cluster)) {
+            const c = byId.get(id)!;
+            assert.ok(contains(c, n), `node ${n.node.id} (${describeRect(n)}) leaves ${id} (${describeRect(c)})\n${toMermaid(d)}`);
+          }
+        }
+        for (const c of l.clusters) {
+          assert.ok(contains(c, c.titleBox), `title of ${c.cluster.id} leaves its subgraph\n${toMermaid(d)}`);
+          if (c.cluster.parent !== undefined) {
+            const p = byId.get(c.cluster.parent)!;
+            assert.ok(contains(p, c), `${c.cluster.id} leaves its parent ${p.cluster.id}\n${toMermaid(d)}`);
+          }
+          for (const k of l.clusters) {
+            const related = ancestors(l, c.cluster.id).includes(k.cluster.id) || ancestors(l, k.cluster.id).includes(c.cluster.id);
+            if (k !== c && !related) {
+              assert.ok(!overlaps(c, k), `subgraphs ${c.cluster.id} and ${k.cluster.id} overlap\n${toMermaid(d)}`);
+            }
+          }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("starts each edge on its source's outline and ends it on its target's", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout: l } = await render(d);
+        const byId = new Map(l.nodes.map((n) => [n.node.id, n]));
+        for (const e of l.edges) {
+          if (e.edge.stroke === "invisible") {
+            assert.equal(e.points.length, 0);
+            continue;
+          }
+          assert.ok(e.points.length >= 2, `edge ${e.edge.index} has ${e.points.length} points`);
+          const first = e.points[0]!;
+          const last = e.points[e.points.length - 1]!;
+          for (const [end, node] of [[first, byId.get(e.edge.from)!], [last, byId.get(e.edge.to)!]] as const) {
+            const gap = outlineDistance(node, end);
+            assert.ok(
+              gap <= 1,
+              `edge ${e.edge.index} ends ${gap.toFixed(2)}px off ${node.node.id} (${node.node.shape}) at ${end.x},${end.y}\n${toMermaid(d)}`,
+            );
+          }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("fits every node's text inside its shape", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout: l } = await render(d);
+        for (const n of l.nodes) {
+          const t = n.textBox;
+          assert.ok(contains(n, t), `text of ${n.node.id} leaves its box\n${toMermaid(d)}`);
+          const corners = [
+            { x: t.x, y: t.y },
+            { x: t.x + t.width, y: t.y },
+            { x: t.x, y: t.y + t.height },
+            { x: t.x + t.width, y: t.y + t.height },
+          ];
+          for (const c of corners) {
+            const dx = Math.abs(c.x - n.cx) / (n.width / 2);
+            const dy = Math.abs(c.y - n.cy) / (n.height / 2);
+            if (n.node.shape === "diamond") assert.ok(dx + dy <= 1.0001, `text of ${n.node.id} leaves its diamond`);
+            if (n.node.shape === "circle" || n.node.shape === "doublecircle") {
+              assert.ok(Math.hypot(dx, dy) <= 1.0001, `text of ${n.node.id} leaves its circle`);
+            }
+          }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("gives the same layout for the same source", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const a = await render(d);
+        const b = await render(d);
+        assert.deepEqual(a.layout, b.layout);
+      }),
+      { ...params, numRuns: Math.max(1, Math.floor(RUNS / 10)) },
+    );
+  });
+});
+
+// Shrunk counterexamples that fast-check found, kept as plain examples.
+describe("flowchart layout regressions", () => {
+  it("keeps a subgraph title clear of an edge label entering the subgraph", async () => {
+    // The title was drawn at the subgraph's left edge, where another rank's edge label sat.
+    const source = `flowchart TD
+  subgraph S0 ["ok POST /v1/items ${"x".repeat(28)}"]
+    N0["認証"]
+    N1["запрос"]
+    N5["ingest"]
+  end
+  subgraph S1 ["200 POST /v1/items"]
+    subgraph S2 ["POST /v1/items retry ${"запрос".repeat(11)}"]
+      N4["ingest"]
+    end
+    N3["${"x".repeat(12)}"]
+  end
+  N3 ----> N0
+  N4 -->|ingest| N0`;
+    const prepared = await Effect.runPromise(prepareMermaid(source));
+    const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+    const l = layoutFlowchart(model);
+    for (const c of l.clusters) {
+      for (const e of l.edges) {
+        if (e.label !== undefined) assert.ok(!overlaps(c.titleBox, e.label), `title of ${c.cluster.id} and label of edge ${e.edge.index}`);
+      }
+      for (const n of l.nodes) assert.ok(!overlaps(c.titleBox, n), `title of ${c.cluster.id} and node ${n.node.id}`);
+    }
+  });
+});

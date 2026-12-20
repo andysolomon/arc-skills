@@ -9,7 +9,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
 
 [x] 1 Groundwork: dagre dep, shared/ extract, engine union, neutral HTML, claim re-sync
 [x] 2 Model + normalize + @arc flowchart annotations + fallback triggers
-[ ] 3 Layout + flowchart property tests
+[x] 3 Layout + flowchart property tests
 [ ] 4 View + registry entry (flowcharts go curated)
 [ ] 5 draw.io export with real shapes, containers, attached edges
 [ ] 6 Formal claim, evals, docs, examples, README diagram
@@ -38,3 +38,16 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
               unless forced. The model's `warnings` list what was dropped.
             - test/flowchart-normalize.test.ts: 9 tests. The suite is 43/43. Claim re-verified
               and synced (annotations.ts changed).
+
+2026-12-20  Phase 3 done.
+            - flowchart/layout.ts: dagre with node sizes that fit text inside each shape's
+              outline, an invisible title node per subgraph joined to every member, edges
+              re-clipped to the drawn outline (rounded box, polygon, cylinder top), a canvas
+              sized from every element, and a legend that wraps.
+            - Subgraph titles are drawn at the title node itself, not at the subgraph's left
+              edge. fast-check found an edge label in that spot; it is kept as a regression.
+            - Legend primitives stayed apart from sequence's: only the row placement is shared,
+              and that is a few lines.
+            - Sublabels keep <br/> as line breaks (normalizer change).
+            - test/flowchart-properties.test.ts: 6 properties at 1000 runs (13 s). Also passed
+              at 2000 runs on seeds 11, 4242, 90210 and 777. The suite is 50/50.

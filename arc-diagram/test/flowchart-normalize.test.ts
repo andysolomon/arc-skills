@@ -82,7 +82,7 @@ describe("flowchart normalizer", () => {
       B["Fish <b>&amp;</b> chips"]
       A --> B`);
     assert.equal(node(model, "A").label, "arc-planning-work");
-    assert.equal(node(model, "A").sublabel, "plan an existing item · docs/ plan + progress files");
+    assert.equal(node(model, "A").sublabel, "plan an existing item\ndocs/ plan + progress files");
     assert.equal(node(model, "B").label, "Fish & chips");
     assert.equal(node(model, "B").sublabel, undefined);
   });

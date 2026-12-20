@@ -121,7 +121,7 @@ const splitLabel = (raw: string, fallback: string) => {
   const lines = labelLines(raw);
   return {
     label: lines[0] ?? fallback,
-    sublabel: lines.length > 1 ? lines.slice(1).join(" · ") : undefined,
+    sublabel: lines.length > 1 ? lines.slice(1).join("\n") : undefined,
   };
 };
 

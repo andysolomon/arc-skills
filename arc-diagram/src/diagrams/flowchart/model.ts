@@ -29,7 +29,7 @@ export type FlowStroke = typeof FlowStrokeSchema.Type;
 export interface FlowNode {
   readonly id: string;
   readonly label: string;
-  /** Lines after the first `<br/>`, joined with ` · `, drawn smaller under the label. */
+  /** Lines after the first `<br/>`, joined with newlines, drawn smaller under the label. */
   readonly sublabel?: string | undefined;
   readonly shape: FlowShape;
   readonly role: ActorRole;
