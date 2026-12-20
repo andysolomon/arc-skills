@@ -1,6 +1,6 @@
 ---
 name: formal-notes
-description: Checks the Notes app's formal claims - that a note is stored once and never lost whatever the network does (TLA+), and that the list shows every note once at any size (Lean) - against the real code. Use after a change to update, the commands, the Worker or the list, when a claim is stale, or before promising that notes can't be lost or doubled.
+description: Checks the Notes app's formal claims against the real code. With TLA+, that a note is stored once and never lost whatever the network does. With Lean, that the list shows every note once at any size. Use after a change to update, the commands, the Worker or the list, when a claim is stale, or before promising that notes can't be lost or doubled.
 ---
 
 # Formal claims of Notes

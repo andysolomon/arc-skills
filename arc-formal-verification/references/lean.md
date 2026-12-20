@@ -4,9 +4,9 @@ The tool runs Lean 4.36.0 alone: no Mathlib, no build system, one file. `List`, 
 
 ## Write it
 
-1. Copy the function's shape. Same branches, same order, same edge cases. Where the code uses floats, dates or overflow, the model must too, or `assumptions` must say why it doesn't matter. JavaScript numbers are not `Nat`: an integer claim holds up to 2^53, and `Int32` work wraps.
+1. Copy the function's shape. Same branches, same order, same edge cases. Where the code uses floats, dates or overflow, the model must too, or `assumptions` must say why it doesn't matter. JavaScript numbers are not `Nat`. An integer claim holds up to 2^53, and `Int32` work wraps.
 2. State the theorem about what the user relies on, before proving anything. "The parts add up to the total", "no row twice and none hidden", "decode (encode x) = x". Not "it equals this other definition of itself".
-3. Check the statement with `reaches`: an example with values that meet every hypothesis and has an interesting result. A hypothesis that nothing meets proves everything.
+3. Check the statement with `reaches`, an example with values that meet every hypothesis and has an interesting result. A hypothesis that nothing meets proves everything.
 4. Try it on values before proving: `#eval` in a scratch copy, or `example : ... := by decide`. A false statement is cheaper to find than to fail to prove.
 5. Prove it: unfold, case split, `simp`, `omega`, `induction`. Small lemmas above the theorem. If a proof will not go through, look for an input that breaks the statement first.
 
@@ -14,7 +14,7 @@ The tool runs Lean 4.36.0 alone: no Mathlib, no build system, one file. `List`, 
 
 ## What the tool refuses
 
-`sorry`, `admit`, `axiom`, `unsafe`, `opaque`, `implemented_by`, `extern`, `csimp`, `#eval`, `#exit`, macros, elaborators, `import Lean`, and any theorem that rests on more than `propext`, `Classical.choice` and `Quot.sound`. So `native_decide` and `bv_decide` are out: they trust the compiler.
+`sorry`, `admit`, `axiom`, `unsafe`, `opaque`, `implemented_by`, `extern`, `csimp`, `#eval`, `#exit`, macros, elaborators, `import Lean`, and any theorem that rests on more than `propext`, `Classical.choice` and `Quot.sound`. So `native_decide` and `bv_decide` are out, since they trust the compiler.
 
 It prints each theorem's statement as Lean read it. Compare it with the promise, word by word. The usual faults are a hypothesis too many, and a theorem about a helper instead of what users get.
 
@@ -22,7 +22,7 @@ It prints each theorem's statement as Lean read it. Compare it with the promise,
 
 The proof is about the Lean functions. The bridge is what ties it to the code, by running both:
 
-1. Make inputs: every small one (all lists of up to three from four ids, say), then a few hundred random longer ones from a fixed seed, then the awkward ones: empty, one, duplicates if the code can get them, the largest.
+1. Make inputs: every small one, such as all lists of up to three from four ids, then a few hundred random longer ones from a fixed seed, then the awkward ones: empty, one, duplicates if the code can get them, the largest.
 2. Pipe them to `"$LEAN" --run "$SPEC"`, one line each. Check that it answered every line.
 3. Call the real function, or the real screen that uses it, and compare in full.
 

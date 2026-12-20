@@ -40,7 +40,7 @@ Runs with the repo as its working directory and these variables:
 
 | Variable | Holds |
 |---|---|
-| `CODE_ROOT` | the code to run. Use this, never a path of your own: for a break it is a copy with the break in it |
+| `CODE_ROOT` | the code to run. Use this, never a path of your own. For a break it is a copy with the break in it |
 | `CLAIM_DIR`, `SPEC` | the claim's folder, and its spec |
 | `EDGES` | TLA+: a file with every step in the state graph, one JSON per line: `{ "action", "from", "to" }`. A set is `{ "set": [...] }`, a sequence is an array, a record or a function is an object, and a model value is its name |
 | `WALKS` | TLA+: paths from a first state that together take every step, one JSON list per line. The numbers are line numbers in `EDGES`, from 0 |
@@ -55,7 +55,7 @@ A `command` claim's program has the same contract. For a verifier that reads the
 
 A `command` claim records a known bug as a property in `findings`. The program checks each property in `$FINDINGS` apart from the rest. It prints `finding <property>` and then the smallest case that breaks it, or `holds <property>` once it no longer breaks. Neither counts toward `differ` or the exit code. The other properties fail the run as before, so the breaks still show something while the bug is there. A program that says nothing about a property in `$FINDINGS` is an error.
 
-Pack the state and the code's data into one comparable form and compare all of it, including what the code must not touch. Count the calls it starts (requests, writes, timers) as part of the result.
+Pack the state and the code's data into one comparable form and compare all of it, including what the code must not touch. Count the calls it starts, such as requests, writes and timers, as part of the result.
 
 ## Breaks
 
