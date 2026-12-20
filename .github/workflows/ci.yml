@@ -54,6 +54,8 @@ jobs:
             test: arc-feature-map/tests/test-example.sh
           - name: arc-formal-verification example, checked
             test: arc-formal-verification/tests/test-example.sh
+          - name: arc-diagram renderer
+            test: arc-diagram/test/test-ci.sh
           - name: arc-interaction and arc-3d together
             test: arc-3d/tests/test-combine.sh
     steps:

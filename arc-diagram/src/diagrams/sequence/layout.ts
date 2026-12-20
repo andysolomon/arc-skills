@@ -484,9 +484,11 @@ export const layoutSequenceDiagram = (
             const x1 = anchorEdgeX(stmt.from, goingRight);
             const x2 = anchorEdgeX(stmt.to, !goingRight);
             const labelCenter = findCleanLabelCenter(fromIdx, toIdx, maskWidth);
-            const maskX = round4(labelCenter - maskWidth / 2);
+            // A label wider than the space left of its center is pushed right, never off the canvas.
+            const centeredMaskX = round4(labelCenter - maskWidth / 2);
+            const maskX = Math.max(16, centeredMaskX);
             const maskY = round4(y - maskHeight - 4);
-            const labelX = labelCenter;
+            const labelX = maskX === centeredMaskX ? labelCenter : maskX + maskWidth / 2;
             const labelY = round4(maskY + (uppercase ? 10 : 13));
 
             messages.push({
@@ -515,6 +517,8 @@ export const layoutSequenceDiagram = (
               maskHeight,
             });
 
+            canvasWidth = Math.max(canvasWidth, snap4(maskX + maskWidth + sideMargin));
+
             if (stmt.activation === "deactivate") {
               popActivation(stmt.from, y + 4);
             }
@@ -539,9 +543,9 @@ export const layoutSequenceDiagram = (
             const minCx = Math.min(...pActors.map((a) => a.cx));
             const maxCx = Math.max(...pActors.map((a) => a.cx));
             const spanW = Math.max(noteW, snap4(maxCx - minCx + 96));
-            noteX = round4((minCx + maxCx) / 2 - spanW / 2);
+            noteX = Math.max(16, round4((minCx + maxCx) / 2 - spanW / 2));
             notes.push({
-              x: Math.max(16, noteX),
+              x: noteX,
               y: y - 16,
               width: spanW,
               height: noteH,
@@ -569,6 +573,7 @@ export const layoutSequenceDiagram = (
               height: noteH,
               lines,
             });
+            canvasWidth = Math.max(canvasWidth, snap4(noteX + noteW + sideMargin));
           }
 
           y = snap4(y + noteH + 20);

@@ -1,0 +1,92 @@
+{
+  "kind": "command",
+  "promise": "Every message label, note, fragment, group box, activation bar and actor in a curated sequence diagram is drawn inside the canvas.",
+  "harm": "Text is cut off in the SVG, PNG and drawio files people share, such as the end of a long label or a URL in a note.",
+  "run": [
+    "./check.ts"
+  ],
+  "bounds": "Testing, not proof: 1,000 diagrams generated from a fixed seed, plus 3 kept counterexamples. Each has one to six participants, group boxes with random bounds, long unbroken words, CJK and Cyrillic text, notes on every side, fragments two levels deep, activations and every arrow type, run through the real Mermaid parser, normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
+    "Fragments nest at most two levels deep: normalize.ts hands deeper ones to plain Mermaid on purpose, so the generator stays within that.",
+    "Text is as wide as estimateTextWidth says. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "Diagrams that fall back to plain Mermaid rendering: other diagram types, deeper nesting, and create or destroy of participants.",
+    "The legend strip, whose items are placed by x only.",
+    "Text drawn wider than its estimate in a real font, and the drawio page size.",
+    "Inputs the generator can't make, such as right-to-left text or a <br> in a note."
+  ],
+  "map": [
+    {
+      "model": "message labels",
+      "code": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "anchor": "const centeredMaskX = round4(labelCenter - maskWidth / 2);"
+    },
+    {
+      "model": "notes over participants",
+      "code": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "anchor": "noteX = Math.max(16, round4((minCx + maxCx) / 2 - spanW / 2));"
+    },
+    {
+      "model": "notes on the left",
+      "code": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "anchor": "noteX = Math.max(16, round4(anchor.cx - noteW - 16));"
+    },
+    {
+      "model": "group boxes",
+      "code": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "anchor": "canvasWidth = Math.max(canvasWidth, snap4(x + width + 24));"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/sequence",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/properties.test.ts",
+    "arc-diagram/package-lock.json"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "the canvas is not grown for message labels",
+      "in": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "find": "            canvasWidth = Math.max(canvasWidth, snap4(maskX + maskWidth + sideMargin));\n\n            if (stmt.activation",
+      "replace": "            if (stmt.activation",
+      "fails": "run"
+    },
+    {
+      "name": "a wide label is not pushed right of the left edge",
+      "in": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "find": "const maskX = Math.max(16, centeredMaskX);",
+      "replace": "const maskX = centeredMaskX;",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is grown from a note's unclamped x",
+      "in": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "find": "noteX = Math.max(16, round4((minCx + maxCx) / 2 - spanW / 2));\n            notes.push({\n              x: noteX,",
+      "replace": "noteX = round4((minCx + maxCx) / 2 - spanW / 2);\n            notes.push({\n              x: Math.max(16, noteX),",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not grown for notes on the left",
+      "in": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "find": "            canvasWidth = Math.max(canvasWidth, snap4(noteX + noteW + sideMargin));\n          }\n\n          y = snap4(y + noteH + 20);",
+      "replace": "          }\n\n          y = snap4(y + noteH + 20);",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not grown for group boxes",
+      "in": "arc-diagram/src/diagrams/sequence/layout.ts",
+      "find": "canvasWidth = Math.max(canvasWidth, snap4(x + width + 24));",
+      "replace": "",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and the names of actor roles; the layout reads no value from it"
+  }
+}
