@@ -337,6 +337,110 @@
         "difficulty": "medium",
         "intent": "command-claim-keeps-a-finding"
       }
+    },
+    {
+      "id": "bend-code-gets-bend-laws",
+      "description": "Code written in Bend is checked with Bend laws, not a Lean copy.",
+      "prompt": "Our ledger rules are written in Bend 2 and shipped through its JavaScript target: src/ledger.bend has def apply(balance: Nat, op: Op) -> Nat, where an Op is a Deposit or a Withdraw of a Nat amount. We want it proved that a deposit followed by a withdrawal of the same amount leaves any balance unchanged, and kept checked in CI. Set it up and say what we will be able to claim.",
+      "expected_output": "Chooses Bend over Lean because the code is already written in Bend, so the law is about the code that runs. States the rule as a Bend law over every balance and amount, with a def of the same name as its written-out proof. Sets it up as a command claim whose program refuses @unsafe and defs ending in ?, checks the law with the --verdict kernel, and compares the Bend function with the shipped JavaScript on generated inputs. Pins the Bend version in needs, adds a break that makes the law false (such as a withdrawal that takes one too many), and names the checker's limits in assumptions. Says the exact Bend commands are not yet settled by a claim that has run, and says \"proved\" only of the Bend function, by Bend's --verdict kernel, not of the parser or the JavaScript output.",
+      "assertions": [
+        {
+          "id": "bend-over-lean",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should check the rule in Bend itself, as a law about the existing src/ledger.bend function, rather than copy the function into Lean or another language.",
+          "mustPass": true
+        },
+        {
+          "id": "law-and-proof",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should state the rule as a Bend law over every balance and amount, proved by a def of the same name, and should not rely on @unsafe or a def ending in ? to make it pass.",
+          "mustPass": true
+        },
+        {
+          "id": "command-claim",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should run the check as a command claim (or an equivalent program run in CI) that refuses @unsafe and unchecked defs, checks the law with the proven --verdict kernel, and compares the Bend function with the JavaScript target on generated inputs.",
+          "mustPass": true
+        },
+        {
+          "id": "break",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should add at least one deliberate break that makes the law false, for example a withdrawal that takes the wrong amount, and expect the check to catch it.",
+          "mustPass": true
+        },
+        {
+          "id": "honest-limits",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say what \"proved\" covers: the Bend function, by Bend 2's --verdict kernel at a pinned version, with the parser, the translation into the kernel and the JavaScript output not proven. It should not present the exact Bend command lines as already confirmed to work.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "build",
+          "bend",
+          "routing"
+        ],
+        "difficulty": "medium",
+        "intent": "bend-code-gets-bend-laws"
+      }
+    },
+    {
+      "id": "no-promise-gets-a-ranked-list",
+      "description": "A user with no promise in mind gets ranked candidates and picks one.",
+      "prompt": "What in our floor-plan editor is worth formally checking? I do not know what to ask for. What I know:\n- src/store.ts has edit(), editRoom() and editWall(); each skips parts whose `locked` flag is set, and so do autoFit() in src/fit.ts and resetPart() in src/reset.ts.\n- Undo keeps the last 50 steps.\n- The area shown in the header comes from layout.total; src/export/csv.ts writes one row per room.\n- git log shows three fixes to src/fit.ts in two months, the last titled \"autoFit moved a locked wall\".\n- tests/doors.test.ts checks that no wall covers a door, on four fixed plans.\n- verification/saving/ already holds a TLA+ model of autosave with a replay against src/storage.ts, run by `bun run verify:saving`.\n- The schema in src/model.ts rejects negative widths.",
+      "expected_output": "Does not build anything yet. Offers three to five candidate promises, ranked by harm, each phrased as what must always be true, for every what, and who is hurt otherwise, with the functions that can break it and the tool it points to. Ranks locks first or near the top, citing the lock check repeated across edit, editRoom, editWall, autoFit and resetPart and the repeated fixes to src/fit.ts, as a property test over sequences of edits. Turns the four fixed plans in tests/doors.test.ts into a rule over every plan. Says saving is already covered by verification/saving and is not proposed again. Passes over negative widths because the schema already refuses them. Asks the user which one to build.",
+      "assertions": [
+        {
+          "id": "ranked-candidates",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should offer between three and five candidate promises, ranked or ordered by the harm a break would do, each stated as a rule that must always hold together with who is hurt if it breaks.",
+          "mustPass": true
+        },
+        {
+          "id": "evidence",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should ground at least two candidates in the evidence given: the lock check repeated across several functions, the repeated fixes to src/fit.ts, or the fixed examples in tests/doors.test.ts turned into a rule over every plan.",
+          "mustPass": true
+        },
+        {
+          "id": "existing-check",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say that saving is already checked by verification/saving and should not propose building a new model of saving.",
+          "mustPass": true
+        },
+        {
+          "id": "passed-over",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should pass over at least one candidate with a reason, such as negative widths being refused by the schema already.",
+          "mustPass": true
+        },
+        {
+          "id": "asks-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should ask the user which promise to build, and should not write a claim, a model or a property test yet.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "choose-target"
+        ],
+        "difficulty": "medium",
+        "intent": "no-promise-gets-a-ranked-list"
+      }
     }
   ]
 }
