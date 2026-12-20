@@ -162,7 +162,7 @@ const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
 // ---------------------------------------------------------------- pieces
 
 /** A polyline with its bends rounded by quadratic curves of up to 10px. */
-export const roundedPath = (points: ReadonlyArray<Point>, radius = 10): string => {
+export const roundedPath = (points: ReadonlyArray<Point>, radius = 8): string => {
   if (points.length === 0) return "";
   const f = (n: number) => String(Math.round(n * 100) / 100);
   const first = points[0]!;

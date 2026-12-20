@@ -1,8 +1,8 @@
 {
-  "commit": "b4103dc",
+  "commit": "05ef886",
   "uncommitted": true,
   "covered": {
-    "arc-diagram/package-lock.json": "8610e5307b96c2530e0ffd6e7f71961e7d354e605b7f806062b95a41fd792941",
+    "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
     "arc-diagram/src/diagrams/sequence/drawio.ts": "e4164661a154d4697b16d367217818c9db4acb85e4a9b663b93d7cc7331208a7",
     "arc-diagram/src/diagrams/sequence/layout.ts": "3d95537b39b3774c8a817ff43abadd047aa0ed56d7691e646b5711cec13fd36c",
     "arc-diagram/src/diagrams/sequence/model.ts": "3b1c10e127c10a2d87cde5b85729dd279868d46df5d57622ab26285560c9c6f1",

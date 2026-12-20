@@ -1,12 +1,15 @@
 /**
  * Property tests for the curated flowchart layout. Each property runs on Mermaid source that
- * fast-check generates, through the real Mermaid parser, normalizer and dagre layout.
+ * fast-check generates, through the real Mermaid parser, normalizer and ELK layout.
  *
  * These sample inputs; they prove nothing. A pass means no failure in the runs below.
  * The seed is fixed so a failure reproduces. Set FC_SEED to try other inputs and FC_RUNS
  * to run more: `FC_SEED=$RANDOM FC_RUNS=2000 npm test`. A failure prints its seed and path.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { Effect } from "effect";
 import fc from "fast-check";
@@ -16,6 +19,7 @@ import {
   shapePolygon,
   type FlowchartLayout,
   type Point,
+  type PositionedFlowEdge,
   type PositionedFlowNode,
   type Rect,
 } from "../src/diagrams/flowchart/layout.ts";
@@ -24,6 +28,7 @@ import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts"
 import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 
+const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
 const SEED = Number(process.env["FC_SEED"] ?? 20261220);
 const params = { numRuns: RUNS, seed: SEED, includeErrorInReport: true };
@@ -215,15 +220,69 @@ const outlineDistance = (n: PositionedFlowNode, p: Point): number => {
     }
     return best;
   }
+  if (n.node.shape === "cylinder") {
+    // Half-ellipse caps on top and bottom joined by straight sides, as the view draws it:
+    // measured against a finely sampled copy of that outline.
+    const ry = Math.min(8, n.height / 6);
+    const rx = n.width / 2;
+    const outline: Array<Point> = [];
+    for (let i = 0; i <= 256; i += 1) {
+      const t = Math.PI + (Math.PI * i) / 256;
+      outline.push({ x: n.cx + rx * Math.cos(t), y: n.y + ry + ry * Math.sin(t) });
+    }
+    for (let i = 0; i <= 256; i += 1) {
+      const t = (Math.PI * i) / 256;
+      outline.push({ x: n.cx + rx * Math.cos(t), y: n.y + n.height - ry + ry * Math.sin(t) });
+    }
+    let best = Infinity;
+    for (let i = 0; i < outline.length; i += 1) {
+      const a = outline[i]!;
+      const b = outline[(i + 1) % outline.length]!;
+      const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1e-12;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
+      best = Math.min(best, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
+    }
+    return best;
+  }
   // A rounded box: distance to the rectangle shrunk by the radius, minus the radius.
   const r = Math.min(shapeCornerRadius(n.node.shape, n.width, n.height), n.width / 2, n.height / 2);
   const qx = Math.abs(p.x - n.cx) - (n.width / 2 - r);
   const qy = Math.abs(p.y - n.cy) - (n.height / 2 - r);
   const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
   const inside = Math.min(Math.max(qx, qy), 0);
-  const d = Math.abs(outside + inside - r);
-  // A cylinder's top is a curve that sits up to its cap height inside the box.
-  return n.node.shape === "cylinder" && p.y < n.cy ? Math.max(0, d - Math.min(8, n.height / 6)) : d;
+  return Math.abs(outside + inside - r);
+};
+
+
+interface Segment {
+  readonly a: Point;
+  readonly b: Point;
+}
+
+const segmentsOf = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
+  e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b }));
+
+const isVertical = (s: Segment): boolean => Math.abs(s.a.x - s.b.x) < 0.01;
+const isHorizontal = (s: Segment): boolean => Math.abs(s.a.y - s.b.y) < 0.01;
+
+/** Whether an axis-aligned segment passes through the inside of `r` shrunk by `inset`. */
+const segmentCrosses = (s: Segment, r: Rect, inset: number): boolean => {
+  const x0 = Math.min(s.a.x, s.b.x);
+  const x1 = Math.max(s.a.x, s.b.x);
+  const y0 = Math.min(s.a.y, s.b.y);
+  const y1 = Math.max(s.a.y, s.b.y);
+  return x1 > r.x + inset && x0 < r.x + r.width - inset && y1 > r.y + inset && y0 < r.y + r.height - inset;
+};
+
+/** Length two segments share when they lie on the same line (within 1px), else 0. */
+const sharedStretch = (s: Segment, t: Segment): number => {
+  if (isVertical(s) && isVertical(t) && Math.abs(s.a.x - t.a.x) < 1) {
+    return Math.min(Math.max(s.a.y, s.b.y), Math.max(t.a.y, t.b.y)) - Math.max(Math.min(s.a.y, s.b.y), Math.min(t.a.y, t.b.y));
+  }
+  if (isHorizontal(s) && isHorizontal(t) && Math.abs(s.a.y - t.a.y) < 1) {
+    return Math.min(Math.max(s.a.x, s.b.x), Math.max(t.a.x, t.b.x)) - Math.max(Math.min(s.a.x, s.b.x), Math.min(t.a.x, t.b.x));
+  }
+  return 0;
 };
 
 // ---------------------------------------------------------------- properties
@@ -332,6 +391,82 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
+  it("routes every edge in horizontal and vertical runs only", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        for (const e of l.edges) {
+          for (const s of segmentsOf(e)) {
+            assert.ok(
+              isVertical(s) || isHorizontal(s),
+              `edge ${e.edge.index} runs diagonally from ${s.a.x},${s.a.y} to ${s.b.x},${s.b.y}\n${toMermaid(d)}`,
+            );
+          }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("runs no edge behind a node it doesn't connect", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        for (const e of l.edges) {
+          for (const n of l.nodes) {
+            if (n.node.id === e.edge.from || n.node.id === e.edge.to) continue;
+            for (const s of segmentsOf(e)) {
+              assert.ok(!segmentCrosses(s, n, 1), `edge ${e.edge.index} runs behind node ${n.node.id}\n${toMermaid(d)}`);
+            }
+          }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("never lets two edges share a stretch of line", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        for (let i = 0; i < l.edges.length; i += 1) {
+          for (let j = i + 1; j < l.edges.length; j += 1) {
+            for (const s of segmentsOf(l.edges[i]!)) {
+              for (const t of segmentsOf(l.edges[j]!)) {
+                const shared = sharedStretch(s, t);
+                assert.ok(
+                  shared <= 1,
+                  `edges ${l.edges[i]!.edge.index} and ${l.edges[j]!.edge.index} share ${shared.toFixed(1)}px of line\n${toMermaid(d)}`,
+                );
+              }
+            }
+          }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("keeps every edge label off every edge's line", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        for (const owner of l.edges) {
+          if (owner.label === undefined) continue;
+          for (const e of l.edges) {
+            for (const s of segmentsOf(e)) {
+              assert.ok(
+                !segmentCrosses(s, owner.label, 0.5),
+                `edge ${e.edge.index} runs through the label of edge ${owner.edge.index}\n${toMermaid(d)}`,
+              );
+            }
+          }
+        }
+      }),
+      params,
+    );
+  });
+
   it("fits every node's text inside its shape", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
@@ -368,7 +503,7 @@ describe("flowchart layout properties (fast-check)", () => {
       }),
       params,
     );
-    if (process.env["FC_REPORT"] === "1") console.log(`declined ${reasons.length} of ${RUNS}`);
+    if (process.env["FC_REPORT"] === "1") console.log(`declined ${reasons.length} of ${RUNS}`, [...new Set(reasons.map((r) => r.replace(/"[^"]*"/g, "…")))]);
     assert.ok(reasons.length <= RUNS / 100, `${reasons.length} of ${RUNS} declined:\n${reasons.slice(0, 5).join("\n")}`);
   });
 
@@ -413,8 +548,9 @@ describe("flowchart layout regressions", () => {
     }
   });
 
-  it("keeps or declines a node dagre placed outside its subgraph", async () => {
-    // dagre put N4 outside S1 (seed 31337); the layout grows S1 to hold it, or declines.
+  it("keeps or declines a node the layout engine placed outside its subgraph", async () => {
+    // dagre put N4 outside S1 (seed 31337). ELK holds members by construction; the layout
+    // still checks, and declines rather than draw a node outside its subgraph.
     const source = `flowchart TD
   subgraph S0 ["ok retry"]
     subgraph S1 ["store"]
@@ -452,5 +588,64 @@ describe("flowchart layout regressions", () => {
     for (const n of l.nodes.filter((k) => k.node.cluster === "S1")) {
       assert.ok(contains(s1, n), `node ${n.node.id} leaves S1`);
     }
+  });
+
+  it("keeps self-loop labels off every line, beside a narrow node too", async () => {
+    // Self-loop labels sat inside other loops (ELK's own loops), then spilled past the room
+    // reserved for them when wider than the node.
+    const sources = [
+      `flowchart TD
+  N0["ingest"]
+  N0 -->|запрос| N0
+  N0 --> N0
+  N0 --> N0
+  N0 --> N0`,
+      `flowchart LR
+  subgraph S0 ["запрос"]
+    subgraph S1 ["認証認証認証認証認証認証 ingest"]
+    end
+    N0["ingest"]
+    N1["ingest"]
+  end
+  N0 --> N1
+  N0 --> N0
+  N0 -->|${"x".repeat(50)}| N0
+  N0 -->|retry| N1
+  N1 --> N0
+  N0 --> N1
+  N1 --> N1`,
+      `flowchart RL
+  subgraph S0 ["200 запрос validate"]
+    N0["ingest<br/>ingest"]
+  end
+  N1["ingest"]
+  N1 --> N0
+  N1 -->|запрос validate ingest| N1
+  N0 --> N1`,
+    ];
+    for (const source of sources) {
+      const prepared = await Effect.runPromise(prepareMermaid(source));
+      const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+      const l = await Effect.runPromise(layoutFlowchart(model));
+      for (const owner of l.edges) {
+        if (owner.label === undefined) continue;
+        for (const n of l.nodes) assert.ok(!overlaps(owner.label, n), `label of edge ${owner.edge.index} on node ${n.node.id}`);
+        for (const e of l.edges) {
+          for (const s of segmentsOf(e)) {
+            assert.ok(!segmentCrosses(s, owner.label, 0.5), `edge ${e.edge.index} through the label of edge ${owner.edge.index}`);
+          }
+        }
+      }
+    }
+  });
+
+  it("draws the delivery flow's back edge as one straight line", async () => {
+    // ELK left a 10px sideways step where "approved" leaves arc-pr-review-loop.
+    const source = readFileSync(join(rootDir, "..", "docs", "delivery-skills-flow.mmd"), "utf8");
+    const prepared = await Effect.runPromise(prepareMermaid(source));
+    const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+    const l = await Effect.runPromise(layoutFlowchart(model));
+    const approved = l.edges.find((e) => e.edge.label === "approved")!;
+    assert.equal(approved.points.length, 2, JSON.stringify(approved.points));
   });
 });

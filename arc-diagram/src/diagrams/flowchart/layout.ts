@@ -1,4 +1,4 @@
-import dagre from "@dagrejs/dagre";
+import ElkBundle, { type ElkExtendedEdge, type ElkLabel, type ElkNode } from "elkjs/lib/elk.bundled.js";
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
@@ -322,206 +322,254 @@ export const outlinePoint = (n: PositionedFlowNode, toward: Point): Point => {
   return p;
 };
 
+/** Whether `p` lies inside the shape the view draws for `n` (its outline counts as inside). */
+export const insideShape = (n: PositionedFlowNode, p: Point): boolean => {
+  const polygon = shapePolygon(n.node.shape, n);
+  if (polygon !== undefined) {
+    // Convex and listed clockwise: inside is on the same side of every edge.
+    for (let i = 0; i < polygon.length; i += 1) {
+      const a = polygon[i]!;
+      const b = polygon[(i + 1) % polygon.length]!;
+      if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) < -1e-9) return false;
+    }
+    return true;
+  }
+  const hw = n.width / 2;
+  const hh = n.height / 2;
+  const dx = Math.abs(p.x - n.cx);
+  const dy = Math.abs(p.y - n.cy);
+  if (dx > hw + 1e-9 || dy > hh + 1e-9) return false;
+  if (n.node.shape === "cylinder") {
+    // Elliptic caps top and bottom, straight sides between.
+    const ry = cylinderCap(n.height);
+    const u = Math.min(1, dx / hw);
+    const bulge = ry * Math.sqrt(1 - u * u);
+    return p.y >= n.y + ry - bulge - 1e-9 && p.y <= n.y + n.height - ry + bulge + 1e-9;
+  }
+  const r = Math.min(shapeCornerRadius(n.node.shape, n.width, n.height), hw, hh);
+  const qx = dx - (hw - r);
+  const qy = dy - (hh - r);
+  return qx <= 0 || qy <= 0 || Math.hypot(qx, qy) <= r + 1e-9;
+};
+
 // ---------------------------------------------------------------- layout
 
-/** Room opened at the top of each subgraph for its title. */
-const TITLE_BAND = 24;
+/** The title sits this far below a subgraph's top edge... */
+const TITLE_TOP = 8;
 
-/** Space kept between a subgraph's edge and the members it is grown to hold. */
+/** ...in a band this tall, which a subgraph's members stay below. */
+const TITLE_BAND = TITLE_TOP + CLUSTER_TITLE.height + 12;
+
+/** Space kept between a subgraph's edge and its members. */
 const CLUSTER_PAD = 16;
 
+const ELK_DIRECTION = { TB: "DOWN", BT: "UP", LR: "RIGHT", RL: "LEFT" } as const;
+
+// The typings declare an ES default export, but the CommonJS bundle sets `module.exports` to the
+// constructor itself, which is what Node hands an ES import as its default.
+const ElkConstructor = ((ElkBundle as unknown as { readonly default?: unknown }).default ??
+  ElkBundle) as unknown as typeof ElkBundle.default;
+
+/** One ELK instance for every layout: it keeps no state between calls. */
+const elk = new ElkConstructor();
+
+const engineFailure = (reason: string) =>
+  new CuratedRenderUnsupportedError({ diagramType: "flowchart-v2", reason });
+
 /**
- * Lays out a curated flowchart with dagre, then snaps it to the 4px grid, gives each subgraph a
- * title band, clips edges to the drawn outlines and sizes the canvas to hold everything.
- * Fails with `CuratedRenderUnsupportedError` in the rare case dagre's subgraphs can't be made
- * to hold their own members without taking in someone else's; the pipeline then falls back.
+ * Lays out a curated flowchart with ELK's layered algorithm and orthogonal edge routing: every
+ * edge is horizontal and vertical runs, edges on one side of a node get their own attach
+ * points, and edge labels sit beside their line. Subgraphs are ELK compound nodes, so they hold
+ * their members by construction, with the title reserved as the node's label. Edge ends are then
+ * moved from ELK's bounding boxes onto the outlines the view draws, and the canvas is sized to
+ * hold everything. Fails with `CuratedRenderUnsupportedError` if ELK fails or hands back a
+ * subgraph that doesn't hold its members; the pipeline then falls back to Mermaid.
  */
 export const layoutFlowchart = (
   model: FlowchartModel,
   options: FlowchartLayoutOptions = {},
 ): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
   const sized = new Map(model.nodes.map((n) => [n.id, sizeNode(n)]));
-
-  const g = new dagre.graphlib.Graph({ compound: true, multigraph: true });
-  g.setGraph({
-    rankdir: model.direction,
-    nodesep: 40,
-    ranksep: 56,
-    edgesep: 20,
-    marginx: 0,
-    marginy: 0,
-  });
-  g.setDefaultEdgeLabel(() => ({}));
-
-  for (const s of sized.values()) {
-    g.setNode(s.node.id, { width: s.width, height: s.height });
-  }
-
   const titleTexts = new Map(model.clusters.map((c) => [c.id, clusterTitleText(c.title)]));
-  for (const c of model.clusters) {
-    g.setNode(c.id, {});
-    if (c.parent !== undefined) g.setParent(c.id, c.parent);
-  }
-  for (const n of model.nodes) {
-    if (n.cluster !== undefined) g.setParent(n.id, n.cluster);
-  }
-  // dagre gives a subgraph with no members no position at all (NaN), so an empty one holds an
-  // invisible placeholder as wide as its title; it is never drawn.
-  for (const c of model.clusters) {
-    const empty =
-      !model.nodes.some((n) => n.cluster === c.id) && !model.clusters.some((k) => k.parent === c.id);
-    if (empty) {
-      const id = `\u0000empty:${c.id}`;
-      g.setNode(id, { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: 24 });
-      g.setParent(id, c.id);
-    }
-  }
-
+  const direction = ELK_DIRECTION[model.direction];
   const labels = new Map<number, ReturnType<typeof edgeLabelText>>();
   for (const e of model.edges) {
-    const visibleLabel = e.stroke !== "invisible" && e.label !== undefined;
-    const lbl = visibleLabel ? edgeLabelText(e.label!) : undefined;
-    if (lbl !== undefined) labels.set(e.index, lbl);
-    g.setEdge(
-      e.from,
-      e.to,
-      {
-        minlen: e.minlen,
-        weight: e.stroke === "invisible" ? 1 : 2,
-        ...(lbl !== undefined ? { ...edgeLabelSize(lbl), labelpos: "c" } : {}),
+    if (e.stroke !== "invisible" && e.label !== undefined) labels.set(e.index, edgeLabelText(e.label));
+  }
+
+  // Self-loops are drawn here, not by ELK (whose loops are a few pixels across, with the label
+  // off to one side). ELK only keeps their room free, as a margin on the node's loop sides.
+  const loops = planSelfLoops(model, sized, labels);
+  for (const [id, plan] of loops) {
+    if (plan.overflow) {
+      return Effect.fail(engineFailure(`node "${id}" loops back to itself more times than fit beside it`));
+    }
+  }
+
+  // Subgraph titles are not ELK labels: a top-left label takes a whole left column as well as
+  // the top band, and a centered one doesn't widen its subgraph. The band is top padding, and a
+  // subgraph narrower than its title gets the shortfall as right padding on a second pass.
+  const childrenOf = (parent: string | undefined, extra: ReadonlyMap<string, number>): Array<ElkNode> => [
+    ...model.clusters
+      .filter((c) => c.parent === parent)
+      .map(
+        (c): ElkNode => ({
+          id: c.id,
+          // ELK sizes a subgraph from its members; an empty one is sized here.
+          ...(model.nodes.some((n) => n.cluster === c.id) || model.clusters.some((k) => k.parent === c.id)
+            ? {}
+            : { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: TITLE_BAND + CLUSTER_PAD }),
+          layoutOptions: {
+            "elk.direction": direction,
+            "elk.padding": `[top=${TITLE_BAND},left=${CLUSTER_PAD},bottom=${CLUSTER_PAD},right=${CLUSTER_PAD + (extra.get(c.id) ?? 0)}]`,
+          },
+          children: childrenOf(c.id, extra),
+        }),
+      ),
+    ...model.nodes
+      .filter((n) => n.cluster === parent)
+      .map((n): ElkNode => {
+        const s = sized.get(n.id)!;
+        const m = loops.get(n.id)?.margins;
+        // ELK computes node margins itself, from labels, so a loop's room is reserved as an
+        // empty label outside the node on that side; nothing else is routed through it.
+        const room: Array<ElkLabel> = [];
+        if (m !== undefined) {
+          const reserve = (size: number, placement: string, w: number, h: number) => {
+            if (size > 0) room.push({ text: "loop", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
+          };
+          reserve(m.east.depth, "[H_RIGHT, V_CENTER, OUTSIDE]", m.east.depth, m.east.breadth);
+          reserve(m.west.depth, "[H_LEFT, V_CENTER, OUTSIDE]", m.west.depth, m.west.breadth);
+          reserve(m.south.depth, "[H_CENTER, V_BOTTOM, OUTSIDE]", m.south.breadth, m.south.depth);
+          reserve(m.north.depth, "[H_CENTER, V_TOP, OUTSIDE]", m.north.breadth, m.north.depth);
+        }
+        return {
+          id: n.id,
+          width: s.width,
+          height: s.height,
+          ...(room.length > 0 ? { labels: room, layoutOptions: { "elk.spacing.labelNode": "0" } } : {}),
+        };
+      }),
+  ];
+
+  const graphFor = (extra: ReadonlyMap<string, number>): ElkNode => ({
+    id: "\u0000root",
+    layoutOptions: {
+      "elk.algorithm": "layered",
+      "elk.direction": direction,
+      "elk.edgeRouting": "ORTHOGONAL",
+      "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+      "elk.spacing.nodeNode": "40",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+      "elk.spacing.edgeNode": "20",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "20",
+      "elk.spacing.edgeEdge": "12",
+      "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
+      "elk.spacing.portPort": "12",
+      "elk.spacing.edgeLabel": "6",
+      "elk.edgeLabels.inline": "false",
+      "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+      "elk.layered.nodePlacement.favorStraightEdges": "true",
+      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+    },
+    children: childrenOf(undefined, extra),
+    edges: model.edges.filter((e) => e.from !== e.to).map(
+      (e): ElkExtendedEdge => {
+        const lbl = labels.get(e.index);
+        return {
+          id: `e${e.index}`,
+          sources: [e.from],
+          targets: [e.to],
+          ...(lbl !== undefined ? { labels: [{ text: lbl.text, ...edgeLabelSize(lbl) }] } : {}),
+        };
       },
-      `e${e.index}`,
-    );
-  }
-
-  dagre.layout(g);
-
-  // ---- dagre's geometry, kept as centers (nodes, labels), edges (clusters) and points, so
-  // space can be inserted into it before anything is placed for good
-  const centers = new Map<string, { x: number; y: number }>();
-  for (const id of sized.keys()) {
-    const d = g.node(id);
-    centers.set(id, { x: d.x, y: d.y });
-  }
-  const spans = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
-  for (const c of model.clusters) {
-    const d = g.node(c.id);
-    spans.set(c.id, { x0: d.x - d.width / 2, y0: d.y - d.height / 2, x1: d.x + d.width / 2, y1: d.y + d.height / 2 });
-  }
-  const routes = model.edges.map((e) => {
-    const d = g.edge({ v: e.from, w: e.to, name: `e${e.index}` });
-    return {
-      points: (d.points ?? []).map((p: Point) => ({ x: p.x, y: p.y })),
-      labelCenter: typeof d.x === "number" && typeof d.y === "number" ? { x: d.x, y: d.y } : undefined,
-    };
+    ),
   });
 
-  /**
-   * Opens `size` of empty space just past each cut: every coordinate beyond a cut moves on by
-   * its size. Nodes and labels move by their centers, so none is split; subgraphs move each
-   * edge, so a subgraph that a cut crosses grows. The shift never brings two things closer,
-   * so nothing that was apart can overlap and nothing inside a subgraph can leave it.
-   */
-  const insertSpace = (axis: "x" | "y", cuts: ReadonlyArray<{ readonly at: number; readonly size: number }>) => {
-    const bySpot = new Map<number, number>();
-    for (const c of cuts) bySpot.set(c.at, Math.max(bySpot.get(c.at) ?? 0, c.size));
-    const f = (v: number): number => {
-      let out = v;
-      for (const [at, size] of bySpot) if (v > at) out += size;
-      return out;
-    };
-    for (const c of centers.values()) c[axis] = f(c[axis]);
-    for (const s of spans.values()) {
-      if (axis === "x") {
-        s.x0 = f(s.x0);
-        s.x1 = f(s.x1);
-      } else {
-        s.y0 = f(s.y0);
-        s.y1 = f(s.y1);
-      }
-    }
-    for (const r of routes) {
-      for (const p of r.points) p[axis] = f(p[axis]);
-      if (r.labelCenter !== undefined) r.labelCenter[axis] = f(r.labelCenter[axis]);
-    }
-  };
+  const run = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<ElkNode, CuratedRenderUnsupportedError> =>
+    Effect.tryPromise({
+      try: () => elk.layout(graphFor(extra)),
+      catch: (cause) => engineFailure(`the layout engine failed: ${String(cause)}`),
+    }).pipe(
+      Effect.flatMap((laid) => {
+        const widths = new Map<string, number>();
+        const collect = (n: ElkNode): void => {
+          for (const c of n.children ?? []) {
+            widths.set(c.id, c.width ?? 0);
+            collect(c);
+          }
+        };
+        collect(laid);
+        const next = new Map(extra);
+        let short = false;
+        for (const c of model.clusters) {
+          const need = clusterTitleWidth(titleTexts.get(c.id)!) + 24 - widths.get(c.id)!;
+          if (need > 0.01) {
+            next.set(c.id, (next.get(c.id) ?? 0) + snap4(need));
+            short = true;
+          }
+        }
+        if (!short) return Effect.succeed(laid);
+        if (pass >= 3) return Effect.fail(engineFailure("the layout could not make every subgraph as wide as its title"));
+        return run(next, pass + 1);
+      }),
+    );
 
-  // dagre can leave a node outside its subgraph when edges cross between subgraphs. Grow each
-  // subgraph, innermost first, until it holds its members; then make sure the growth did not
-  // take in a node or subgraph that is not its own.
-  const boxOf = (id: string): Rect => {
-    const c = centers.get(id)!;
-    const s = sized.get(id)!;
-    return { x: c.x - s.width / 2, y: c.y - s.height / 2, width: s.width, height: s.height };
-  };
-  const grow = (span: { x0: number; y0: number; x1: number; y1: number }, r: Rect, pad: number) => {
-    span.x0 = Math.min(span.x0, r.x - pad);
-    span.y0 = Math.min(span.y0, r.y - pad);
-    span.x1 = Math.max(span.x1, r.x + r.width + pad);
-    span.y1 = Math.max(span.y1, r.y + r.height + pad);
-  };
-  const spanRect = (id: string): Rect => {
-    const s = spans.get(id)!;
-    return { x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0 };
-  };
-  for (const c of [...model.clusters].sort((a, b) => b.depth - a.depth)) {
-    const span = spans.get(c.id)!;
-    for (const n of model.nodes) if (n.cluster === c.id) grow(span, boxOf(n.id), CLUSTER_PAD);
-    for (const k of model.clusters) if (k.parent === c.id) grow(span, spanRect(k.id), CLUSTER_PAD);
-  }
-  const lineage = (clusterId: string | undefined): ReadonlyArray<string> => {
-    const out: Array<string> = [];
-    for (let c = clusterId; c !== undefined; c = model.clusters.find((k) => k.id === c)?.parent) out.push(c);
-    return out;
-  };
-  const meets = (a: Rect, b: Rect): boolean =>
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-  for (const c of model.clusters) {
-    const r = spanRect(c.id);
-    for (const n of model.nodes) {
-      if (!lineage(n.cluster).includes(c.id) && meets(r, boxOf(n.id))) {
-        return Effect.fail(
-          new CuratedRenderUnsupportedError({
-            diagramType: "flowchart-v2",
-            reason: `the layout could not keep node "${n.id}" out of subgraph "${c.id}"`,
-          }),
-        );
-      }
-    }
-    for (const k of model.clusters) {
-      const related = lineage(c.id).includes(k.id) || lineage(k.id).includes(c.id);
-      if (k !== c && !related && meets(r, spanRect(k.id))) {
-        return Effect.fail(
-          new CuratedRenderUnsupportedError({
-            diagramType: "flowchart-v2",
-            reason: `the layout could not keep subgraphs "${c.id}" and "${k.id}" apart`,
-          }),
-        );
-      }
-    }
-  }
-
-  // A title band at the top of every subgraph, then room for any title wider than its subgraph.
-  insertSpace("y", model.clusters.map((c) => ({ at: spans.get(c.id)!.y0, size: TITLE_BAND })));
-  insertSpace(
-    "x",
-    model.clusters.flatMap((c) => {
-      const s = spans.get(c.id)!;
-      const need = clusterTitleWidth(titleTexts.get(c.id)!) + 24 - (s.x1 - s.x0);
-      return need > 0 ? [{ at: s.x1 - 0.01, size: snap4(need) }] : [];
-    }),
+  return run(new Map(), 1).pipe(
+    Effect.flatMap((laid) => placeLayout(model, sized, titleTexts, labels, loops, laid, options)),
   );
+};
 
-  // ---- place everything, snapped to the grid
+const placeLayout = (
+  model: FlowchartModel,
+  sized: ReadonlyMap<string, SizedNode>,
+  titleTexts: ReadonlyMap<string, string>,
+  labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
+  loops: ReadonlyMap<string, SelfLoopPlan>,
+  laid: ElkNode,
+  options: FlowchartLayoutOptions,
+): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
+  // ---- absolute positions: ELK places each child relative to its parent's corner
+  const origin = new Map<string, Point>([[laid.id, { x: 0, y: 0 }]]);
+  const boxes = new Map<string, Rect>();
+  const titleBoxes = new Map<string, Rect>();
+  const walk = (n: ElkNode, ox: number, oy: number): void => {
+    for (const c of n.children ?? []) {
+      const x = ox + (c.x ?? 0);
+      const y = oy + (c.y ?? 0);
+      origin.set(c.id, { x, y });
+      boxes.set(c.id, { x, y, width: c.width ?? 0, height: c.height ?? 0 });
+      const title = titleTexts.get(c.id);
+      if (title !== undefined) {
+        titleBoxes.set(c.id, { x: x + 12, y: y + TITLE_TOP, width: clusterTitleWidth(title), height: CLUSTER_TITLE.height });
+      }
+      walk(c, x, y);
+    }
+  };
+  walk(laid, 0, 0);
+
+  // ---- every node must sit inside each subgraph that holds it, or the layout is not used
+  for (const n of model.nodes) {
+    const box = boxes.get(n.id);
+    if (box === undefined) return Effect.fail(engineFailure(`the layout engine did not place node "${n.id}"`));
+    for (let c = n.cluster; c !== undefined; c = model.clusters.find((k) => k.id === c)?.parent) {
+      const outer = boxes.get(c)!;
+      const holds =
+        box.x >= outer.x - 0.01 && box.y >= outer.y - 0.01 &&
+        box.x + box.width <= outer.x + outer.width + 0.01 && box.y + box.height <= outer.y + outer.height + 0.01;
+      if (!holds) return Effect.fail(engineFailure(`the layout could not keep node "${n.id}" inside subgraph "${c}"`));
+    }
+  }
+
   const nodes: Array<PositionedFlowNode> = [];
   for (const s of sized.values()) {
-    const center = centers.get(s.node.id)!;
-    const cx = round4(center.x);
-    const cy = round4(center.y);
+    const b = boxes.get(s.node.id)!;
+    const cx = b.x + s.width / 2;
+    const cy = b.y + s.height / 2;
     nodes.push({
       node: s.node,
-      x: cx - s.width / 2,
-      y: cy - s.height / 2,
+      x: b.x,
+      y: b.y,
       width: s.width,
       height: s.height,
       cx,
@@ -539,48 +587,77 @@ export const layoutFlowchart = (
   }
   const nodeById = new Map(nodes.map((n) => [n.node.id, n]));
 
-  const clusters: Array<PositionedFlowCluster> = model.clusters.map((c) => {
-    const s = spans.get(c.id)!;
-    const text = titleTexts.get(c.id)!;
-    const titleBox: Rect = {
-      x: s.x0 + 12,
-      y: s.y0 + TITLE_BAND - CLUSTER_TITLE.height,
-      width: clusterTitleWidth(text),
-      height: CLUSTER_TITLE.height,
-    };
-    return { cluster: c, x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0, titleBox, titleText: text };
-  });
+  const clusters: Array<PositionedFlowCluster> = [...model.clusters]
+    .sort((a, b) => a.depth - b.depth)
+    .map((c) => ({ cluster: c, ...boxes.get(c.id)!, titleBox: titleBoxes.get(c.id)!, titleText: titleTexts.get(c.id)! }));
 
-  const edges: Array<PositionedFlowEdge> = model.edges.map((e, i) => {
-    if (e.stroke === "invisible") return { edge: e, points: [] };
-    const route = routes[i]!;
-    const points = clipToOutlines(route.points, nodeById.get(e.from)!, nodeById.get(e.to)!);
+  const loopRoutes = new Map<number, { readonly points: ReadonlyArray<Point>; readonly label?: Rect | undefined }>();
+  for (const [id, plan] of loops) {
+    for (const route of drawSelfLoops(nodeById.get(id)!, plan)) loopRoutes.set(route.index, route);
+  }
+
+  // ELK's routes, in absolute coordinates, with small jogs next to a node taken out.
+  const elkEdges = new Map((laid.edges ?? []).map((e) => [e.id, e]));
+  const rawRoutes = new Map<number, Array<Point>>();
+  for (const e of model.edges) {
+    if (e.stroke === "invisible" || e.from === e.to) continue;
+    const laidEdge = elkEdges.get(`e${e.index}`);
+    const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
+    const raw: Array<Point> = [];
+    for (const section of laidEdge?.sections ?? []) {
+      for (const p of [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]) {
+        const q = { x: p.x + o.x, y: p.y + o.y };
+        const last = raw[raw.length - 1];
+        if (last === undefined || Math.abs(last.x - q.x) > 1e-6 || Math.abs(last.y - q.y) > 1e-6) raw.push(q);
+      }
+    }
+    rawRoutes.set(e.index, raw);
+  }
+  const labelRects: Array<Rect> = [];
+  for (const e of model.edges) {
+    const placed = elkEdges.get(`e${e.index}`)?.labels?.[0];
     const lbl = labels.get(e.index);
-    const c = route.labelCenter;
+    if (placed === undefined || lbl === undefined || e.from === e.to) continue;
+    const o = origin.get(elkEdges.get(`e${e.index}`)?.container ?? laid.id) ?? { x: 0, y: 0 };
+    labelRects.push({ ...edgeLabelSize(lbl), x: o.x + (placed.x ?? 0), y: o.y + (placed.y ?? 0) });
+  }
+  for (const r of loopRoutes.values()) if (r.label !== undefined) labelRects.push(r.label);
+  straightenEndJogs(model, rawRoutes, nodeById, labelRects);
+
+  const edges: Array<PositionedFlowEdge> = model.edges.map((e) => {
+    if (e.stroke === "invisible") return { edge: e, points: [] };
+    const loop = loopRoutes.get(e.index);
+    if (loop !== undefined) {
+      const lbl = labels.get(e.index);
+      const label =
+        lbl !== undefined && loop.label !== undefined
+          ? { ...loop.label, text: lbl.text, uppercase: lbl.uppercase }
+          : undefined;
+      return { edge: e, points: loop.points, ...(label !== undefined ? { label } : {}) };
+    }
+    const laidEdge = elkEdges.get(`e${e.index}`);
+    const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
+    const points = clipToOutlines(rawRoutes.get(e.index) ?? [], nodeById.get(e.from)!, nodeById.get(e.to)!);
+    const lbl = labels.get(e.index);
+    const placed = laidEdge?.labels?.[0];
     const label =
-      lbl !== undefined && c !== undefined
-        ? {
-            ...edgeLabelSize(lbl),
-            x: c.x - edgeLabelSize(lbl).width / 2,
-            y: c.y - EDGE_LABEL.height / 2,
-            text: lbl.text,
-            uppercase: lbl.uppercase,
-          }
+      lbl !== undefined && placed !== undefined
+        ? { ...edgeLabelSize(lbl), x: o.x + (placed.x ?? 0), y: o.y + (placed.y ?? 0), text: lbl.text, uppercase: lbl.uppercase }
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
 
   // ---- shift everything so the drawing starts at the margin, then size the canvas
-  const boxes: Array<Rect> = [
+  const rects: Array<Rect> = [
     ...nodes,
     ...clusters,
     ...edges.flatMap((e) => (e.label !== undefined ? [e.label] : [])),
   ];
   const points = edges.flatMap((e) => e.points);
-  const minX = Math.min(...boxes.map((b) => b.x), ...points.map((p) => p.x));
-  const minY = Math.min(...boxes.map((b) => b.y), ...points.map((p) => p.y));
-  const maxX = Math.max(...boxes.map((b) => b.x + b.width), ...points.map((p) => p.x));
-  const maxY = Math.max(...boxes.map((b) => b.y + b.height), ...points.map((p) => p.y));
+  const minX = Math.min(...rects.map((b) => b.x), ...points.map((p) => p.x));
+  const minY = Math.min(...rects.map((b) => b.y), ...points.map((p) => p.y));
+  const maxX = Math.max(...rects.map((b) => b.x + b.width), ...points.map((p) => p.x));
+  const maxY = Math.max(...rects.map((b) => b.y + b.height), ...points.map((p) => p.y));
   const dx = round4(MARGIN - minX);
   const dy = round4(MARGIN - minY);
   const shiftRect = <R extends Rect>(r: R): R => ({ ...r, x: r.x + dx, y: r.y + dy });
@@ -629,23 +706,266 @@ export const layoutFlowchart = (
   return Effect.succeed({ width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend });
 };
 
-/** Replaces dagre's box-clipped ends with points on the outlines the view draws. */
+// ---------------------------------------------------------------- jog straightening
+
+/** A bend next to a node shorter than this is straightened out, when there's room to. */
+const JOG = 16;
+
+const vertical = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-6;
+const horizontal = (a: Point, b: Point): boolean => Math.abs(a.y - b.y) < 1e-6;
+
+/** Whether an axis-aligned segment passes through the inside of `r`. */
+const crossesRect = (a: Point, b: Point, r: Rect): boolean =>
+  Math.max(a.x, b.x) > r.x + 0.5 &&
+  Math.min(a.x, b.x) < r.x + r.width - 0.5 &&
+  Math.max(a.y, b.y) > r.y + 0.5 &&
+  Math.min(a.y, b.y) < r.y + r.height - 0.5;
+
+/** Whether two axis-aligned segments run side by side closer than `gap` over a shared span. */
+const runsAlongside = (a: Point, b: Point, c: Point, d: Point, gap: number): boolean => {
+  if (vertical(a, b) && vertical(c, d) && Math.abs(a.x - c.x) < gap) {
+    return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > 0.5;
+  }
+  if (horizontal(a, b) && horizontal(c, d) && Math.abs(a.y - c.y) < gap) {
+    return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > 0.5;
+  }
+  return false;
+};
+
+/**
+ * ELK sometimes leaves a route a short sideways step just after it leaves a node, or just
+ * before it arrives, where two neighbouring attach points didn't line up. Each such step is
+ * removed by sliding that end of the route along the node's side, when the new attach point
+ * stays clear of the side's corners and of the node's other attach points, and the straightened
+ * line stays clear of other nodes, edges and labels.
+ */
+const straightenEndJogs = (
+  model: FlowchartModel,
+  routes: Map<number, Array<Point>>,
+  nodeById: ReadonlyMap<string, PositionedFlowNode>,
+  labelRects: ReadonlyArray<Rect>,
+): void => {
+  const tryStart = (index: number, pts: ReadonlyArray<Point>, n: PositionedFlowNode, other: string): ReadonlyArray<Point> | undefined => {
+    if (pts.length < 4) return undefined;
+    const [p0, p1, p2, p3] = pts as [Point, Point, Point, Point];
+    const alongX = vertical(p0, p1) && horizontal(p1, p2) && vertical(p2, p3);
+    const alongY = horizontal(p0, p1) && vertical(p1, p2) && horizontal(p2, p3);
+    if (!alongX && !alongY) return undefined;
+    const step = alongX ? p2.x - p1.x : p2.y - p1.y;
+    if (Math.abs(step) >= JOG || Math.abs(step) < 1e-6) return undefined;
+    const moved = alongX ? { x: p0.x + step, y: p0.y } : { x: p0.x, y: p0.y + step };
+    // The new attach point stays on the same side, clear of its corners.
+    if (alongX ? moved.x < n.x + 6 || moved.x > n.x + n.width - 6 : moved.y < n.y + 6 || moved.y > n.y + n.height - 6) {
+      return undefined;
+    }
+    // ...and 12px from every other edge's end on that side.
+    for (const [k, r] of routes) {
+      if (k === index || r.length === 0) continue;
+      for (const q of [r[0]!, r[r.length - 1]!]) {
+        const sameSide = alongX ? Math.abs(q.y - p0.y) < 0.5 : Math.abs(q.x - p0.x) < 0.5;
+        if (sameSide && (alongX ? Math.abs(q.x - moved.x) : Math.abs(q.y - moved.y)) < 12) return undefined;
+      }
+    }
+    // The straightened line keeps off other nodes, labels and edges.
+    for (const m of nodeById.values()) {
+      if (m.node.id !== n.node.id && m.node.id !== other && crossesRect(moved, p3, m)) return undefined;
+    }
+    if (labelRects.some((r) => crossesRect(moved, p3, r))) return undefined;
+    for (const [k, r] of routes) {
+      if (k === index) continue;
+      for (let i = 1; i < r.length; i += 1) if (runsAlongside(moved, p3, r[i - 1]!, r[i]!, 6)) return undefined;
+    }
+    return [moved, ...pts.slice(3)];
+  };
+
+  for (const e of model.edges) {
+    const pts = routes.get(e.index);
+    if (pts === undefined) continue;
+    const from = nodeById.get(e.from)!;
+    const to = nodeById.get(e.to)!;
+    const start = tryStart(e.index, pts, from, e.to);
+    if (start !== undefined) routes.set(e.index, [...start]);
+    const current = routes.get(e.index)!;
+    const end = tryStart(e.index, [...current].reverse(), to, e.from);
+    if (end !== undefined) routes.set(e.index, [...end].reverse());
+  }
+};
+
+// ---------------------------------------------------------------- self-loops
+
+type LoopSide = "east" | "west" | "south" | "north";
+
+interface PlannedLoop {
+  readonly index: number;
+  readonly side: LoopSide;
+  /** Nesting level on its side: 0 is the innermost loop. */
+  readonly level: number;
+  readonly label?: { readonly width: number; readonly height: number } | undefined;
+}
+
+interface SelfLoopPlan {
+  readonly loops: ReadonlyArray<PlannedLoop>;
+  /**
+   * Room each side's loops and labels need: how far out from the node (depth), and how long a
+   * stretch of the side, centered on the node (breadth).
+   */
+  readonly margins: Readonly<Record<LoopSide, { readonly depth: number; readonly breadth: number }>>;
+  /** More loops than the node's side can hold apart. */
+  readonly overflow: boolean;
+}
+
+/** Half the gap between a loop's two legs, and how far it reaches out from the node, by level. */
+const loopSpread = (level: number): number => 8 + 8 * level;
+const loopReach = (level: number): number => 24 + 12 * level;
+const LOOP_LABEL_GAP = 6;
+const LOOP_LABEL_STEP = EDGE_LABEL.height + 4;
+
+/**
+ * Where each node's self-loops go. Loops leave the sides that run along the flow (east, then
+ * west, in a top-down chart; south, then north, across), alternating, and nest outward on each
+ * side. Labels stack beside the outermost loop on their side.
+ */
+const planSelfLoops = (
+  model: FlowchartModel,
+  sized: ReadonlyMap<string, SizedNode>,
+  labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
+): ReadonlyMap<string, SelfLoopPlan> => {
+  const across = model.direction === "LR" || model.direction === "RL";
+  const sides: readonly [LoopSide, LoopSide] = across ? ["south", "north"] : ["east", "west"];
+  const plans = new Map<string, SelfLoopPlan>();
+  for (const n of model.nodes) {
+    const own = model.edges.filter((e) => e.from === n.id && e.to === n.id && e.stroke !== "invisible");
+    if (own.length === 0) continue;
+    const s = sized.get(n.id)!;
+    const planned: Array<PlannedLoop> = own.map((e, i) => {
+      const lbl = labels.get(e.index);
+      return {
+        index: e.index,
+        side: sides[i % 2]!,
+        level: Math.floor(i / 2),
+        ...(lbl !== undefined ? { label: edgeLabelSize(lbl) } : {}),
+      };
+    });
+    const room = (side: LoopSide): { readonly depth: number; readonly breadth: number } => {
+      const alongFlow = side === "east" || side === "west";
+      const sideLength = alongFlow ? s.height : s.width;
+      const onSide = planned.filter((l) => l.side === side);
+      if (onSide.length === 0) return { depth: 0, breadth: sideLength };
+      const reach = loopReach(Math.max(...onSide.map((l) => l.level)));
+      const withLabel = onSide.filter((l) => l.label !== undefined);
+      if (withLabel.length === 0) return { depth: reach + 4, breadth: sideLength };
+      const stack = withLabel.length * LOOP_LABEL_STEP;
+      const widest = Math.max(...withLabel.map((l) => l.label!.width));
+      return alongFlow
+        ? { depth: reach + LOOP_LABEL_GAP + widest + 4, breadth: Math.max(sideLength, stack) }
+        : { depth: reach + LOOP_LABEL_GAP + stack + 4, breadth: Math.max(sideLength, widest) };
+    };
+    const span = across ? s.width : s.height;
+    const deepest = Math.max(...planned.map((l) => l.level));
+    plans.set(n.id, {
+      loops: planned,
+      margins: { north: room("north"), west: room("west"), south: room("south"), east: room("east") },
+      overflow: loopSpread(deepest) > span / 2 - 4,
+    });
+  }
+  return plans;
+};
+
+/** The routes and label boxes of one node's self-loops, around the node as placed. */
+const drawSelfLoops = (
+  n: PositionedFlowNode,
+  plan: SelfLoopPlan,
+): ReadonlyArray<{ readonly index: number; readonly points: ReadonlyArray<Point>; readonly label?: Rect | undefined }> => {
+  const out: Array<{ readonly index: number; readonly points: ReadonlyArray<Point>; readonly label?: Rect | undefined }> = [];
+  const labelSlot = new Map<LoopSide, number>();
+  for (const side of ["east", "west", "south", "north"] as const) {
+    const onSide = plan.loops.filter((l) => l.side === side);
+    if (onSide.length === 0) continue;
+    const outer = loopReach(Math.max(...onSide.map((l) => l.level)));
+    const labelled = onSide.filter((l) => l.label !== undefined);
+    // Labels stack in a column (east, west) or a row of lines (south, north) past the outermost loop.
+    let stackStart: number;
+    if (side === "east" || side === "west") {
+      stackStart = n.cy - (labelled.length * LOOP_LABEL_STEP - 4) / 2;
+    } else {
+      stackStart = 0;
+    }
+    labelSlot.set(side, 0);
+    for (const l of onSide) {
+      const a = loopSpread(l.level);
+      const d = loopReach(l.level);
+      let raw: Array<Point>;
+      if (side === "east") {
+        const x = n.x + n.width;
+        raw = [{ x, y: n.cy - a }, { x: x + d, y: n.cy - a }, { x: x + d, y: n.cy + a }, { x, y: n.cy + a }];
+      } else if (side === "west") {
+        const x = n.x;
+        raw = [{ x, y: n.cy + a }, { x: x - d, y: n.cy + a }, { x: x - d, y: n.cy - a }, { x, y: n.cy - a }];
+      } else if (side === "south") {
+        const y = n.y + n.height;
+        raw = [{ x: n.cx + a, y }, { x: n.cx + a, y: y + d }, { x: n.cx - a, y: y + d }, { x: n.cx - a, y }];
+      } else {
+        const y = n.y;
+        raw = [{ x: n.cx - a, y }, { x: n.cx - a, y: y - d }, { x: n.cx + a, y: y - d }, { x: n.cx + a, y }];
+      }
+      const points = clipToOutlines(raw, n, n);
+      let label: Rect | undefined;
+      if (l.label !== undefined) {
+        const slot = labelSlot.get(side)!;
+        labelSlot.set(side, slot + 1);
+        const { width, height } = l.label;
+        if (side === "east") {
+          label = { x: n.x + n.width + outer + LOOP_LABEL_GAP, y: stackStart + slot * LOOP_LABEL_STEP, width, height };
+        } else if (side === "west") {
+          label = { x: n.x - outer - LOOP_LABEL_GAP - width, y: stackStart + slot * LOOP_LABEL_STEP, width, height };
+        } else if (side === "south") {
+          label = { x: n.cx - width / 2, y: n.y + n.height + outer + LOOP_LABEL_GAP + slot * LOOP_LABEL_STEP, width, height };
+        } else {
+          label = { x: n.cx - width / 2, y: n.y - outer - LOOP_LABEL_GAP - height - slot * LOOP_LABEL_STEP, width, height };
+        }
+      }
+      out.push({ index: l.index, points, ...(label !== undefined ? { label } : {}) });
+    }
+  }
+  return out;
+};
+
+/**
+ * Moves an end of an orthogonal route from ELK's bounding box onto the drawn outline, along
+ * the route's own first (or last) segment, so the segment stays horizontal or vertical. The
+ * point where that line crosses the node's center line is always inside the shape, so a
+ * bisection between it and the box edge finds the outline.
+ */
+const pushOntoOutline = (end: Point, next: Point, n: PositionedFlowNode): Point => {
+  const vertical = Math.abs(end.x - next.x) < 1e-6;
+  const inner = vertical
+    ? { x: Math.min(n.x + n.width - 0.5, Math.max(n.x + 0.5, end.x)), y: n.cy }
+    : { x: n.cx, y: Math.min(n.y + n.height - 0.5, Math.max(n.y + 0.5, end.y)) };
+  const outer = vertical ? { x: inner.x, y: end.y } : { x: end.x, y: inner.y };
+  if (insideShape(n, outer)) return outer;
+  let lo = outer;
+  let hi = inner;
+  for (let i = 0; i < 40; i += 1) {
+    const mid = { x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2 };
+    if (insideShape(n, mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+};
+
+/** Puts both ends of a route on the outlines the view draws. */
 const clipToOutlines = (
   raw: ReadonlyArray<Point>,
   from: PositionedFlowNode,
   to: PositionedFlowNode,
 ): ReadonlyArray<Point> => {
   if (raw.length < 2) {
-    const a = outlinePoint(from, { x: to.cx, y: to.cy });
-    const b = outlinePoint(to, { x: from.cx, y: from.cy });
-    return [a, b];
+    return [outlinePoint(from, { x: to.cx, y: to.cy }), outlinePoint(to, { x: from.cx, y: from.cy })];
   }
-  const inner = raw.slice(1, -1);
-  const afterStart = inner[0] ?? raw[raw.length - 1]!;
-  const beforeEnd = inner[inner.length - 1] ?? raw[0]!;
-  const start = outlinePoint(from, afterStart);
-  const end = outlinePoint(to, beforeEnd);
-  return [start, ...inner, end];
+  const out = [...raw];
+  out[0] = pushOntoOutline(out[0]!, out[1]!, from);
+  out[out.length - 1] = pushOntoOutline(out[out.length - 1]!, out[out.length - 2]!, to);
+  return out;
 };
 
 const legendItemsFor = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {

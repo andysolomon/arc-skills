@@ -76,7 +76,7 @@ New folder `src/diagrams/flowchart/` laid out like `sequence/`:
 |---|---|
 | `model.ts` | Effect `Schema` types: `FlowNode` (id, label, sublabel, shape, role, tag, cluster, link), `FlowEdge` (from, to, label, head at each end, stroke, minlen, focal), `FlowCluster` (id, title, parent, children), `FlowchartModel` (direction, title, eyebrow, description). |
 | `normalize.ts` | Mermaid model + annotations → `FlowchartModel`. Fails with `CuratedRenderUnsupportedError` on anything outside the v1 scope. |
-| `layout.ts` | Sizes nodes with `estimateTextWidth`, runs dagre, snaps to the 4 px grid, places cluster titles, edge labels and the legend, and computes the canvas. Returns rectangles only, as `layoutSequenceDiagram` does, so the property test can read them. |
+| `layout.ts` | Sizes nodes with `estimateTextWidth`, runs ELK (dagre until phase 4b), snaps to the 4 px grid, places cluster titles, edge labels and the legend, and computes the canvas. Returns rectangles only, as `layoutSequenceDiagram` does, so the property test can read them. |
 | `view.ts` | Effect UI `Html` SVG: shapes, edges with rounded bends, arrowheads, cluster frames, legend, dots, the `prefers-color-scheme` dark CSS, and the embedded Mermaid source. |
 | `drawio.ts` | `mxfile` with a vertex per node (shape styles `rhombus`, `ellipse`, `cylinder3`, `hexagon`, `process`, rounded), a container per cluster (`container=1`, children with relative coordinates) and an edge per edge with `source`, `target` and the waypoints. |
 
@@ -132,6 +132,30 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
    cluster, so resvg blends them identically. Titles draw after edges. draw.io still uses the
    one-box fallback `mxfile` until phase 5. Snapshots: the two flowchart fallback cases now
    force `engine: "mermaid"`, and three curated cases were added.
+4b. **Match diagram-design's flowchart rules.** Added 2026-12-20, after comparing a render of
+   diagram-design's reference flowchart (`type-flowchart.md`, connector rules in its SKILL.md
+   §6) with ours. Each rule becomes a property in `test/flowchart-properties.test.ts`.
+   1. **Orthogonal routing.** Every edge is horizontal and vertical segments with rounded
+      elbows (r = 8). Edges on one side of a node each get their own attach point. No edge
+      runs behind a node it doesn't connect, and no two edges share a stretch of line.
+      Engine: ELK (`elkjs`, layered, `edgeRouting: ORTHOGONAL`,
+      `hierarchyHandling: INCLUDE_CHILDREN`) replaces dagre; see Decisions. ELK's ends sit on
+      the bounding box, so each end is pushed along its first segment onto the drawn outline.
+      Subgraph titles are top padding (ELK node labels either reserved a left column or
+      didn't widen the subgraph); a subgraph narrower than its title is widened on another
+      pass. Self-loops are drawn by the layout itself, with ELK keeping their room free.
+      Done 2026-12-20.
+   2. **A straight main path.** The focal path, or a diamond's first exit, stays in one line,
+      and the other exits branch to the side (ELK `priority.straightness` and port sides).
+   3. **Labels beside the line.** Each edge label sits next to its segment with a 6px gap, on
+      a backing, and never on the stroke (ELK `edgeLabels.inline: false`). Property: no edge
+      segment crosses an edge label.
+   4. **Line breaks in diamonds and terminals.** In a diamond, circle or stadium, `<br/>` breaks
+      the name onto a new line; it starts a mono sublabel only in box shapes.
+   5. **The shape tells you the type.** Start/end shapes (stadium, circle) get a quiet tint, and
+      the legend lists each shape used, as "Start / end", "Step", "Decision" and so on.
+   6. **Name weight.** Check that node names actually render at weight 600 in resvg's PNG.
+
 5. **draw.io.** `drawio.ts`. Test: the `mxfile` parses. Vertex count = nodes + clusters, edge count
    = visible edges, and every edge has a `source` and `target` that exist. Open one in draw.io by
    hand once.
@@ -163,6 +187,17 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
 
 Taken 2026-12-20: dagre, fall back on `style`/`classDef`/`linkStyle` (with `--engine curated`
 to force), and polylines with rounded bends. The options weighed are kept below.
+
+Revised 2026-12-20 for phase 4b: the layout engine becomes `elkjs`, and edges become orthogonal.
+diagram-design's connector rules ask for right angles only, separate attach points and labels
+beside the line. A spike of ELK on `delivery-skills-flow`, `ingest-pipeline` and the
+diagram-design reference flowchart routed all three orthogonally, placed labels beside their
+edges, reserved subgraph titles and drew the "approved" back edge as a tight loop where dagre
+detoured. Each layout took about 60 ms. Writing our own router on top of dagre's points would
+have meant building port fanning, track assignment and label placement by hand. Costs: 1.6 MB
+bundled JS (8 MB unpacked, about the same as Mermaid's ELK plugin), an async API (wrapped in
+`Effect.tryPromise`), EPL-2.0 licence, and Mermaid's `minlen` (longer links) is lost because
+ELK has no equivalent.
 
 
 1. **Layout engine.** Recommended: `@dagrejs/dagre`. It's synchronous, deterministic, about 1.4 MB

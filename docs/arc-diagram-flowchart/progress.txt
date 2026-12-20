@@ -11,6 +11,8 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
 [x] 2 Model + normalize + @arc flowchart annotations + fallback triggers
 [x] 3 Layout + flowchart property tests
 [x] 4 View + registry entry (flowcharts go curated)
+[ ] 4b diagram-design rules: orthogonal routing (ELK), straight main path, labels beside
+       the line, <br/> in diamonds, shape legend, name weight
 [ ] 5 draw.io export with real shapes, containers, attached edges
 [ ] 6 Formal claim, evals, docs, examples, README diagram
 
@@ -72,3 +74,41 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             - Rendered delivery-skills-flow in all 5 themes x light/dark and checked by eye.
             - Known nits for later: edge labels sit at the edge midpoint with the line broken
               around them; cross heads read small; dagre routes long back edges wide.
+
+2026-12-20  Phase 4b planned and started (routing first).
+            - Compared with diagram-design's reference flowchart: its connector rules
+              (orthogonal only, fanned attach points, labels beside the line) are the gap.
+            - ELK spike (scratchpad): orthogonal routes, labels beside edges, subgraph titles
+              reserved, tight back edge, ~60 ms per layout. Ends sit on the bounding box and
+              need pushing onto the outline; a few 4px jogs. Decision: ELK replaces dagre.
+
+2026-12-20  Phase 4b item 1 (orthogonal routing) done, uncommitted.
+            - layout.ts runs ELK layered (elkjs ^0.12.2) with orthogonal routing and
+              INCLUDE_CHILDREN; @dagrejs/dagre removed. Subgraphs are compound nodes, so the
+              grow-and-validate pass and insertSpace are gone (a containment check stays as a
+              safety net that declines).
+            - Edge ends are pushed from ELK's bounding boxes onto the drawn outline along the
+              first segment (insideShape + bisection), so ends stay square to the shape.
+            - Jogs under 16px next to a node are straightened by sliding that attach point
+              along the side, when it stays 12px from other attach points and the new line
+              keeps off nodes, labels and other edges.
+            - Subgraph titles: ELK labels reserved a left column (top-left) or didn't widen the
+              subgraph (centered). Now the title band is top padding, and a subgraph narrower
+              than its title gets the shortfall as right padding on another pass (3 at most).
+              Empty subgraphs are sized explicitly.
+            - Self-loops are drawn by us, not ELK (ELK's were a few px across with the label
+              off to one side): rectangles off the sides along the flow, alternating, nested
+              outward, labels beside the outermost loop. Their room is reserved with an empty
+              outside node label, since layered overwrites elk.margins. More loops than fit
+              beside the node decline.
+            - New properties: horizontal/vertical runs only; no edge behind a node it doesn't
+              connect; no two edges sharing a stretch of line; no edge through an edge label.
+              Regressions: self-loop labels (3 shrunk cases); the delivery flow's "approved"
+              edge is one straight line.
+            - 15/15 flowchart properties pass at 2000 runs on seeds 31337, 11, 4242, 2024;
+              declines 3-6 of 2000, all "more self-loops than fit". npm run check 64/64.
+              Curated snapshots regenerated after looking at the renders. Claim re-verified
+              and synced (package-lock changed).
+            - Next: item 2 (straight main path, diamond exits from vertices), then labels
+              6-10px from their line (ELK leaves "FILES TICKET" ~20px off), <br/> in diamonds,
+              shape legend, name weight.
