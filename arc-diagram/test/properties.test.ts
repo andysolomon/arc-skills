@@ -1,0 +1,317 @@
+/**
+ * Property tests for the curated sequence layout. Each property runs on Mermaid source that
+ * fast-check generates, through the real Mermaid parser, normalizer and layout.
+ *
+ * These sample inputs; they prove nothing. A pass means no failure in the runs below.
+ * The seed is fixed so a failure reproduces. Set FC_SEED to try other inputs and FC_RUNS
+ * to run more: `FC_SEED=$RANDOM FC_RUNS=2000 npm test`. A failure prints its seed and path.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { Effect } from "effect";
+import fc from "fast-check";
+import { layoutSequenceDiagram, type SequenceLayout } from "../src/diagrams/sequence/layout.ts";
+import type { SequenceDiagramModel } from "../src/diagrams/sequence/model.ts";
+import { normalizeSequenceModel } from "../src/diagrams/sequence/normalize.ts";
+import { prepareMermaid } from "../src/parser/mermaid.ts";
+
+const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
+const SEED = Number(process.env["FC_SEED"] ?? 20261219);
+const params = { numRuns: RUNS, seed: SEED };
+
+// ---------------------------------------------------------------- generators
+
+type Stmt =
+  | { readonly k: "msg"; readonly a: string; readonly b: string; readonly arrow: string; readonly t: string }
+  | { readonly k: "note"; readonly place: string; readonly a: string; readonly b: string | undefined; readonly t: string }
+  | { readonly k: "frag"; readonly op: string; readonly sections: ReadonlyArray<ReadonlyArray<Stmt>> }
+  | { readonly k: "act"; readonly a: string; readonly body: ReadonlyArray<Stmt> }
+  | { readonly k: "call"; readonly a: string; readonly b: string; readonly t: string; readonly body: ReadonlyArray<Stmt>; readonly back: string };
+
+interface Diagram {
+  readonly ids: ReadonlyArray<string>;
+  /** Runs of participants in declaration order; a labelled run is a Mermaid `box`. */
+  readonly runs: ReadonlyArray<{ readonly box: string | undefined; readonly ids: ReadonlyArray<string> }>;
+  /** `%% @arc box <i> x=.. w=..` overrides, by box index. */
+  readonly bounds: ReadonlyArray<{ readonly x: number | undefined; readonly w: number | undefined }>;
+  readonly autonumber: boolean;
+  readonly statements: ReadonlyArray<Stmt>;
+}
+
+const word = fc.oneof(
+  { weight: 6, arbitrary: fc.constantFrom("get", "token", "ok", "refresh", "POST /v1/items", "200", "retry") },
+  { weight: 2, arbitrary: fc.integer({ min: 12, max: 160 }).map((n) => "x".repeat(n)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 40 }).map((n) => "認証".repeat(n)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 20 }).map((n) => "запрос".repeat(n)) },
+);
+const text = fc.array(word, { minLength: 1, maxLength: 14 }).map((ws) => ws.join(" "));
+const arrow = fc.constantFrom("->>", "-->>", "->", "-->", "-x", "--x", "-)", "--)");
+
+const diagram: fc.Arbitrary<Diagram> = fc
+  .array(
+    fc.record({
+      boxed: fc.boolean(),
+      size: fc.integer({ min: 1, max: 2 }),
+      label: fc.constantFrom("Edge", "Core services", "Data"),
+    }),
+    { minLength: 1, maxLength: 4 },
+  )
+  .chain((spec) => {
+    let n = 0;
+    const runs = spec.map((r) => ({
+      box: r.boxed ? r.label : undefined,
+      ids: Array.from({ length: r.size }, () => `P${n++}`),
+    }));
+    const ids = runs.flatMap((r) => r.ids);
+    const boxCount = runs.filter((r) => r.box !== undefined).length;
+    const id = fc.constantFrom(...ids);
+    const leaves: ReadonlyArray<fc.Arbitrary<Stmt>> = [
+      fc.record({ k: fc.constant("msg" as const), a: id, b: id, arrow, t: text }),
+      fc.record({
+        k: fc.constant("note" as const),
+        place: fc.constantFrom("over", "left of", "right of"),
+        a: id,
+        b: fc.option(id, { nil: undefined }),
+        t: text,
+      }),
+    ];
+    // Curated rendering takes fragments two levels deep; deeper ones fall back to Mermaid
+    // (normalize.ts), so the generator stays within what the layout is asked to draw.
+    const stmtAt = (level: number, fragDepth: number): fc.Arbitrary<Stmt> => {
+      if (level >= 3) return fc.oneof(...leaves);
+      const inner = stmtAt(level + 1, fragDepth);
+      return fc.oneof(
+        ...leaves,
+        ...(fragDepth < 2
+          ? [
+              fc.record({
+                k: fc.constant("frag" as const),
+                op: fc.constantFrom("alt", "opt", "loop", "par", "critical", "break"),
+                sections: fc.array(fc.array(stmtAt(level + 1, fragDepth + 1), { minLength: 1, maxLength: 3 }), {
+                  minLength: 1,
+                  maxLength: 2,
+                }),
+              }),
+            ]
+          : []),
+        fc.record({ k: fc.constant("act" as const), a: id, body: fc.array(inner, { maxLength: 2 }) }),
+        fc.record({
+          k: fc.constant("call" as const),
+          a: id,
+          b: id,
+          t: text,
+          body: fc.array(inner, { maxLength: 2 }),
+          back: text,
+        }),
+      );
+    };
+    const stmt = stmtAt(0, 0);
+    return fc.record({
+      ids: fc.constant(ids),
+      runs: fc.constant(runs),
+      bounds: fc.array(
+        fc.record({
+          x: fc.option(fc.integer({ min: -40, max: 1400 }), { nil: undefined }),
+          w: fc.option(fc.integer({ min: 0, max: 1400 }), { nil: undefined }),
+        }),
+        { minLength: boxCount, maxLength: boxCount },
+      ),
+      autonumber: fc.boolean(),
+      statements: fc.array(stmt, { minLength: 1, maxLength: 6 }),
+    });
+  });
+
+/** Only alt, par and critical take more than one section; the rest keep their first. */
+const sectionsOf = (s: Extract<Stmt, { k: "frag" }>): ReadonlyArray<ReadonlyArray<Stmt>> =>
+  ["alt", "par", "critical"].includes(s.op) ? s.sections : s.sections.slice(0, 1);
+
+const toMermaid = (d: Diagram): string => {
+  const out = ["sequenceDiagram"];
+  if (d.autonumber) out.push("  autonumber");
+  for (const run of d.runs) {
+    if (run.box !== undefined) out.push(`  box ${run.box}`);
+    for (const p of run.ids) out.push(`    participant ${p}`);
+    if (run.box !== undefined) out.push("  end");
+  }
+  d.bounds.forEach((b, i) => {
+    const kv = [b.x !== undefined ? `x=${b.x}` : "", b.w !== undefined ? `w=${b.w}` : ""].filter(Boolean);
+    if (kv.length > 0) out.push(`  %% @arc box ${i} ${kv.join(" ")}`);
+  });
+  const sectionWord = (op: string): string => (op === "par" ? "and" : op === "critical" ? "option" : "else");
+  const emit = (xs: ReadonlyArray<Stmt>, ind: string): void => {
+    for (const s of xs) {
+      switch (s.k) {
+        case "msg":
+          out.push(`${ind}${s.a}${s.arrow}${s.b}: ${s.t}`);
+          break;
+        case "note":
+          out.push(`${ind}Note ${s.place} ${s.a}${s.place === "over" && s.b !== undefined ? `,${s.b}` : ""}: ${s.t}`);
+          break;
+        case "frag": {
+          sectionsOf(s).forEach((body, i) => {
+            out.push(i === 0 ? `${ind}${s.op} guard ${i}` : `${ind}${sectionWord(s.op)} guard ${i}`);
+            emit(body, `${ind}  `);
+          });
+          out.push(`${ind}end`);
+          break;
+        }
+        case "act":
+          out.push(`${ind}activate ${s.a}`);
+          emit(s.body, `${ind}  `);
+          out.push(`${ind}deactivate ${s.a}`);
+          break;
+        case "call":
+          if (s.a === s.b) {
+            emit([{ k: "act", a: s.a, body: s.body }], ind);
+          } else {
+            out.push(`${ind}${s.a}->>+${s.b}: ${s.t}`);
+            emit(s.body, `${ind}  `);
+            out.push(`${ind}${s.b}-->>-${s.a}: ${s.back}`);
+          }
+          break;
+      }
+    }
+  };
+  emit(d.statements, "  ");
+  return out.join("\n");
+};
+
+/** How many activation bars the source opens. */
+const activationsIn = (xs: ReadonlyArray<Stmt>): number =>
+  xs.reduce((n, s) => {
+    switch (s.k) {
+      case "act":
+        return n + 1 + activationsIn(s.body);
+      case "call":
+        return n + 1 + activationsIn(s.body);
+      case "frag":
+        return n + sectionsOf(s).reduce((m, sec) => m + activationsIn(sec), 0);
+      default:
+        return n;
+    }
+  }, 0);
+
+const render = async (d: Diagram): Promise<{ readonly model: SequenceDiagramModel; readonly layout: SequenceLayout }> => {
+  const prepared = await Effect.runPromise(prepareMermaid(toMermaid(d)));
+  const model = await Effect.runPromise(normalizeSequenceModel(prepared.model, prepared.annotations));
+  return { model, layout: layoutSequenceDiagram(model) };
+};
+
+// ---------------------------------------------------------------- properties
+
+interface Rect {
+  readonly what: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Every rectangle the SVG view draws from the layout, by its layout fields. */
+const drawnRects = (l: SequenceLayout): ReadonlyArray<Rect> => [
+  ...l.actors.map((a) => ({ what: `actor ${a.actor.id}`, x: a.x, y: a.y, width: a.width, height: a.height })),
+  ...l.messages.map((m) => ({ what: `label of message ${m.index} "${m.displayText.slice(0, 24)}"`, x: m.maskX, y: m.maskY, width: m.maskWidth, height: m.maskHeight })),
+  ...l.messages
+    .filter((m) => m.isSelf)
+    .map((m) => ({ what: `self-loop of message ${m.index}`, x: m.x1, y: m.y, width: m.selfLoopWidth, height: m.selfLoopHeight })),
+  ...l.notes.map((n, i) => ({ what: `note ${i} "${(n.lines[0] ?? "").slice(0, 24)}"`, x: n.x, y: n.y, width: n.width, height: n.height })),
+  ...l.fragments.map((f) => ({ what: `${f.operator} fragment`, x: f.x, y: f.y, width: f.width, height: f.height })),
+  ...l.boxes.map((b) => ({ what: `box "${b.label}"`, x: b.x, y: b.y, width: b.width, height: b.height })),
+  ...l.activations.map((a) => ({ what: `activation on ${a.actorId}`, x: a.x, y: a.y, width: a.width, height: a.height })),
+];
+
+const offCanvas = (l: SequenceLayout): ReadonlyArray<string> =>
+  drawnRects(l)
+    .filter((r) => r.x < 0 || r.y < 0 || r.x + r.width > l.width || r.y + r.height > l.height)
+    .map((r) => `${r.what} spans x ${r.x}..${r.x + r.width}, y ${r.y}..${r.y + r.height} on a ${l.width}x${l.height} canvas`);
+
+describe("sequence layout properties (fast-check)", () => {
+  it("draws nothing off the canvas", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout } = await render(d);
+        assert.deepEqual(offCanvas(layout), [], toMermaid(d));
+      }),
+      params,
+    );
+  });
+
+  it("places messages down the page in source order", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout } = await render(d);
+        for (let i = 1; i < layout.messages.length; i += 1) {
+          const prev = layout.messages[i - 1]!;
+          const cur = layout.messages[i]!;
+          assert.ok(cur.index > prev.index, `message ${cur.index} follows ${prev.index}`);
+          assert.ok(cur.y > prev.y, `message ${cur.index} at y=${cur.y} is not below message ${prev.index} at y=${prev.y}`);
+        }
+      }),
+      params,
+    );
+  });
+
+  it("draws each group box around exactly its members' lifelines", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout } = await render(d);
+        const declared = d.runs.filter((r) => r.box !== undefined);
+        assert.equal(layout.boxes.length, declared.length);
+        layout.boxes.forEach((box, i) => {
+          assert.deepEqual(box.participants, declared[i]!.ids);
+          const right = box.x + box.width;
+          for (const a of layout.actors) {
+            const inside = a.cx >= box.x && a.cx <= right;
+            const member = box.participants.includes(a.actor.id);
+            assert.equal(inside, member, `${a.actor.id} (cx ${a.cx}) vs box "${box.label}" ${box.x}..${right}`);
+          }
+        });
+      }),
+      params,
+    );
+  });
+
+  it("closes every activation bar on its own lifeline", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout } = await render(d);
+        assert.equal(layout.activations.length, activationsIn(d.statements));
+        const cxOf = new Map(layout.actors.map((a) => [a.actor.id, a.cx]));
+        for (const bar of layout.activations) {
+          const cx = cxOf.get(bar.actorId);
+          assert.ok(cx !== undefined, `bar on unknown actor ${bar.actorId}`);
+          assert.ok(bar.height > 0, `bar on ${bar.actorId} has height ${bar.height}`);
+          assert.ok(bar.depth >= 0);
+          assert.equal(bar.x, cx - 4 + bar.depth * 4, `bar on ${bar.actorId} at depth ${bar.depth}`);
+          assert.ok(bar.y >= layout.lifelineTopY, `bar on ${bar.actorId} starts above its lifeline`);
+        }
+      }),
+      params,
+    );
+  });
+});
+
+// Shrunk counterexamples that fast-check or a probe found, kept as plain examples.
+describe("sequence layout regressions", () => {
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    [
+      "a long label between the last two actors",
+      `sequenceDiagram\n  participant A\n  participant B\n  participant C\n  C->>B: ${"word ".repeat(24).trim()}`,
+    ],
+    [
+      "a long label between two actors, with CJK",
+      `sequenceDiagram\n  participant P0\n  participant P1\n  P0->>P1: ${"x".repeat(70)} ${"認証".repeat(8)}\n  P0->>P0: 認証`,
+    ],
+    [
+      "an unbroken word in a note over the first actor",
+      `sequenceDiagram\n  participant A\n  participant B\n  Note over A: https://example.com/${"x".repeat(110)}`,
+    ],
+  ];
+  for (const [name, source] of cases) {
+    it(`keeps ${name} on the canvas`, async () => {
+      const prepared = await Effect.runPromise(prepareMermaid(source));
+      const model = await Effect.runPromise(normalizeSequenceModel(prepared.model, prepared.annotations));
+      assert.deepEqual(offCanvas(layoutSequenceDiagram(model)), []);
+    });
+  }
+});
