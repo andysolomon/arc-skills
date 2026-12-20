@@ -122,6 +122,7 @@ export const renderDiagram = (
           dots,
           framed,
           showLegend: options.legend,
+          forced: engineChoice === "curated",
         })
         .pipe(Effect.result);
 
@@ -135,6 +136,7 @@ export const renderDiagram = (
         svg = res.svg;
         mxFileXml = res.mxFileXml;
         html = formats.has("html") ? res.html : undefined;
+        warnings.push(...(res.warnings ?? []));
       } else if (
         engineChoice === "curated" &&
         !(curatedAttempt.failure instanceof CuratedRenderUnsupportedError)

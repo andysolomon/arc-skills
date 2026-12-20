@@ -1,4 +1,6 @@
 import dagre from "@dagrejs/dagre";
+import { Effect } from "effect";
+import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
 import type { FlowCluster, FlowEdge, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
 
@@ -77,7 +79,8 @@ export interface FlowchartLayoutOptions {
 export const NODE_LABEL = { size: 12, advance: 0.62, lineHeight: 16 } as const;
 export const NODE_SUB = { size: 9, advance: 0.62, lineHeight: 13 } as const;
 export const NODE_TAG = { size: 7, advance: 0.65, spacing: 0.08, height: 12, gap: 6 } as const;
-export const EDGE_LABEL = { size: 8.5, advance: 0.62, spacing: 0.08, height: 16 } as const;
+/** Latin edge labels are uppercase mono; others keep their case in a larger sans. */
+export const EDGE_LABEL = { size: 8.5, sizeNonLatin: 10, advance: 0.62, spacing: 0.08, height: 16 } as const;
 export const CLUSTER_TITLE = { size: 8.5, advance: 0.62, spacing: 0.12, height: 16 } as const;
 
 const MARGIN = 48;
@@ -197,8 +200,12 @@ const edgeLabelText = (text: string) => {
   return { text: nonLatin ? text : text.toUpperCase(), uppercase: !nonLatin };
 };
 
-const edgeLabelSize = (text: string) => ({
-  width: snap4(estimateTextWidth(text, EDGE_LABEL.size, EDGE_LABEL.advance, EDGE_LABEL.spacing) + 16),
+const edgeLabelSize = (lbl: { readonly text: string; readonly uppercase: boolean }) => ({
+  width: snap4(
+    (lbl.uppercase
+      ? estimateTextWidth(lbl.text, EDGE_LABEL.size, EDGE_LABEL.advance, EDGE_LABEL.spacing)
+      : estimateTextWidth(lbl.text, EDGE_LABEL.sizeNonLatin, EDGE_LABEL.advance)) + 16,
+  ),
   height: EDGE_LABEL.height,
 });
 
@@ -317,18 +324,23 @@ export const outlinePoint = (n: PositionedFlowNode, toward: Point): Point => {
 
 // ---------------------------------------------------------------- layout
 
-const TITLE_PREFIX = "\u0000title:";
+/** Room opened at the top of each subgraph for its title. */
+const TITLE_BAND = 24;
+
+/** Space kept between a subgraph's edge and the members it is grown to hold. */
+const CLUSTER_PAD = 16;
 
 /**
  * Lays out a curated flowchart with dagre, then snaps it to the 4px grid, gives each subgraph a
  * title band, clips edges to the drawn outlines and sizes the canvas to hold everything.
+ * Fails with `CuratedRenderUnsupportedError` in the rare case dagre's subgraphs can't be made
+ * to hold their own members without taking in someone else's; the pipeline then falls back.
  */
 export const layoutFlowchart = (
   model: FlowchartModel,
   options: FlowchartLayoutOptions = {},
-): FlowchartLayout => {
+): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
   const sized = new Map(model.nodes.map((n) => [n.id, sizeNode(n)]));
-  const reversed = model.direction === "BT" || model.direction === "RL";
 
   const g = new dagre.graphlib.Graph({ compound: true, multigraph: true });
   g.setGraph({
@@ -345,43 +357,23 @@ export const layoutFlowchart = (
     g.setNode(s.node.id, { width: s.width, height: s.height });
   }
 
-  // Subgraphs, with an invisible title node per subgraph. Every node and title inside the
-  // subgraph sits at least one rank past it, so its rank holds nothing else of the subgraph:
-  // that empty band (a row in TB/BT, a column in LR/RL) is where the title is drawn.
   const titleTexts = new Map(model.clusters.map((c) => [c.id, clusterTitleText(c.title)]));
   for (const c of model.clusters) {
     g.setNode(c.id, {});
     if (c.parent !== undefined) g.setParent(c.id, c.parent);
-    const titleId = `${TITLE_PREFIX}${c.id}`;
-    g.setNode(titleId, { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: CLUSTER_TITLE.height });
-    g.setParent(titleId, c.id);
   }
   for (const n of model.nodes) {
     if (n.cluster !== undefined) g.setParent(n.id, n.cluster);
   }
-  const insideOf = (clusterId: string): ReadonlyArray<string> => {
-    const out: Array<string> = [];
-    for (const n of model.nodes) {
-      let c = n.cluster;
-      while (c !== undefined) {
-        if (c === clusterId) {
-          out.push(n.id);
-          break;
-        }
-        c = model.clusters.find((k) => k.id === c)?.parent;
-      }
-    }
-    for (const k of model.clusters) {
-      if (k.parent === clusterId) out.push(`${TITLE_PREFIX}${k.id}`);
-    }
-    return out;
-  };
+  // dagre gives a subgraph with no members no position at all (NaN), so an empty one holds an
+  // invisible placeholder as wide as its title; it is never drawn.
   for (const c of model.clusters) {
-    const titleId = `${TITLE_PREFIX}${c.id}`;
-    for (const member of insideOf(c.id)) {
-      // Pointing the edge back up in BT/RL keeps the title on the side that is drawn first.
-      if (reversed) g.setEdge(member, titleId, { minlen: 1, weight: 1 }, `t:${c.id}:${member}`);
-      else g.setEdge(titleId, member, { minlen: 1, weight: 1 }, `t:${c.id}:${member}`);
+    const empty =
+      !model.nodes.some((n) => n.cluster === c.id) && !model.clusters.some((k) => k.parent === c.id);
+    if (empty) {
+      const id = `\u0000empty:${c.id}`;
+      g.setNode(id, { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: 24 });
+      g.setParent(id, c.id);
     }
   }
 
@@ -396,7 +388,7 @@ export const layoutFlowchart = (
       {
         minlen: e.minlen,
         weight: e.stroke === "invisible" ? 1 : 2,
-        ...(lbl !== undefined ? { ...edgeLabelSize(lbl.text), labelpos: "c" } : {}),
+        ...(lbl !== undefined ? { ...edgeLabelSize(lbl), labelpos: "c" } : {}),
       },
       `e${e.index}`,
     );
@@ -404,18 +396,132 @@ export const layoutFlowchart = (
 
   dagre.layout(g);
 
-  // ---- read positions back (dagre gives centers), snapped to the grid
+  // ---- dagre's geometry, kept as centers (nodes, labels), edges (clusters) and points, so
+  // space can be inserted into it before anything is placed for good
+  const centers = new Map<string, { x: number; y: number }>();
+  for (const id of sized.keys()) {
+    const d = g.node(id);
+    centers.set(id, { x: d.x, y: d.y });
+  }
+  const spans = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+  for (const c of model.clusters) {
+    const d = g.node(c.id);
+    spans.set(c.id, { x0: d.x - d.width / 2, y0: d.y - d.height / 2, x1: d.x + d.width / 2, y1: d.y + d.height / 2 });
+  }
+  const routes = model.edges.map((e) => {
+    const d = g.edge({ v: e.from, w: e.to, name: `e${e.index}` });
+    return {
+      points: (d.points ?? []).map((p: Point) => ({ x: p.x, y: p.y })),
+      labelCenter: typeof d.x === "number" && typeof d.y === "number" ? { x: d.x, y: d.y } : undefined,
+    };
+  });
+
+  /**
+   * Opens `size` of empty space just past each cut: every coordinate beyond a cut moves on by
+   * its size. Nodes and labels move by their centers, so none is split; subgraphs move each
+   * edge, so a subgraph that a cut crosses grows. The shift never brings two things closer,
+   * so nothing that was apart can overlap and nothing inside a subgraph can leave it.
+   */
+  const insertSpace = (axis: "x" | "y", cuts: ReadonlyArray<{ readonly at: number; readonly size: number }>) => {
+    const bySpot = new Map<number, number>();
+    for (const c of cuts) bySpot.set(c.at, Math.max(bySpot.get(c.at) ?? 0, c.size));
+    const f = (v: number): number => {
+      let out = v;
+      for (const [at, size] of bySpot) if (v > at) out += size;
+      return out;
+    };
+    for (const c of centers.values()) c[axis] = f(c[axis]);
+    for (const s of spans.values()) {
+      if (axis === "x") {
+        s.x0 = f(s.x0);
+        s.x1 = f(s.x1);
+      } else {
+        s.y0 = f(s.y0);
+        s.y1 = f(s.y1);
+      }
+    }
+    for (const r of routes) {
+      for (const p of r.points) p[axis] = f(p[axis]);
+      if (r.labelCenter !== undefined) r.labelCenter[axis] = f(r.labelCenter[axis]);
+    }
+  };
+
+  // dagre can leave a node outside its subgraph when edges cross between subgraphs. Grow each
+  // subgraph, innermost first, until it holds its members; then make sure the growth did not
+  // take in a node or subgraph that is not its own.
+  const boxOf = (id: string): Rect => {
+    const c = centers.get(id)!;
+    const s = sized.get(id)!;
+    return { x: c.x - s.width / 2, y: c.y - s.height / 2, width: s.width, height: s.height };
+  };
+  const grow = (span: { x0: number; y0: number; x1: number; y1: number }, r: Rect, pad: number) => {
+    span.x0 = Math.min(span.x0, r.x - pad);
+    span.y0 = Math.min(span.y0, r.y - pad);
+    span.x1 = Math.max(span.x1, r.x + r.width + pad);
+    span.y1 = Math.max(span.y1, r.y + r.height + pad);
+  };
+  const spanRect = (id: string): Rect => {
+    const s = spans.get(id)!;
+    return { x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0 };
+  };
+  for (const c of [...model.clusters].sort((a, b) => b.depth - a.depth)) {
+    const span = spans.get(c.id)!;
+    for (const n of model.nodes) if (n.cluster === c.id) grow(span, boxOf(n.id), CLUSTER_PAD);
+    for (const k of model.clusters) if (k.parent === c.id) grow(span, spanRect(k.id), CLUSTER_PAD);
+  }
+  const lineage = (clusterId: string | undefined): ReadonlyArray<string> => {
+    const out: Array<string> = [];
+    for (let c = clusterId; c !== undefined; c = model.clusters.find((k) => k.id === c)?.parent) out.push(c);
+    return out;
+  };
+  const meets = (a: Rect, b: Rect): boolean =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const c of model.clusters) {
+    const r = spanRect(c.id);
+    for (const n of model.nodes) {
+      if (!lineage(n.cluster).includes(c.id) && meets(r, boxOf(n.id))) {
+        return Effect.fail(
+          new CuratedRenderUnsupportedError({
+            diagramType: "flowchart-v2",
+            reason: `the layout could not keep node "${n.id}" out of subgraph "${c.id}"`,
+          }),
+        );
+      }
+    }
+    for (const k of model.clusters) {
+      const related = lineage(c.id).includes(k.id) || lineage(k.id).includes(c.id);
+      if (k !== c && !related && meets(r, spanRect(k.id))) {
+        return Effect.fail(
+          new CuratedRenderUnsupportedError({
+            diagramType: "flowchart-v2",
+            reason: `the layout could not keep subgraphs "${c.id}" and "${k.id}" apart`,
+          }),
+        );
+      }
+    }
+  }
+
+  // A title band at the top of every subgraph, then room for any title wider than its subgraph.
+  insertSpace("y", model.clusters.map((c) => ({ at: spans.get(c.id)!.y0, size: TITLE_BAND })));
+  insertSpace(
+    "x",
+    model.clusters.flatMap((c) => {
+      const s = spans.get(c.id)!;
+      const need = clusterTitleWidth(titleTexts.get(c.id)!) + 24 - (s.x1 - s.x0);
+      return need > 0 ? [{ at: s.x1 - 0.01, size: snap4(need) }] : [];
+    }),
+  );
+
+  // ---- place everything, snapped to the grid
   const nodes: Array<PositionedFlowNode> = [];
   for (const s of sized.values()) {
-    const d = g.node(s.node.id);
-    const cx = round4(d.x);
-    const cy = round4(d.y);
-    const x = cx - s.width / 2;
-    const y = cy - s.height / 2;
+    const center = centers.get(s.node.id)!;
+    const cx = round4(center.x);
+    const cy = round4(center.y);
     nodes.push({
       node: s.node,
-      x,
-      y,
+      x: cx - s.width / 2,
+      y: cy - s.height / 2,
       width: s.width,
       height: s.height,
       cx,
@@ -434,38 +540,29 @@ export const layoutFlowchart = (
   const nodeById = new Map(nodes.map((n) => [n.node.id, n]));
 
   const clusters: Array<PositionedFlowCluster> = model.clusters.map((c) => {
-    const d = g.node(c.id);
-    const title = g.node(`${TITLE_PREFIX}${c.id}`);
+    const s = spans.get(c.id)!;
     const text = titleTexts.get(c.id)!;
-    const textW = clusterTitleWidth(text);
-    const x = d.x - d.width / 2;
-    const y = d.y - d.height / 2;
-    // The title goes exactly where dagre put the title node. The cluster's box is the union of
-    // its ranks, so other parts of the title's rank inside that box can hold edge labels or
-    // nodes of other subgraphs; only the title node's own box is sure to be clear.
     const titleBox: Rect = {
-      x: title.x - title.width / 2 + 12,
-      y: title.y - CLUSTER_TITLE.height / 2,
-      width: textW,
+      x: s.x0 + 12,
+      y: s.y0 + TITLE_BAND - CLUSTER_TITLE.height,
+      width: clusterTitleWidth(text),
       height: CLUSTER_TITLE.height,
     };
-    return { cluster: c, x, y, width: d.width, height: d.height, titleBox, titleText: text };
+    return { cluster: c, x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0, titleBox, titleText: text };
   });
 
-  const edges: Array<PositionedFlowEdge> = model.edges.map((e) => {
-    const d = g.edge({ v: e.from, w: e.to, name: `e${e.index}` });
+  const edges: Array<PositionedFlowEdge> = model.edges.map((e, i) => {
     if (e.stroke === "invisible") return { edge: e, points: [] };
-    const raw = (d.points ?? []).map((p: Point) => ({ x: p.x, y: p.y }));
-    const from = nodeById.get(e.from)!;
-    const to = nodeById.get(e.to)!;
-    const points = clipToOutlines(raw, from, to);
+    const route = routes[i]!;
+    const points = clipToOutlines(route.points, nodeById.get(e.from)!, nodeById.get(e.to)!);
     const lbl = labels.get(e.index);
+    const c = route.labelCenter;
     const label =
-      lbl !== undefined && typeof d.x === "number" && typeof d.y === "number"
+      lbl !== undefined && c !== undefined
         ? {
-            ...edgeLabelSize(lbl.text),
-            x: d.x - edgeLabelSize(lbl.text).width / 2,
-            y: d.y - EDGE_LABEL.height / 2,
+            ...edgeLabelSize(lbl),
+            x: c.x - edgeLabelSize(lbl).width / 2,
+            y: c.y - EDGE_LABEL.height / 2,
             text: lbl.text,
             uppercase: lbl.uppercase,
           }
@@ -529,7 +626,7 @@ export const layoutFlowchart = (
     legend = { separatorY, eyebrowY, items };
   }
 
-  return { width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend };
+  return Effect.succeed({ width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend });
 };
 
 /** Replaces dagre's box-clipped ends with points on the outlines the view draws. */

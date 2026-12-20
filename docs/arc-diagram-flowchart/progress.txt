@@ -10,7 +10,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
 [x] 1 Groundwork: dagre dep, shared/ extract, engine union, neutral HTML, claim re-sync
 [x] 2 Model + normalize + @arc flowchart annotations + fallback triggers
 [x] 3 Layout + flowchart property tests
-[ ] 4 View + registry entry (flowcharts go curated)
+[x] 4 View + registry entry (flowcharts go curated)
 [ ] 5 draw.io export with real shapes, containers, attached edges
 [ ] 6 Formal claim, evals, docs, examples, README diagram
 
@@ -51,3 +51,24 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             - Sublabels keep <br/> as line breaks (normalizer change).
             - test/flowchart-properties.test.ts: 6 properties at 1000 runs (13 s). Also passed
               at 2000 runs on seeds 11, 4242, 90210 and 777. The suite is 50/50.
+
+2026-12-20  Phase 4 done.
+            - flowchart/view.ts: shapes with role treatments, tag chips, rounded-bend edges,
+              arrow/circle/cross markers at either end, dotted/thick/focal strokes, cluster
+              frames and titles, legend, dots, and the dark CSS for --mode auto. A node with a
+              link becomes <a href>, and a tooltip becomes its aria-label.
+            - Registered under flowchart-v2. The source's own styles fall back with a reason.
+              --engine curated draws it anyway, with a warning naming what was dropped.
+            - Layout change: no title nodes. dagre laid subgraphs side by side with them in.
+              Title bands are inserted after layout. The layout can now decline (dagre put a
+              node outside its subgraph and growing would swallow a foreign node); that falls
+              back to Mermaid. Decline rate is at most 1/2000 on the seeds tried, and a property
+              caps it at 1%.
+            - examples/ingest-pipeline.mmd shows every shape, the edge styles and the focal path.
+            - Tests: pipeline (delivery-skills-flow curated in 4 formats, --mode auto, styled
+              fallback + forced), CLI stdin now curated, snapshots (fallback cases pinned to
+              engine mermaid, 3 curated cases). npm run check 58/58. check-contrast 60/60.
+              nothing-off-canvas still PASS (its covered code is unchanged).
+            - Rendered delivery-skills-flow in all 5 themes x light/dark and checked by eye.
+            - Known nits for later: edge labels sit at the edge midpoint with the line broken
+              around them; cross heads read small; dagre routes long back edges wide.

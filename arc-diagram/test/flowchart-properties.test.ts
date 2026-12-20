@@ -146,10 +146,21 @@ const toMermaid = (d: Diagram): string => {
   return out.join("\n");
 };
 
-const render = async (d: Diagram): Promise<{ readonly model: FlowchartModel; readonly layout: FlowchartLayout }> => {
+/** The layout, or the reason it declined (the pipeline then falls back to Mermaid). */
+const render = async (
+  d: Diagram,
+): Promise<{ readonly model: FlowchartModel; readonly layout?: FlowchartLayout; readonly declined?: string }> => {
   const prepared = await Effect.runPromise(prepareMermaid(toMermaid(d)));
   const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
-  return { model, layout: layoutFlowchart(model) };
+  const result = await Effect.runPromise(layoutFlowchart(model).pipe(Effect.result));
+  return result._tag === "Success" ? { model, layout: result.success } : { model, declined: result.failure.reason };
+};
+
+/** The layout of `d`; a declined layout skips the run, and the decline test bounds how often. */
+const laidOut = async (d: Diagram): Promise<FlowchartLayout> => {
+  const { layout } = await render(d);
+  fc.pre(layout !== undefined);
+  return layout!;
 };
 
 // ---------------------------------------------------------------- geometry
@@ -221,7 +232,7 @@ describe("flowchart layout properties (fast-check)", () => {
   it("draws nothing off the canvas", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
-        const { layout: l } = await render(d);
+        const l = await laidOut(d);
         const off = drawn(l)
           .filter(({ r }) => r.x < 0 || r.y < 0 || r.x + r.width > l.width || r.y + r.height > l.height)
           .map(({ what, r }) => `${what} spans ${describeRect(r)} on a ${l.width}x${l.height} canvas`);
@@ -234,7 +245,7 @@ describe("flowchart layout properties (fast-check)", () => {
   it("keeps nodes, edge labels and subgraph titles from overlapping", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
-        const { layout: l } = await render(d);
+        const l = await laidOut(d);
         const clashes: Array<string> = [];
         l.nodes.forEach((a, i) => {
           for (const b of l.nodes.slice(i + 1)) {
@@ -269,7 +280,7 @@ describe("flowchart layout properties (fast-check)", () => {
   it("draws each node inside its subgraphs, and sibling subgraphs apart", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
-        const { layout: l } = await render(d);
+        const l = await laidOut(d);
         const byId = new Map(l.clusters.map((c) => [c.cluster.id, c]));
         for (const n of l.nodes) {
           for (const id of ancestors(l, n.node.cluster)) {
@@ -298,7 +309,7 @@ describe("flowchart layout properties (fast-check)", () => {
   it("starts each edge on its source's outline and ends it on its target's", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
-        const { layout: l } = await render(d);
+        const l = await laidOut(d);
         const byId = new Map(l.nodes.map((n) => [n.node.id, n]));
         for (const e of l.edges) {
           if (e.edge.stroke === "invisible") {
@@ -324,7 +335,7 @@ describe("flowchart layout properties (fast-check)", () => {
   it("fits every node's text inside its shape", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
-        const { layout: l } = await render(d);
+        const l = await laidOut(d);
         for (const n of l.nodes) {
           const t = n.textBox;
           assert.ok(contains(n, t), `text of ${n.node.id} leaves its box\n${toMermaid(d)}`);
@@ -348,12 +359,25 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
+  it("declines rarely: under 1% of generated flowcharts fall back for layout", async () => {
+    const reasons: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { declined } = await render(d);
+        if (declined !== undefined) reasons.push(declined);
+      }),
+      params,
+    );
+    if (process.env["FC_REPORT"] === "1") console.log(`declined ${reasons.length} of ${RUNS}`);
+    assert.ok(reasons.length <= RUNS / 100, `${reasons.length} of ${RUNS} declined:\n${reasons.slice(0, 5).join("\n")}`);
+  });
+
   it("gives the same layout for the same source", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
         const a = await render(d);
         const b = await render(d);
-        assert.deepEqual(a.layout, b.layout);
+        assert.deepEqual(a, b);
       }),
       { ...params, numRuns: Math.max(1, Math.floor(RUNS / 10)) },
     );
@@ -380,12 +404,53 @@ describe("flowchart layout regressions", () => {
   N4 -->|ingest| N0`;
     const prepared = await Effect.runPromise(prepareMermaid(source));
     const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
-    const l = layoutFlowchart(model);
+    const l = await Effect.runPromise(layoutFlowchart(model));
     for (const c of l.clusters) {
       for (const e of l.edges) {
         if (e.label !== undefined) assert.ok(!overlaps(c.titleBox, e.label), `title of ${c.cluster.id} and label of edge ${e.edge.index}`);
       }
       for (const n of l.nodes) assert.ok(!overlaps(c.titleBox, n), `title of ${c.cluster.id} and node ${n.node.id}`);
+    }
+  });
+
+  it("keeps or declines a node dagre placed outside its subgraph", async () => {
+    // dagre put N4 outside S1 (seed 31337); the layout grows S1 to hold it, or declines.
+    const source = `flowchart TD
+  subgraph S0 ["ok retry"]
+    subgraph S1 ["store"]
+      N1["${"x".repeat(12)}"]
+      N4["${"x".repeat(12)}"]
+      N6["ingest"]
+    end
+    N0["запрос"]
+    N2["ingest"]
+    N3["${"x".repeat(12)}"]
+    N7["ingest"]
+    N8["${"x".repeat(12)}"]
+    N10["ingest"]
+  end
+  subgraph S2 ["${"x".repeat(86)}"]
+    subgraph S3 ["POST /v1/items 200"]
+    end
+    N5["ingest"]
+    N9["запрос"]
+  end
+  N7 --> N10
+  N2 --> N10
+  N6 --> N2
+  N4 --> N5
+  N7 --> N1`;
+    const prepared = await Effect.runPromise(prepareMermaid(source));
+    const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+    const result = await Effect.runPromise(layoutFlowchart(model).pipe(Effect.result));
+    if (result._tag === "Failure") {
+      assert.match(result.failure.reason, /could not keep/);
+      return;
+    }
+    const l = result.success;
+    const s1 = l.clusters.find((c) => c.cluster.id === "S1")!;
+    for (const n of l.nodes.filter((k) => k.node.cluster === "S1")) {
+      assert.ok(contains(s1, n), `node ${n.node.id} leaves S1`);
     }
   });
 });

@@ -83,13 +83,14 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.png !== undefined && out.png.byteLength > 5_000);
   });
 
-  it("automatically falls back to themed mermaid.js for non-sequence diagram types", async () => {
-    const flowchart = `flowchart LR
-      A[Client] --> B[Gateway]
-      B --> C[(Database)]
+  it("automatically falls back to themed mermaid.js for diagram types with no curated renderer", async () => {
+    const state = `stateDiagram-v2
+      [*] --> Queued
+      Queued --> Running: start
+      Running --> [*]
     `;
     const out = await Effect.runPromise(
-      renderDiagram(flowchart, { theme: "amber", mode: "dark", title: "Ingest flow" }),
+      renderDiagram(state, { theme: "amber", mode: "dark", title: "Job states" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.ok(out.fallbackReason?.includes("no curated renderer yet"));
@@ -98,6 +99,48 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.drawioSvg !== undefined && out.drawioSvg.includes("content=\"&lt;mxfile"));
     assert.ok(out.html !== undefined && out.html.includes("mermaid fallback"));
     assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+  });
+
+  it("draws a flowchart with the curated flowchart engine in all four formats", async () => {
+    const source = readFileSync(join(rootDir, "..", "docs", "delivery-skills-flow.mmd"), "utf8");
+    const out = await Effect.runPromise(renderDiagram(source, { theme: "amber", mode: "dark" }));
+    assert.equal(out.engine, "curated-flowchart");
+    assert.equal(out.fallbackReason, undefined);
+    assert.match(out.svg, /arc-diagram-engine: curated-flowchart/);
+    assert.match(out.svg, /3 — EXECUTE &amp; SHIP/);
+    assert.match(out.svg, /arc-pr-review-loop/);
+    assert.ok(out.drawioSvg !== undefined && out.drawioSvg.includes("content=\"&lt;mxfile"));
+    assert.ok(out.html !== undefined && out.html.includes("Mermaid source · curated (amber / dark)"));
+    assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+  });
+
+  it("supports --mode auto on curated flowcharts", async () => {
+    const flowchart = `flowchart LR
+      A[Client] -->|ok| B[(Store)]
+    `;
+    const out = await Effect.runPromise(renderDiagram(flowchart, { theme: "cobalt", mode: "auto" }));
+    assert.equal(out.engine, "curated-flowchart");
+    assert.match(out.svg, /data-arc-mode="auto"/);
+    assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
+    assert.ok(out.html !== undefined && out.html.includes("color-scheme: light dark"));
+  });
+
+  it("sends a flowchart that sets its own styles to mermaid.js unless --engine curated forces it", async () => {
+    const styled = `flowchart LR
+      classDef hot fill:#f00
+      A[Client]:::hot --> B[Server]
+    `;
+    const auto = await Effect.runPromise(
+      renderDiagram(styled, { theme: "ink", mode: "light", formats: ["svg"] }),
+    );
+    assert.equal(auto.engine, "mermaid-fallback");
+    assert.match(auto.fallbackReason ?? "", /sets its own styles \(classDef/);
+
+    const forced = await Effect.runPromise(
+      renderDiagram(styled, { engine: "curated", theme: "ink", mode: "light", formats: ["svg"] }),
+    );
+    assert.equal(forced.engine, "curated-flowchart");
+    assert.ok(forced.warnings.some((w) => w.includes("dropped the source's own styles")));
   });
 
   it("supports forcing --engine mermaid on a sequence diagram", async () => {
@@ -139,7 +182,7 @@ describe("end-to-end rendering pipeline", () => {
       A[Client] -->|ok| B[Server]
     `;
     const out = await Effect.runPromise(
-      renderDiagram(flowchart, { theme: "cobalt", mode: "auto" }),
+      renderDiagram(flowchart, { engine: "mermaid", theme: "cobalt", mode: "auto" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.equal(out.mode, "auto");

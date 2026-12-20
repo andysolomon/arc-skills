@@ -38,8 +38,11 @@ const cases: ReadonlyArray<{
   { name: "oauth-arc-auto-framed", source: example("oauth-refresh"), options: { theme: "arc", mode: "auto", framed: true } },
   { name: "webhook-cobalt-light", source: example("webhook-delivery"), options: { theme: "cobalt", mode: "light" } },
   { name: "webhook-ink-dark-no-legend", source: example("webhook-delivery"), options: { theme: "ink", mode: "dark", legend: false } },
-  { name: "flowchart-fallback-amber-dark", source: FLOWCHART, options: { theme: "amber", mode: "dark" } },
-  { name: "flowchart-fallback-arc-auto", source: FLOWCHART, options: { theme: "arc", mode: "auto" } },
+  { name: "flowchart-fallback-amber-dark", source: FLOWCHART, options: { engine: "mermaid", theme: "amber", mode: "dark" } },
+  { name: "flowchart-fallback-arc-auto", source: FLOWCHART, options: { engine: "mermaid", theme: "arc", mode: "auto" } },
+  { name: "flowchart-curated-amber-dark", source: FLOWCHART, options: { theme: "amber", mode: "dark" } },
+  { name: "flowchart-curated-arc-auto", source: FLOWCHART, options: { theme: "arc", mode: "auto" } },
+  { name: "ingest-cobalt-light-dots", source: example("ingest-pipeline"), options: { theme: "cobalt", mode: "light", dots: true } },
 ];
 
 const compare = (file: string, actual: string): void => {

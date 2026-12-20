@@ -80,10 +80,14 @@ New folder `src/diagrams/flowchart/` laid out like `sequence/`:
 | `view.ts` | Effect UI `Html` SVG: shapes, edges with rounded bends, arrowheads, cluster frames, legend, dots, the `prefers-color-scheme` dark CSS, and the embedded Mermaid source. |
 | `drawio.ts` | `mxfile` with a vertex per node (shape styles `rhombus`, `ellipse`, `cylinder3`, `hexagon`, `process`, rounded), a container per cluster (`container=1`, children with relative coordinates) and an edge per edge with `source`, `target` and the waypoints. |
 
-Cluster titles: before layout, add a zero-size dummy node at the top rank of each cluster, as
-wide as the title, joined by invisible edges. dagre then makes room for the title band itself and
-nothing needs shifting afterwards. If that fails, run dagre per cluster from the inside out, as
-Mermaid does.
+Cluster titles: the first plan was a dummy title node per cluster joined by invisible edges.
+It was dropped in phase 4. Every variant of it broke dagre's stacking of subgraphs: they came
+out side by side, with long diagonal edges across the canvas. dagre now runs with no title
+nodes. Afterwards the layout opens a title band above each cluster by shifting everything past
+a cut line (`insertSpace`, monotonic, so nothing that was apart can meet). It widens clusters
+whose title is wider than they are the same way. When dagre puts a node outside its subgraph
+and growing the subgraph would swallow a foreign node, the layout declines and the pipeline
+falls back to Mermaid. That happens in about 1 in 2,000 generated sources.
 
 Shared changes:
 
@@ -123,6 +127,11 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
 4. **View and registration.** `view.ts`, the registry entry, so flowcharts go curated from here.
    Pipeline test: `docs/delivery-skills-flow.mmd` → engine `curated-flowchart`, four files. Render
    it in every theme in light and dark, look at the PNGs, and run `check-contrast`.
+   Done: the flowchart legend stays apart from sequence's (its items differ, and the shared row
+   placement is a few lines). Edge-label and title backings layer the same paints as the
+   cluster, so resvg blends them identically. Titles draw after edges. draw.io still uses the
+   one-box fallback `mxfile` until phase 5. Snapshots: the two flowchart fallback cases now
+   force `engine: "mermaid"`, and three curated cases were added.
 5. **draw.io.** `drawio.ts`. Test: the `mxfile` parses. Vertex count = nodes + clusters, edge count
    = visible edges, and every edge has a `source` and `target` that exist. Open one in draw.io by
    hand once.
@@ -140,8 +149,9 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
 
 ## Risks
 
-- **Cluster titles.** dagre has no notion of them. The dummy-node trick is the plan, and the
-  property test in phase 3 is what tells us whether it holds.
+- **Cluster titles.** dagre has no notion of them. Settled in phase 4: space is inserted after
+  layout, and the property test checks titles stay inside their cluster and clear of every
+  label and node.
 - **Edge-label collisions.** dagre places labels as zero-rank dummies, which normally keeps them
   clear. The overlap property checks it.
 - **Text width is an estimate.** The same limit as sequence: wide fonts can run past a box by a
