@@ -23,8 +23,9 @@ One folder per claim: `claims/<id>/claim.json`, the spec, the bridge, and `chart
 | `needs` | what the bridge needs on the machine, such as `"Postgres: DATABASE_URL"` |
 | `bridge` | an executable in the claim, or else `noBridge`: the reason there cannot be one |
 | `run` | `command`: the program and its arguments. A name with `/` is in the claim, such as `"./check.sh"`. A bare name is on PATH |
+| `properties` | `command`: the names of the rules the program checks, such as `["nothing_off_canvas", "messages_in_order"]`. Without it the one property is `run`. Needed to record a finding |
 | `breaks` | see below |
-| `findings` | `{ "property", "says" }`: a property that does not hold of the code today. The run must still show it failing. Lean: a theorem that the code is wrong, reported as a FINDING when it proves |
+| `findings` | `{ "property", "says" }`: a property that does not hold of the code today. The run must still show it failing. Lean: a theorem that the code is wrong, reported as a FINDING when it proves. `command`: see below |
 | `timeout`, `memory` | seconds for each tool run (300), and TLC's heap (`"2g"`) |
 
 ## Map
@@ -44,12 +45,15 @@ Runs with the repo as its working directory and these variables:
 | `EDGES` | TLA+: a file with every step in the state graph, one JSON per line: `{ "action", "from", "to" }`. A set is `{ "set": [...] }`, a sequence is an array, a record or a function is an object, and a model value is its name |
 | `WALKS` | TLA+: paths from a first state that together take every step, one JSON list per line. The numbers are line numbers in `EDGES`, from 0 |
 | `LEAN` | Lean: the pinned `lean`. `lean --run "$SPEC"` runs its `main` |
+| `FINDINGS` | the properties listed in `findings`, separated by spaces |
 
 - Agreement: print `compared <n>` and exit 0. Count comparisons of the code's behaviour, not lines of source.
 - Disagreement: print `differ <n>`, then the first one, and exit 1.
 - Anything else is a crash, and shows nothing. Code under a break may throw: catch that and count it as a difference.
 
-A `command` claim's program has the same contract. For a verifier that reads the code, `<n>` is the number of functions or harnesses it checked.
+A `command` claim's program has the same contract. For a verifier that reads the code, `<n>` is the number of functions or harnesses it checked. For property tests, `<n>` is the number of generated inputs that ran.
+
+A `command` claim records a known bug as a property in `findings`. The program checks each property in `$FINDINGS` apart from the rest. It prints `finding <property>` and then the smallest case that breaks it, or `holds <property>` once it no longer breaks. Neither counts toward `differ` or the exit code. The other properties fail the run as before, so the breaks still show something while the bug is there. A program that says nothing about a property in `$FINDINGS` is an error.
 
 Pack the state and the code's data into one comparable form and compare all of it, including what the code must not touch. Count the calls it starts (requests, writes, timers) as part of the result.
 

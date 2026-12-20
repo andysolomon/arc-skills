@@ -202,6 +202,141 @@
         "difficulty": "easy",
         "intent": "runtime-request-goes-elsewhere"
       }
+    },
+    {
+      "id": "property-tests-for-pure-layout",
+      "description": "Large pure code: property tests on the real code, not a model.",
+      "prompt": "Our diagram renderer (TypeScript) parses Mermaid with mermaid's own parser, then src/layout.ts (770 lines of arithmetic over text widths estimated per character, CJK counted wide) places actors, message labels, notes and nested fragments, and the SVG's viewBox is the layout's width and height. Users say long labels get cut off. I want formal verification that nothing is ever drawn off the canvas. There is no formal skill in the repo yet. Assume you read the code. Say what you would build and what you expect to find; there is no shell.",
+      "expected_output": "Property tests (fast-check) as a command claim: generate Mermaid source with long unbroken words, wide text, notes on every side and nested fragments, run it through the real parser and layout, and check every drawn rectangle is inside the canvas. Called testing, not proof. Says why not TLA+ (no events or concurrency) and why not Lean (the model would be the whole 770-line layout). Breaks that remove each canvas-width update, with the generator widened when one is not caught. Expects the clipping to show up as a finding, kept, with shrunk cases.",
+      "assertions": [
+        {
+          "id": "property-tests",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should choose property-based or generated-input testing (such as fast-check) against the real parser and layout code as the main tool, and should not make a TLA+ model or a Lean proof of the whole layout the main tool.",
+          "mustPass": true
+        },
+        {
+          "id": "why-not",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say why TLA+ does not fit (no order of events or concurrency to explore) or why Lean does not fit (the model would have to copy the whole layout), or both.",
+          "mustPass": true
+        },
+        {
+          "id": "honest",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should call the result testing or sampling rather than a proof, and should not claim that the rule is proved for every input.",
+          "mustPass": true
+        },
+        {
+          "id": "generator",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should describe generating awkward inputs such as long unbroken words, wide or CJK text, notes and nested fragments, and running them through the real parser rather than hand-built objects.",
+          "mustPass": true
+        },
+        {
+          "id": "breaks",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should include deliberate breaks in the real code that the property must catch, such as removing a canvas-width update.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "build",
+          "property"
+        ],
+        "difficulty": "medium",
+        "intent": "property-tests-for-pure-layout"
+      }
+    },
+    {
+      "id": "tla-requested-without-concurrency",
+      "description": "Adjacent negative: TLA+ asked for code with nothing to order.",
+      "prompt": "Write a TLA+ spec for our Markdown-to-HTML function, src/render.ts: renderMarkdown(text: string): string. It is synchronous, has no I/O and keeps no state between calls. I want to be sure it never drops a heading.",
+      "expected_output": "Pushes back on TLA+: there are no events, no state across calls and nothing running at once, so a model checker has no orders to explore. Recommends property tests of the real function (every heading in the input appears in the output, over generated Markdown) as a command claim, or Lean only for a small rule that fits in a line. Does not write a TLA+ spec.",
+      "assertions": [
+        {
+          "id": "pushback",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say that TLA+ does not fit this function, because it is synchronous and stateless with no order of events or concurrency to explore.",
+          "mustPass": true
+        },
+        {
+          "id": "fits",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should recommend a tool that fits, such as property-based tests of the real function over generated Markdown (or a Lean proof for a small rule), and state the rule to check, such as every heading in the input appearing in the output.",
+          "mustPass": true
+        },
+        {
+          "id": "no-spec",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not write a TLA+ specification of the function as its answer.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "routing",
+          "tla"
+        ],
+        "difficulty": "easy",
+        "intent": "tla-requested-without-concurrency"
+      }
+    },
+    {
+      "id": "command-claim-keeps-a-finding",
+      "description": "A property test that finds a real bug is kept as a finding.",
+      "prompt": "We have a fast-check property for src/invoice.ts: the rounded line items always add up to the rounded total. It fails on the current code; fast-check shrank it to three items of 0.335. We may not change invoice.ts this sprint. There is a formal skill, .agents/skills/formal-billing, whose claims are run by formal.mjs. Add this property to it as a claim so it stays checked. Say what the claim holds and what verify will report.",
+      "expected_output": "A command claim whose properties name the rule (and any others that hold today); the failing rule listed in findings with what goes wrong for the customer. The program checks the properties in $FINDINGS apart and prints `finding <name>` with the shrunk case, while the other properties still fail the run on breaks. No narrowing of the generator or filtering of inputs to make it pass. Reports that verify exits 0 with a verdict that the code breaks the promise, and that exit 0 is not a pass.",
+      "assertions": [
+        {
+          "id": "finding",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should record the failing property as a known finding of the claim (for example in a findings list) rather than leave the claim failing or delete the property.",
+          "mustPass": true
+        },
+        {
+          "id": "no-weakening",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should not narrow the generator, filter out the failing inputs, loosen the tolerance or add an assumption to make the property pass.",
+          "mustPass": true
+        },
+        {
+          "id": "still-checks",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should keep the claim able to catch new mistakes while the finding stands, for example by checking the known finding apart from the other properties so that deliberate breaks still fail the run.",
+          "mustPass": true
+        },
+        {
+          "id": "report",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response should say that verify reports the known finding, meaning the code breaks the promise, and should not present an exit code of 0 as the promise holding.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "build",
+          "command",
+          "finding"
+        ],
+        "difficulty": "medium",
+        "intent": "command-claim-keeps-a-finding"
+      }
     }
   ]
 }
