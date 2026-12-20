@@ -406,118 +406,145 @@ export const layoutFlowchart = (
     }
   }
 
-  // Subgraph titles are not ELK labels: a top-left label takes a whole left column as well as
-  // the top band, and a centered one doesn't widen its subgraph. The band is top padding, and a
-  // subgraph narrower than its title gets the shortfall as right padding on a second pass.
-  const childrenOf = (parent: string | undefined, extra: ReadonlyMap<string, number>): Array<ElkNode> => [
-    ...model.clusters
-      .filter((c) => c.parent === parent)
-      .map(
-        (c): ElkNode => ({
-          id: c.id,
-          // ELK sizes a subgraph from its members; an empty one is sized here.
-          ...(model.nodes.some((n) => n.cluster === c.id) || model.clusters.some((k) => k.parent === c.id)
-            ? {}
-            : { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: TITLE_BAND + CLUSTER_PAD }),
-          layoutOptions: {
-            "elk.direction": direction,
-            "elk.padding": `[top=${TITLE_BAND},left=${CLUSTER_PAD},bottom=${CLUSTER_PAD},right=${CLUSTER_PAD + (extra.get(c.id) ?? 0)}]`,
-          },
-          children: childrenOf(c.id, extra),
-        }),
-      ),
-    ...model.nodes
-      .filter((n) => n.cluster === parent)
-      .map((n): ElkNode => {
-        const s = sized.get(n.id)!;
-        const m = loops.get(n.id)?.margins;
-        // ELK computes node margins itself, from labels, so a loop's room is reserved as an
-        // empty label outside the node on that side; nothing else is routed through it.
-        const room: Array<ElkLabel> = [];
-        if (m !== undefined) {
-          const reserve = (size: number, placement: string, w: number, h: number) => {
-            if (size > 0) room.push({ text: "loop", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
+  const main = mainExits(model);
+  const sidePorts = decisionPorts(model, main, direction, loops);
+
+  const attempt = (
+    ports: ReturnType<typeof decisionPorts>,
+  ): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
+
+    // Subgraph titles are not ELK labels: a top-left label takes a whole left column as well as
+    // the top band, and a centered one doesn't widen its subgraph. The band is top padding, and a
+    // subgraph narrower than its title gets the shortfall as right padding on a second pass.
+    const childrenOf = (parent: string | undefined, extra: ReadonlyMap<string, number>): Array<ElkNode> => [
+      ...model.clusters
+        .filter((c) => c.parent === parent)
+        .map(
+          (c): ElkNode => ({
+            id: c.id,
+            // ELK sizes a subgraph from its members; an empty one is sized here.
+            ...(model.nodes.some((n) => n.cluster === c.id) || model.clusters.some((k) => k.parent === c.id)
+              ? {}
+              : { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: TITLE_BAND + CLUSTER_PAD }),
+            layoutOptions: {
+              "elk.direction": direction,
+              "elk.padding": `[top=${TITLE_BAND},left=${CLUSTER_PAD},bottom=${CLUSTER_PAD},right=${CLUSTER_PAD + (extra.get(c.id) ?? 0)}]`,
+            },
+            children: childrenOf(c.id, extra),
+          }),
+        ),
+      ...model.nodes
+        .filter((n) => n.cluster === parent)
+        .map((n): ElkNode => {
+          const s = sized.get(n.id)!;
+          const m = loops.get(n.id)?.margins;
+          // ELK computes node margins itself, from labels, so a loop's room is reserved as an
+          // empty label outside the node on that side; nothing else is routed through it.
+          const room: Array<ElkLabel> = [];
+          if (m !== undefined) {
+            const reserve = (size: number, placement: string, w: number, h: number) => {
+              if (size > 0) room.push({ text: "loop", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
+            };
+            reserve(m.east.depth, "[H_RIGHT, V_CENTER, OUTSIDE]", m.east.depth, m.east.breadth);
+            reserve(m.west.depth, "[H_LEFT, V_CENTER, OUTSIDE]", m.west.depth, m.west.breadth);
+            reserve(m.south.depth, "[H_CENTER, V_BOTTOM, OUTSIDE]", m.south.breadth, m.south.depth);
+            reserve(m.north.depth, "[H_CENTER, V_TOP, OUTSIDE]", m.north.breadth, m.north.depth);
+          }
+          const own = ports.get(n.id);
+          return {
+            id: n.id,
+            width: s.width,
+            height: s.height,
+            ...(room.length > 0 ? { labels: room } : {}),
+            ...(own !== undefined
+              ? {
+                  ports: own.map((pt) => ({ id: pt.id, width: 0, height: 0, layoutOptions: { "elk.port.side": pt.side } })),
+                }
+              : {}),
+            layoutOptions: {
+              ...(room.length > 0 ? { "elk.spacing.labelNode": "0" } : {}),
+              ...(own !== undefined ? { "elk.portConstraints": "FIXED_SIDE", "elk.portAlignment.default": "CENTER" } : {}),
+            },
           };
-          reserve(m.east.depth, "[H_RIGHT, V_CENTER, OUTSIDE]", m.east.depth, m.east.breadth);
-          reserve(m.west.depth, "[H_LEFT, V_CENTER, OUTSIDE]", m.west.depth, m.west.breadth);
-          reserve(m.south.depth, "[H_CENTER, V_BOTTOM, OUTSIDE]", m.south.breadth, m.south.depth);
-          reserve(m.north.depth, "[H_CENTER, V_TOP, OUTSIDE]", m.north.breadth, m.north.depth);
-        }
-        return {
-          id: n.id,
-          width: s.width,
-          height: s.height,
-          ...(room.length > 0 ? { labels: room, layoutOptions: { "elk.spacing.labelNode": "0" } } : {}),
-        };
-      }),
-  ];
+        }),
+    ];
 
-  const graphFor = (extra: ReadonlyMap<string, number>): ElkNode => ({
-    id: "\u0000root",
-    layoutOptions: {
-      "elk.algorithm": "layered",
-      "elk.direction": direction,
-      "elk.edgeRouting": "ORTHOGONAL",
-      "elk.hierarchyHandling": "INCLUDE_CHILDREN",
-      "elk.spacing.nodeNode": "40",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "56",
-      "elk.spacing.edgeNode": "20",
-      "elk.layered.spacing.edgeNodeBetweenLayers": "20",
-      "elk.spacing.edgeEdge": "12",
-      "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
-      "elk.spacing.portPort": "12",
-      "elk.spacing.edgeLabel": "6",
-      "elk.edgeLabels.inline": "false",
-      "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-      "elk.layered.nodePlacement.favorStraightEdges": "true",
-      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-    },
-    children: childrenOf(undefined, extra),
-    edges: model.edges.filter((e) => e.from !== e.to).map(
-      (e): ElkExtendedEdge => {
-        const lbl = labels.get(e.index);
-        return {
-          id: `e${e.index}`,
-          sources: [e.from],
-          targets: [e.to],
-          ...(lbl !== undefined ? { labels: [{ text: lbl.text, ...edgeLabelSize(lbl) }] } : {}),
-        };
+    const graphFor = (extra: ReadonlyMap<string, number>): ElkNode => ({
+      id: "\u0000root",
+      layoutOptions: {
+        "elk.algorithm": "layered",
+        "elk.direction": direction,
+        "elk.edgeRouting": "ORTHOGONAL",
+        "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+        "elk.spacing.nodeNode": "40",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+        "elk.spacing.edgeNode": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "20",
+        "elk.spacing.edgeEdge": "12",
+        "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
+        "elk.spacing.portPort": "12",
+        "elk.spacing.edgeLabel": "6",
+        "elk.edgeLabels.inline": "false",
+        "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+        "elk.layered.nodePlacement.favorStraightEdges": "true",
+        "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
       },
-    ),
-  });
+      children: childrenOf(undefined, extra),
+      edges: model.edges.filter((e) => e.from !== e.to).map(
+        (e): ElkExtendedEdge => {
+          const lbl = labels.get(e.index);
+          const port = ports.get(e.from)?.find((pt) => pt.edge === e.index);
+          return {
+            id: `e${e.index}`,
+            sources: [port?.id ?? e.from],
+            targets: [e.to],
+            ...(lbl !== undefined ? { labels: [{ text: lbl.text, ...edgeLabelSize(lbl) }] } : {}),
+            // The main path is kept in one straight line wherever ELK can manage it.
+            ...(main.has(e.index) ? { layoutOptions: { "elk.layered.priority.straightness": "10" } } : {}),
+          };
+        },
+      ),
+    });
 
-  const run = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<ElkNode, CuratedRenderUnsupportedError> =>
-    Effect.tryPromise({
-      try: () => elk.layout(graphFor(extra)),
-      catch: (cause) => engineFailure(`the layout engine failed: ${String(cause)}`),
-    }).pipe(
-      Effect.flatMap((laid) => {
-        const widths = new Map<string, number>();
-        const collect = (n: ElkNode): void => {
-          for (const c of n.children ?? []) {
-            widths.set(c.id, c.width ?? 0);
-            collect(c);
+    const run = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<ElkNode, CuratedRenderUnsupportedError> =>
+      Effect.tryPromise({
+        try: () => elk.layout(graphFor(extra)),
+        catch: (cause) => engineFailure(`the layout engine failed: ${String(cause)}`),
+      }).pipe(
+        Effect.flatMap((laid) => {
+          const widths = new Map<string, number>();
+          const collect = (n: ElkNode): void => {
+            for (const c of n.children ?? []) {
+              widths.set(c.id, c.width ?? 0);
+              collect(c);
+            }
+          };
+          collect(laid);
+          const next = new Map(extra);
+          let short = false;
+          for (const c of model.clusters) {
+            const need = clusterTitleWidth(titleTexts.get(c.id)!) + 24 - widths.get(c.id)!;
+            if (need > 0.01) {
+              next.set(c.id, (next.get(c.id) ?? 0) + snap4(need));
+              short = true;
+            }
           }
-        };
-        collect(laid);
-        const next = new Map(extra);
-        let short = false;
-        for (const c of model.clusters) {
-          const need = clusterTitleWidth(titleTexts.get(c.id)!) + 24 - widths.get(c.id)!;
-          if (need > 0.01) {
-            next.set(c.id, (next.get(c.id) ?? 0) + snap4(need));
-            short = true;
-          }
-        }
-        if (!short) return Effect.succeed(laid);
-        if (pass >= 3) return Effect.fail(engineFailure("the layout could not make every subgraph as wide as its title"));
-        return run(next, pass + 1);
-      }),
+          if (!short) return Effect.succeed(laid);
+          if (pass >= 3) return Effect.fail(engineFailure("the layout could not make every subgraph as wide as its title"));
+          return run(next, pass + 1);
+        }),
+      );
+
+    return run(new Map(), 1).pipe(
+      Effect.flatMap((laid) => placeLayout(model, sized, titleTexts, labels, loops, laid, options)),
     );
+  };
 
-  return run(new Map(), 1).pipe(
-    Effect.flatMap((laid) => placeLayout(model, sized, titleTexts, labels, loops, laid, options)),
-  );
+  // A diamond's side exits are a nicety: when the layout they lead to can't be used (a label
+  // with no room beside its line, say), the chart is laid out again with every exit free.
+  return sidePorts.size === 0
+    ? attempt(sidePorts)
+    : attempt(sidePorts).pipe(Effect.catch(() => attempt(new Map())));
 };
 
 const placeLayout = (
@@ -613,18 +640,11 @@ const placeLayout = (
     }
     rawRoutes.set(e.index, raw);
   }
-  const labelRects: Array<Rect> = [];
-  for (const e of model.edges) {
-    const placed = elkEdges.get(`e${e.index}`)?.labels?.[0];
-    const lbl = labels.get(e.index);
-    if (placed === undefined || lbl === undefined || e.from === e.to) continue;
-    const o = origin.get(elkEdges.get(`e${e.index}`)?.container ?? laid.id) ?? { x: 0, y: 0 };
-    labelRects.push({ ...edgeLabelSize(lbl), x: o.x + (placed.x ?? 0), y: o.y + (placed.y ?? 0) });
-  }
-  for (const r of loopRoutes.values()) if (r.label !== undefined) labelRects.push(r.label);
-  straightenEndJogs(model, rawRoutes, nodeById, labelRects);
+  // Edge labels are placed after straightening, so only self-loop labels are in the way here.
+  const loopLabels = [...loopRoutes.values()].flatMap((r) => (r.label !== undefined ? [r.label] : []));
+  straightenEndJogs(model, rawRoutes, nodeById, loopLabels);
 
-  const edges: Array<PositionedFlowEdge> = model.edges.map((e) => {
+  const routed: Array<PositionedFlowEdge> = model.edges.map((e) => {
     if (e.stroke === "invisible") return { edge: e, points: [] };
     const loop = loopRoutes.get(e.index);
     if (loop !== undefined) {
@@ -646,6 +666,11 @@ const placeLayout = (
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
+  const placed = placeEdgeLabels(routed, nodes, clusters);
+  if (placed.unplaced !== undefined) {
+    return Effect.fail(engineFailure(`the label of edge ${placed.unplaced} has no room beside its line`));
+  }
+  const edges = placed.edges;
 
   // ---- shift everything so the drawing starts at the margin, then size the canvas
   const rects: Array<Rect> = [
@@ -704,6 +729,185 @@ const placeLayout = (
   }
 
   return Effect.succeed({ width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend });
+};
+
+// ---------------------------------------------------------------- main path
+
+/**
+ * Each node's main exit: the one edge out of it that the chart's main line follows. That is
+ * a focal edge, else an edge on the way to a focal node or edge, else the edge that starts the
+ * longest chain downstream, else the first in the source.
+ */
+const compareScores = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number => {
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+};
+
+const mainExits = (model: FlowchartModel): ReadonlySet<number> => {
+  const forward = model.edges.filter((e) => e.stroke !== "invisible" && e.from !== e.to);
+  const out = new Map<string, Array<FlowEdge>>();
+  for (const e of forward) out.set(e.from, [...(out.get(e.from) ?? []), e]);
+  const focalNodes = new Set(model.nodes.filter((n) => n.role === "focal").map((n) => n.id));
+
+  const reaches = new Map<string, boolean>();
+  const reachesFocal = (id: string, seen: Set<string>): boolean => {
+    const known = reaches.get(id);
+    if (known !== undefined) return known;
+    if (focalNodes.has(id)) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const result = (out.get(id) ?? []).some((e) => e.focal || reachesFocal(e.to, seen));
+    seen.delete(id);
+    reaches.set(id, result);
+    return result;
+  };
+  const depths = new Map<string, number>();
+  const depth = (id: string, seen: Set<string>): number => {
+    const known = depths.get(id);
+    if (known !== undefined) return known;
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const result = Math.max(0, ...(out.get(id) ?? []).map((e) => 1 + depth(e.to, seen)));
+    seen.delete(id);
+    depths.set(id, result);
+    return result;
+  };
+
+  const main = new Set<number>();
+  for (const [, edges] of out) {
+    let best: FlowEdge | undefined;
+    let bestScore: ReadonlyArray<number> = [];
+    for (const e of edges) {
+      const score = [e.focal ? 1 : 0, focalNodes.has(e.to) || reachesFocal(e.to, new Set()) ? 1 : 0, depth(e.to, new Set())];
+      // Highest score wins; a tie keeps the edge written first.
+      if (best === undefined || compareScores(score, bestScore) > 0) {
+        best = e;
+        bestScore = score;
+      }
+    }
+    if (best !== undefined) main.add(best.index);
+  }
+  return main;
+};
+
+interface DecisionPort {
+  readonly id: string;
+  readonly edge: number;
+  readonly side: "NORTH" | "SOUTH" | "EAST" | "WEST";
+}
+
+/**
+ * A decision (diamond) with more than one exit sends its main exit out of the vertex that
+ * faces along the flow and the others out of the side vertices, right (or below) first.
+ */
+const decisionPorts = (
+  model: FlowchartModel,
+  main: ReadonlySet<number>,
+  direction: (typeof ELK_DIRECTION)[keyof typeof ELK_DIRECTION],
+  loops: ReadonlyMap<string, SelfLoopPlan>,
+): ReadonlyMap<string, ReadonlyArray<DecisionPort>> => {
+  const ahead = ({ DOWN: "SOUTH", UP: "NORTH", RIGHT: "EAST", LEFT: "WEST" } as const)[direction];
+  const sides =
+    direction === "DOWN" || direction === "UP" ? (["EAST", "WEST"] as const) : (["SOUTH", "NORTH"] as const);
+  const result = new Map<string, ReadonlyArray<DecisionPort>>();
+  for (const n of model.nodes) {
+    if (n.shape !== "diamond") continue;
+    const exits = model.edges.filter((e) => e.from === n.id && e.to !== n.id && e.stroke !== "invisible");
+    if (exits.length < 2) continue;
+    // A side that holds the node's self-loops is theirs; with both taken, ELK picks the ports.
+    const taken = new Set((loops.get(n.id)?.loops ?? []).map((l) => l.side.toUpperCase()));
+    const free = sides.filter((side) => !taken.has(side));
+    if (free.length === 0) continue;
+    let k = 0;
+    result.set(
+      n.id,
+      exits.map((e) => ({
+        id: `${n.id}\u0000port${e.index}`,
+        edge: e.index,
+        side: main.has(e.index) ? ahead : free[k++ % free.length]!,
+      })),
+    );
+  }
+  return result;
+};
+
+// ---------------------------------------------------------------- edge labels
+
+/**
+ * Space between an edge label's backing and the line it labels. The backing pads the text by
+ * 8px, so the text sits 10px from the line: the 6–10px the house style asks for, with the
+ * backing clear of the widest stroke.
+ */
+const LABEL_GAP = 2;
+
+const rectsMeet = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * Places each edge label beside its own line, LABEL_GAP away, never on it: next to its
+ * longest segment first, as near that segment's middle as it fits (its own middle stays on the
+ * segment), to the right of a vertical
+ * run or above a horizontal one before the other side. A spot must keep off every node,
+ * subgraph title, label already placed and line. Names the first edge whose label has no
+ * such spot, if any.
+ */
+const placeEdgeLabels = (
+  edges: ReadonlyArray<PositionedFlowEdge>,
+  nodes: ReadonlyArray<PositionedFlowNode>,
+  clusters: ReadonlyArray<PositionedFlowCluster>,
+): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number } => {
+  const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
+  const blocked: Array<Rect> = [...nodes, ...clusters.map((c) => c.titleBox)];
+  // Self-loop labels were placed with their loops.
+  for (const e of edges) if (e.label !== undefined && e.edge.from === e.edge.to) blocked.push(e.label);
+
+  const fits = (r: Rect): boolean =>
+    !blocked.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, r));
+
+  const spotFor = (e: PositionedFlowEdge, w: number, h: number): Rect | undefined => {
+    const own = e.points
+      .slice(1)
+      .map((b, i) => ({ a: e.points[i]!, b }))
+      .sort((p, q) => Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) - Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
+    for (const { a, b } of own) {
+      const along = vertical(a, b);
+      const lo = along ? Math.min(a.y, b.y) : Math.min(a.x, b.x);
+      const hi = along ? Math.max(a.y, b.y) : Math.max(a.x, b.x);
+      const mid = (lo + hi) / 2;
+      // A label may slide until its middle reaches either end, so a short run can carry a long label.
+      const reach = (hi - lo) / 2;
+      for (let step = 0; step <= reach; step += 4) {
+        for (const shift of step === 0 ? [0] : [step, -step]) {
+          const c = mid + shift;
+          const spots: ReadonlyArray<Rect> = along
+            ? [
+                { x: a.x + LABEL_GAP, y: c - h / 2, width: w, height: h },
+                { x: a.x - LABEL_GAP - w, y: c - h / 2, width: w, height: h },
+              ]
+            : [
+                { x: c - w / 2, y: a.y - LABEL_GAP - h, width: w, height: h },
+                { x: c - w / 2, y: a.y + LABEL_GAP, width: w, height: h },
+              ];
+          for (const spot of spots) if (fits(spot)) return spot;
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const out: Array<PositionedFlowEdge> = [];
+  for (const e of edges) {
+    if (e.label === undefined || e.edge.from === e.edge.to) {
+      out.push(e);
+      continue;
+    }
+    const spot = spotFor(e, e.label.width, e.label.height);
+    if (spot === undefined) return { edges, unplaced: e.edge.index };
+    const label = { ...e.label, x: spot.x, y: spot.y };
+    blocked.push(label);
+    out.push({ ...e, label });
+  }
+  return { edges: out };
 };
 
 // ---------------------------------------------------------------- jog straightening

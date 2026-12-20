@@ -112,3 +112,26 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             - Next: item 2 (straight main path, diamond exits from vertices), then labels
               6-10px from their line (ELK leaves "FILES TICKET" ~20px off), <br/> in diamonds,
               shape legend, name weight.
+2026-12-20  Phase 4b items 2 (straight main path) and 3 (labels beside the line) done.
+            - mainExits picks each node's main exit: focal edge, else one leading to the focal
+              path, else the deepest; ELK priority.straightness on those edges.
+            - decisionPorts gives a diamond with 2+ exits FIXED_SIDE ports centred on its sides:
+              main exit straight ahead, others alternating over the free lateral sides
+              (self-loop sides excluded).
+            - Edge labels are placed by the layout after routing (placeEdgeLabels), not ELK:
+              ELK's spots were up to ~20px off and, with ports, sometimes on another edge.
+              Backing 2px from the line, text 10px.
+            - A label with no room fails the layout; the chart is then laid out again without
+              side ports, and declines only if that fails too.
+            - Regressions: the reference "when to write a skill" flow runs Start..Skill straight
+              and both "no" exits leave side vertices; the ingest focal path is one straight
+              line; a chart whose side exit left a label no room is laid out again. All three
+              fail with the feature switched off.
+            - 15/15 properties at 2000 runs on seeds 31337, 11, 4242, 2024; declines 4-7 of
+              2000 (self-loops that don't fit, labels with no room). npm run check 67/67,
+              contrast 60/60, formal claim unchanged. Curated snapshots regenerated after
+              looking at the renders.
+            - Known limit: the snapshot chart's "yes" exit still jogs where it leaves its
+              subgraph.
+            - Next: item 4 (<br/> in diamonds and terminals), item 5 (shape tint and legend),
+              item 6 (name weight).

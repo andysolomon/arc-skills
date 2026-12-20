@@ -648,4 +648,76 @@ describe("flowchart layout regressions", () => {
     const approved = l.edges.find((e) => e.edge.label === "approved")!;
     assert.equal(approved.points.length, 2, JSON.stringify(approved.points));
   });
+
+  const layoutOf = async (source: string) => {
+    const prepared = await Effect.runPromise(prepareMermaid(source));
+    const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+    return Effect.runPromise(layoutFlowchart(model));
+  };
+
+  it("runs a decision's main exit straight on and its other exits out of a side vertex", async () => {
+    const l = await layoutOf(
+      [
+        "%% @arc focal-node: Skill",
+        "%% @arc focal-edge: Q2->Skill",
+        "flowchart TD",
+        "  Start([New workflow]) --> Manual[Do it manually once]",
+        "  Manual --> Q1{Will you repeat<br/>it >3 times?}",
+        "  Q1 -->|no| OneOff([One-off])",
+        "  Q1 -->|yes| Q2{Reusable across<br/>projects?}",
+        "  Q2 -->|no| Note([Project note])",
+        "  Q2 -->|yes| Skill([Write a skill])",
+      ].join("\n"),
+    );
+    const edge = (from: string, to: string) => l.edges.find((e) => e.edge.from === from && e.edge.to === to)!;
+    const node = (id: string) => l.nodes.find((n) => n.node.id === id)!;
+    for (const [from, to] of [["Start", "Manual"], ["Manual", "Q1"], ["Q1", "Q2"], ["Q2", "Skill"]] as const) {
+      const pts = edge(from, to).points;
+      assert.equal(pts.length, 2, `${from}->${to}: ${JSON.stringify(pts)}`);
+      assert.ok(Math.abs(pts[0]!.x - pts[1]!.x) < 0.5, `${from}->${to} is not vertical`);
+    }
+    for (const [from, to] of [["Q1", "OneOff"], ["Q2", "Note"]] as const) {
+      const start = edge(from, to).points[0]!;
+      const d = node(from);
+      const atSide = Math.abs(start.y - d.cy) < 0.5 && Math.min(Math.abs(start.x - d.x), Math.abs(start.x - d.x - d.width)) < 0.5;
+      assert.ok(atSide, `${from}->${to} leaves from ${JSON.stringify(start)}, not a side vertex`);
+    }
+  });
+
+  it("keeps the ingest example's focal path in one straight line", async () => {
+    const l = await layoutOf(readFileSync(join(rootDir, "examples", "ingest-pipeline.mmd"), "utf8"));
+    const path = ["API", "Q", "Validate", "Store", "Done"];
+    const ys = new Set<number>();
+    for (let i = 1; i < path.length; i++) {
+      const e = l.edges.find((k) => k.edge.from === path[i - 1] && k.edge.to === path[i])!;
+      assert.equal(e.points.length, 2, `${path[i - 1]}->${path[i]}: ${JSON.stringify(e.points)}`);
+      ys.add(Math.round(e.points[0]!.y));
+      ys.add(Math.round(e.points[1]!.y));
+    }
+    assert.equal(ys.size, 1, `the path bends: ${[...ys].join(", ")}`);
+  });
+
+  it("lays a chart out again without side exits when one leaves a label no room", async () => {
+    // The decision's side exit ran a long line through the only room beside the label.
+    const l = await layoutOf(
+      [
+        "flowchart RL",
+        '  N0["ingest"]',
+        '  N1{"認証"}',
+        '  N2["認証"]',
+        '  N3["ingest"]',
+        '  N4["ingest"]',
+        "  N4 --> N1",
+        "  N1 --> N3",
+        "  N1 --> N0",
+        "  N2 -->|xxxxxxxxxxxx ingest| N0",
+      ].join("\n"),
+    );
+    const labelled = l.edges.find((e) => e.label !== undefined)!;
+    for (const e of l.edges) {
+      for (const sg of segmentsOf(e)) {
+        assert.ok(!segmentCrosses(sg, labelled.label!, 0.5), `edge ${e.edge.index} runs through the label`);
+      }
+    }
+  });
 });

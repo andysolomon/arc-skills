@@ -145,11 +145,22 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
       didn't widen the subgraph); a subgraph narrower than its title is widened on another
       pass. Self-loops are drawn by the layout itself, with ELK keeping their room free.
       Done 2026-12-20.
-   2. **A straight main path.** The focal path, or a diamond's first exit, stays in one line,
-      and the other exits branch to the side (ELK `priority.straightness` and port sides).
-   3. **Labels beside the line.** Each edge label sits next to its segment with a 6px gap, on
-      a backing, and never on the stroke (ELK `edgeLabels.inline: false`). Property: no edge
-      segment crosses an edge label.
+   2. **A straight main path.** Each node's main exit stays in one line, and a diamond's other
+      exits leave from its side vertices. The main exit is the focal edge, else the exit that
+      leads to the focal path, else the one with the longest way still to go; ties keep source
+      order. Main exits get ELK `priority.straightness`. A diamond with two or more exits gets
+      fixed-side ports: the main exit straight ahead, the others alternating over the free
+      sides (a side a self-loop uses is not free). Side ports are a nicety: when the layout
+      they lead to can't be used, the chart is laid out again without them. Known limit: an
+      exit that crosses a subgraph boundary can still jog (ELK's Brandes–Köpf placement;
+      network simplex straightened it but spread the delivery flow and bent other edges).
+      Done 2026-12-20.
+   3. **Labels beside the line.** Each edge label sits beside one of its own segments, never
+      on a stroke. The layout places it after routing, not ELK: longest segment first, nearest
+      its middle, right of a vertical run or above a horizontal one before the other side,
+      keeping off nodes, subgraph titles, other labels and every line. The backing sits 2px
+      from the line, so the text is 10px away. A label with no such spot fails the layout
+      (and so falls back as above). Done 2026-12-20.
    4. **Line breaks in diamonds and terminals.** In a diamond, circle or stadium, `<br/>` breaks
       the name onto a new line; it starts a mono sublabel only in box shapes.
    5. **The shape tells you the type.** Start/end shapes (stadium, circle) get a quiet tint, and
