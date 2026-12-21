@@ -295,6 +295,49 @@ describe("end-to-end rendering pipeline", () => {
     assert.doesNotMatch(out.drawioSvg!.split("<style>")[0]!.split("&lt;/mxfile&gt;")[0]!, /rgba?\(/);
   });
 
+  it("decodes Mermaid entities once across sequence SVG and draw.io", async () => {
+    const out = await Effect.runPromise(
+      renderDiagram(
+        `sequenceDiagram
+          box Aqua R #amp; D
+          participant A as Salt #amp; Pepper<br/>svc #lt;1#gt;
+          participant B
+          end
+          A->>B: salt #amp; vinegar #9829; #59;
+          Note over A: line 1<br/>a #lt;br/#gt; b #amp; c
+          alt x #amp; y
+            B-->>A: #amp;lt#59;stay#amp;gt#59;
+          end`,
+        { formats: ["svg", "drawio.svg"] },
+      ),
+    );
+    assert.doesNotMatch(out.svg, /&amp;amp;/i);
+    for (const expected of [
+      ">R &amp; D<",
+      ">Salt &amp; Pepper<",
+      ">svc &lt;1&gt;<",
+      ">SALT &amp; VINEGAR ♥ ;<",
+      ">line 1<",
+      ">a &lt;br/&gt; b &amp; c<",
+      ">[x &amp; y]<",
+      ">&amp;LT;STAY&amp;GT;<",
+    ]) {
+      assert.ok(out.svg.includes(expected), `${expected} missing from SVG`);
+    }
+    const cells = drawioCells(decodeXml(/ content="([^"]*)"/.exec(out.drawioSvg!)![1]!));
+    const shown = [...cells.values()].map((c) => decodeXml(c.html.replaceAll(/<[^>]*>/g, "|")));
+    for (const text of [
+      "R & D",
+      "|Salt & Pepper|||svc <1>|",
+      "SALT & VINEGAR ♥ ;",
+      "line 1|a <br/> b & c",
+      "[x & y]",
+      "&LT;STAY&GT;",
+    ]) {
+      assert.ok(shown.includes(text), `${text} is not in ${JSON.stringify(shown)}`);
+    }
+  });
+
   it("writes flowchart links, tooltips and special characters into draw.io, colors solid", async () => {
     const out = await Effect.runPromise(
       renderDiagram(

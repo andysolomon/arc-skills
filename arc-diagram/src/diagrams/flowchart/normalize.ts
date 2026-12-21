@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
 import type { ActorRole } from "../../themes.ts";
+import { decodeEntities } from "../shared/text.ts";
 import {
   MAX_CURATED_NODES,
   MAX_FOCAL,
@@ -95,24 +96,16 @@ const HEADS: Readonly<Record<string, { readonly start: FlowHead; readonly end: F
 
 const STROKES: ReadonlySet<string> = new Set(["normal", "dotted", "thick", "invisible"]);
 
-const ENTITIES: Readonly<Record<string, string>> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&nbsp;": " ",
-};
-
 /**
- * Turns a Mermaid label into plain lines: `<br>` breaks a line, other tags are dropped and the
- * common entities are decoded. The view escapes text again when it draws it.
+ * Turns a Mermaid label into plain lines: `<br>` breaks a line, other tags are dropped and HTML
+ * character references are decoded. The view escapes text again when it draws it.
  */
 export const labelLines = (raw: string): ReadonlyArray<string> =>
-  raw
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => ENTITIES[e] ?? e)
+  decodeEntities(
+    raw
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, ""),
+  )
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);

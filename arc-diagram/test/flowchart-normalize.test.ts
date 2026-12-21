@@ -79,11 +79,11 @@ describe("flowchart normalizer", () => {
   it("splits <br/> into a label and a sublabel, and decodes entities", async () => {
     const model = await normalize(`flowchart TD
       A[arc-planning-work<br/>plan an existing item<br/>docs/ plan + progress files]
-      B["Fish <b>&amp;</b> chips"]
+      B["Fish <b>&amp;</b> chips #9829; #59; #amp;lt;x#amp;gt;"]
       A --> B`);
     assert.equal(node(model, "A").label, "arc-planning-work");
     assert.equal(node(model, "A").sublabel, "plan an existing item\ndocs/ plan + progress files");
-    assert.equal(node(model, "B").label, "Fish & chips");
+    assert.equal(node(model, "B").label, "Fish & chips ♥ ; &lt;x&gt;");
     assert.equal(node(model, "B").sublabel, undefined);
   });
 
