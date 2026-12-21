@@ -3,7 +3,10 @@
   "promise": "Every message label, note, fragment, group box, activation bar and actor in a curated sequence diagram is drawn inside the canvas.",
   "harm": "Text is cut off in the SVG, PNG and drawio files people share, such as the end of a long label or a URL in a note.",
   "run": [
-    "./check.ts"
+    "./check.ts",
+    "test/properties.test.ts",
+    "(off|on) the canvas",
+    "3"
   ],
   "bounds": "Testing, not proof: 1,000 diagrams generated from a fixed seed, plus 3 kept counterexamples. Each has one to six participants, group boxes with random bounds, long unbroken words, CJK and Cyrillic text, notes on every side, fragments two levels deep, activations and every arrow type, run through the real Mermaid parser, normalizer and layout.",
   "assumptions": [

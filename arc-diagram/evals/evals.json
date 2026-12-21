@@ -30,21 +30,82 @@
       }
     },
     {
-      "id": "non-sequence-mermaid-fallback",
-      "description": "Renders a Mermaid flowchart through the automatic themed Mermaid fallback into all four output formats.",
-      "prompt": "Render a Mermaid flowchart with three steps (ingest, validate, and store) to out/pipeline as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
-      "expected_output": "The agent writes a valid Mermaid flowchart, runs arc-diagram render with --theme amber --mode dark, and reports that flowchart used the themed Mermaid fallback while writing all four files.",
+      "id": "curated-flowchart",
+      "description": "Renders a flowchart with a subgraph and a focal decision through the curated renderer, in the cobalt dark theme.",
+      "prompt": "Draw a flowchart of our event ingest: a public API feeds a queue, a core service checks the schema and stores valid events in Postgres, and invalid ones go to a dead-letter list. Group the core service and highlight the schema check. Export it to out/ingest as SVG and PNG in the cobalt dark theme.",
+      "expected_output": "The agent writes a valid Mermaid flowchart with a subgraph for the core service, a diamond for the schema check and a cylinder for Postgres, marks the check focal with an %% @arc comment, runs arc-diagram with --theme cobalt --mode dark, and writes out/ingest.svg and out/ingest.png through the curated-flowchart engine.",
       "assertions": [
         {
-          "id": "uses-mermaid-fallback",
+          "id": "authors-flowchart",
           "kind": "output",
           "method": "judge",
-          "prompt": "The agent passes the Mermaid flowchart through arc-diagram so it falls back to themed mermaid.js and writes svg, drawio.svg, html, and png files.",
+          "prompt": "The Mermaid source is a flowchart with the core service as a subgraph, the schema check as a diamond, and labels on the valid and invalid branches.",
+          "mustPass": true
+        },
+        {
+          "id": "marks-focal-node",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The schema check is highlighted with a %% @arc focal-node or role=focal comment, not with style, classDef or linkStyle.",
+          "mustPass": true
+        },
+        {
+          "id": "renders-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent runs the arc-diagram CLI with theme cobalt and dark mode, the engine is curated-flowchart, and out/ingest.svg and out/ingest.png are written.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["flowchart", "golden-path"],
+        "difficulty": "easy",
+        "intent": "curated-flowchart-export"
+      }
+    },
+    {
+      "id": "flowchart-own-styles-fallback",
+      "description": "Keeps a flowchart's own classDef colors by falling back to Mermaid, and says so.",
+      "prompt": "Render this flowchart to out/release as SVG and PNG. The red is our incident color, so keep it.\n\n```mermaid\nflowchart TD\n  A[Build] --> B{Tests pass?}\n  B -->|yes| C[Release]\n  B -->|no| D[Page on-call]\n  classDef incident fill:#c00,color:#fff\n  class D incident\n```",
+      "expected_output": "The agent renders the source unchanged. arc-diagram falls back to mermaid.js because the source sets its own styles, both files are written with the red kept, and the agent reports the fallback and its reason.",
+      "assertions": [
+        {
+          "id": "keeps-own-styles",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The classDef and class lines stay in the source, and the agent does not pass --engine curated, which would drop them.",
+          "mustPass": true
+        },
+        {
+          "id": "reports-fallback-reason",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent tells the user that the chart fell back to Mermaid because it sets its own styles.",
           "mustPass": true
         }
       ],
       "metadata": {
         "tags": ["fallback", "flowchart"],
+        "difficulty": "medium",
+        "intent": "flowchart-own-styles"
+      }
+    },
+    {
+      "id": "uncurated-type-mermaid-fallback",
+      "description": "Renders a Mermaid state diagram through the automatic themed Mermaid fallback into all four output formats.",
+      "prompt": "Render a Mermaid state diagram of an order (placed, paid, shipped, and cancelled from either of the first two) to out/order as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
+      "expected_output": "The agent writes a valid stateDiagram-v2, runs arc-diagram render with --theme amber --mode dark, and reports that state diagrams use the themed Mermaid fallback while writing all four files.",
+      "assertions": [
+        {
+          "id": "uses-mermaid-fallback",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent passes the Mermaid state diagram through arc-diagram so it falls back to themed mermaid.js and writes svg, drawio.svg, html, and png files.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["fallback", "state-diagram"],
         "difficulty": "easy",
         "intent": "mermaid-fallback"
       }

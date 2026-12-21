@@ -50,9 +50,11 @@ Command line flags (`--theme`, `--mode`, `--title`, `--eyebrow`, `--dots`, `--no
 
 The pipeline falls back to themed `mermaid.render()` in three cases:
 
-- The input is any non-sequence Mermaid type such as `flowchart`, `stateDiagram-v2`, `erDiagram`, `classDiagram`, `gitGraph`, or `gantt`.
+- The input is a Mermaid type with no curated renderer, such as `stateDiagram-v2`, `erDiagram`, `classDiagram`, `gitGraph`, or `gantt`.
 - A sequence diagram uses dynamic `create` or `destroy` participant lifecycles, or nests combined fragments more than two levels deep.
 - The caller passes `--engine mermaid`.
+
+Flowcharts have [cases of their own](flowchart-spec.md#what-falls-back-to-mermaid).
 
 Fallback mode still writes `svg`, `drawio.svg`, `html`, and `png`, applies the active theme tokens, and embeds the original Mermaid source.
 

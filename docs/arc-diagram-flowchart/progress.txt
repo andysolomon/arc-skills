@@ -14,7 +14,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
 [x] 4b diagram-design rules: orthogonal routing (ELK), straight main path, labels beside
        the line, <br/> in diamonds, shape legend, name weight
 [x] 5 draw.io export with real shapes, containers, attached edges
-[ ] 6 Formal claim, evals, docs, examples, README diagram
+[x] 6 Formal claim, evals, docs, examples, README diagram
 
 2026-12-20  Phase 1 done (uncommitted).
             - test/snapshots.test.ts pins SVG, drawio.svg and HTML for 6 cases (4 sequence,
@@ -186,3 +186,11 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             contrast.ts, shared with flowcharts). Test: names reach 4.5:1 on every role and theme.
             - Still rougher than the flowchart export: Geist with no fallback font (a serif where
               it isn't installed), labels on the line, no tags, no tint in fragments or bars.
+2026-12-20  Phase 6 (claim, evals, docs) done. Plan complete.
+            - flowchart-nothing-off-canvas claim: 1,000 flowcharts, 5 breaks, all caught. Both
+              canvas claims share one check.ts. CI runs both.
+            - Evals: curated flowchart, own-styles fallback, stateDiagram-v2 fallback. Not run
+              against a model.
+            - references/flowchart-spec.md, SKILL.md, README diagram re-rendered (arc, light).
+            - IMPLEMENTATION_PLAN.md condensed: it put the repo over its text budget
+              (scripts/check-text.mjs), which failed "repo text" in scripts/ci.sh checks.

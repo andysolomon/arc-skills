@@ -1,18 +1,25 @@
 #!/usr/bin/env node
-// Runs arc-diagram's canvas property and its regression examples on the code in $CODE_ROOT,
-// and reports them in formal.mjs's contract: `compared <n>`, or `differ <n>` and the shrunk case.
+// Runs one of arc-diagram's canvas properties and its regression examples on the code in
+// $CODE_ROOT, and reports them in formal.mjs's contract: `compared <n>`, or `differ <n>` and the
+// shrunk case. Each canvas claim passes its own test file, test names and number of examples:
+//   check.ts <test file> <test name pattern> <kept examples>
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const RUNS = 1000;
-const TESTS = 4; // the property, and three shrunk counterexamples kept as examples
+const [file, pattern, kept] = process.argv.slice(2);
+if (file === undefined || pattern === undefined || !/^\d+$/.test(kept ?? "")) {
+  console.log("usage: check.ts <test file> <test name pattern> <kept examples>");
+  process.exit(2);
+}
+const TESTS = 1 + Number(kept); // the property, and shrunk counterexamples kept as examples
 const root = process.env["CODE_ROOT"] ?? process.cwd();
 const env: NodeJS.ProcessEnv = { ...process.env, FC_RUNS: String(RUNS) };
 delete env["FC_SEED"]; // the test file's fixed seed, so a failure is the same everywhere
 
 const r = spawnSync(
   process.execPath,
-  ["--test", "--test-reporter=tap", "--test-name-pattern=(off|on) the canvas", "test/properties.test.ts"],
+  ["--test", "--test-reporter=tap", `--test-name-pattern=${pattern}`, file],
   { cwd: join(root, "arc-diagram"), env, encoding: "utf8", maxBuffer: 1 << 26 },
 );
 const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
