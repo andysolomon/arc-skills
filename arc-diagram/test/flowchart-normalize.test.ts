@@ -87,6 +87,18 @@ describe("flowchart normalizer", () => {
     assert.equal(node(model, "B").sublabel, undefined);
   });
 
+  it("keeps every <br/> line of a decision in its name", async () => {
+    const model = await normalize(`flowchart TD
+      Q{Will you repeat<br/>it >3 times?}
+      A([One-off<br/>keep manual])
+      Q --> A`);
+    assert.equal(node(model, "Q").label, "Will you repeat\nit >3 times?");
+    assert.equal(node(model, "Q").sublabel, undefined);
+    assert.equal(node(model, "A").label, "One-off");
+    assert.equal(node(model, "A").sublabel, "keep manual");
+    assert.equal(model.title, "Will you repeat it >3 times? → One-off flow");
+  });
+
   it("reads heads, strokes, labels and length from each edge type", async () => {
     const model = await normalize(`flowchart LR
       A --> B

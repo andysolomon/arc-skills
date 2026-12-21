@@ -117,8 +117,13 @@ export const labelLines = (raw: string): ReadonlyArray<string> =>
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
-const splitLabel = (raw: string, fallback: string) => {
+/**
+ * The first line is the name and the rest a sublabel, except in a decision: a question
+ * broken over lines is still one question, so every line stays in the name.
+ */
+const splitLabel = (raw: string, fallback: string, shape: FlowShape) => {
   const lines = labelLines(raw);
+  if (shape === "diamond") return { label: lines.length > 0 ? lines.join("\n") : fallback, sublabel: undefined };
   return {
     label: lines[0] ?? fallback,
     sublabel: lines.length > 1 ? lines.slice(1).join("\n") : undefined,
@@ -233,7 +238,7 @@ export const normalizeFlowchartModel = (
       if ((v.styles ?? []).length > 0) styled.push(`style ${v.id}`);
       if ((v.classes ?? []).some((c) => c !== "clickable")) styled.push(`class on ${v.id}`);
 
-      const parsed = splitLabel(v.text ?? v.id, v.id);
+      const parsed = splitLabel(v.text ?? v.id, v.id, shape);
       const hint = annotations.nodes[v.id];
       const role = hint?.role ?? defaultRole(shape);
       const tag = hint?.tag ?? defaultTag(shape);
@@ -342,7 +347,7 @@ export const normalizeFlowchartModel = (
       annotations.title ??
       (raw.accTitle !== undefined && raw.accTitle.trim().length > 0
         ? raw.accTitle.trim()
-        : `${finalNodes.slice(0, 3).map((n) => n.label).join(" → ")} flow`);
+        : `${finalNodes.slice(0, 3).map((n) => n.label.replace(/\n/g, " ")).join(" → ")} flow`);
     const eyebrow = options.eyebrow ?? annotations.eyebrow ?? "Flowchart · Arc Diagram";
     const visibleEdges = edges.filter((e) => e.stroke !== "invisible").length;
     const description =

@@ -4,7 +4,9 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
+import { renderSvgToPng } from "../src/export/png.ts";
 import { renderDiagram } from "../src/pipeline.ts";
+import { resolveFonts } from "../src/themes.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -239,5 +241,41 @@ describe("end-to-end rendering pipeline", () => {
     );
     assert.equal(out.engine, "curated-sequence");
     assert.match(out.svg, /height="260"/);
+  });
+
+  const legendOf = async (source: string): Promise<ReadonlyArray<string>> => {
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    assert.equal(out.engine, "curated-flowchart");
+    return [...out.svg.matchAll(/class="arc-legend-label"[^>]*>([^<]+)</g)].map((m) => m[1]!);
+  };
+
+  it("names each kind of shape a flowchart uses in its legend, once", async () => {
+    assert.deepEqual(
+      await legendOf("flowchart TD\n  A([Go]) --> B[Work] --> C{Done?}\n  C --> D[(Log)]\n  C --> E((End))"),
+      ["Start / end", "Step", "Decision", "Data store"],
+    );
+    // One kind of shape leaves nothing to tell apart.
+    assert.deepEqual(await legendOf("flowchart TD\n  A[One] --> B[Two]"), []);
+  });
+
+  it("tints start and end shapes, unless they have a role of their own", async () => {
+    const out = await Effect.runPromise(
+      renderDiagram("flowchart TD\n  %% @arc focal-node: C\n  A([Go]) --> B[Work] --> C([Ship])", { formats: ["svg"] }),
+    );
+    const node = (id: string) => out.svg.slice(out.svg.indexOf(`data-node-id="${id}"`)).split("</g>")[0]!;
+    assert.match(node("A"), /arc-node-box-terminal/);
+    assert.match(node("B"), /arc-node-box-backend/);
+    assert.match(node("C"), /arc-node-box-focal/);
+  });
+
+  // resvg drops font-weight when it finds none of the families. A bare Linux box may lack them.
+  it("draws weight-600 names heavier than regular text in the PNG", { skip: process.platform === "linux" }, async () => {
+    const png = (weight: number) =>
+      Effect.runPromise(
+        renderSvgToPng(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="10" y="28" font-size="20" font-weight="${weight}" font-family="${resolveFonts("system").sans}">Write a skill</text></svg>`,
+        ),
+      );
+    assert.notDeepEqual(Buffer.from(await png(600)), Buffer.from(await png(400)));
   });
 });

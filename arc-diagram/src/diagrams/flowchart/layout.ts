@@ -48,7 +48,9 @@ export interface PositionedFlowCluster extends Rect {
 }
 
 export interface FlowLegendItem {
-  readonly kind: "focal-node" | "store" | "link" | "dotted" | "thick" | "focal-edge";
+  readonly kind: "shape" | "focal-node" | "store" | "link" | "dotted" | "thick" | "focal-edge";
+  /** For a `shape` item, the shape its glyph is drawn as. */
+  readonly shape?: FlowShape | undefined;
   readonly label: string;
   readonly x: number;
   readonly y: number;
@@ -123,7 +125,7 @@ interface SizedNode {
 
 /** Sizes a node so its text fits inside the shape's outline, not just its bounding box. */
 const sizeNode = (node: FlowNode): SizedNode => {
-  const labelLines = wrapWords(node.label, 28);
+  const labelLines = node.label.split("\n").flatMap((line) => wrapWords(line, 28));
   const sublabelLines = (node.sublabel ?? "")
     .split("\n")
     .flatMap((line) => (line.trim().length > 0 ? wrapWords(line, 34) : []));
@@ -1259,11 +1261,29 @@ const clipToOutlines = (
   return out;
 };
 
+/**
+ * The kinds of shape a flowchart's legend names, in legend order: the shape each is drawn as,
+ * and the shapes that count as that kind.
+ */
+const SHAPE_KINDS: ReadonlyArray<{ readonly label: string; readonly glyph: FlowShape; readonly shapes: ReadonlyArray<FlowShape> }> = [
+  { label: "Start / end", glyph: "stadium", shapes: ["stadium", "circle", "doublecircle"] },
+  { label: "Step", glyph: "rect", shapes: ["rect", "round"] },
+  { label: "Decision", glyph: "diamond", shapes: ["diamond"] },
+  { label: "Data store", glyph: "cylinder", shapes: ["cylinder"] },
+  { label: "Subroutine", glyph: "subroutine", shapes: ["subroutine"] },
+  { label: "Preparation", glyph: "hexagon", shapes: ["hexagon"] },
+];
+
 const legendItemsFor = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {
   const visible = model.edges.filter((e) => e.stroke !== "invisible");
   const items: Array<Omit<FlowLegendItem, "x" | "y">> = [];
+  // The shape tells the reader what kind of step it is, so the legend names each kind used;
+  // with only one kind there is nothing to tell apart.
+  const kinds = SHAPE_KINDS.filter((k) => model.nodes.some((n) => k.shapes.includes(n.shape)));
+  if (kinds.length > 1) for (const k of kinds) items.push({ kind: "shape", shape: k.glyph, label: k.label });
+  const storesNamed = kinds.some((k) => k.glyph === "cylinder") && model.nodes.every((n) => n.role !== "store" || n.shape === "cylinder");
   if (model.nodes.some((n) => n.role === "focal")) items.push({ kind: "focal-node", label: "Focal step" });
-  if (model.nodes.some((n) => n.role === "store")) items.push({ kind: "store", label: "Data store" });
+  if (!storesNamed && model.nodes.some((n) => n.role === "store")) items.push({ kind: "store", label: "Data store" });
   const special = visible.some((e) => e.stroke !== "normal" || e.focal);
   if (special && visible.some((e) => e.stroke === "normal" && !e.focal)) {
     items.push({ kind: "link", label: "Flow" });

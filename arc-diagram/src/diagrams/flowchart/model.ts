@@ -28,8 +28,12 @@ export type FlowStroke = typeof FlowStrokeSchema.Type;
 
 export interface FlowNode {
   readonly id: string;
+  /** The name. A decision keeps every `<br/>` line here, joined with newlines. */
   readonly label: string;
-  /** Lines after the first `<br/>`, joined with newlines, drawn smaller under the label. */
+  /**
+   * Lines after the first `<br/>`, joined with newlines, drawn smaller under the label. A
+   * decision has none from its text.
+   */
   readonly sublabel?: string | undefined;
   readonly shape: FlowShape;
   readonly role: ActorRole;

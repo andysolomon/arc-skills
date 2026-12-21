@@ -11,7 +11,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
 [x] 2 Model + normalize + @arc flowchart annotations + fallback triggers
 [x] 3 Layout + flowchart property tests
 [x] 4 View + registry entry (flowcharts go curated)
-[ ] 4b diagram-design rules: orthogonal routing (ELK), straight main path, labels beside
+[x] 4b diagram-design rules: orthogonal routing (ELK), straight main path, labels beside
        the line, <br/> in diamonds, shape legend, name weight
 [ ] 5 draw.io export with real shapes, containers, attached edges
 [ ] 6 Formal claim, evals, docs, examples, README diagram
@@ -150,3 +150,19 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
               npm run check 68/68. Snapshots unchanged (no snapshot chart has such a branch).
             - Not covered: a side branch that is a short chain (ingest's Dead letters ->
               Page on-call) keeps its elbow.
+2026-12-20  Phase 4b items 4, 5 and 6 done; phase 4b complete.
+            - Item 4: a decision keeps every <br/> line in its name; other shapes keep mono
+              sublabels (stadiums and circles too, as in diagram-design's reference).
+            - Item 5: terminalTreatment tints stadiums and circles that have no role; the
+              legend draws a glyph per kind of shape when there are two or more kinds.
+              New contrast check muted-on-terminal-tint (now 7 per theme and mode, 70 total).
+            - Item 6: PNG names were not semibold on macOS (no family matched, so resvg
+              ignored weight). png.ts maps sans-serif to a family the platform ships.
+              Affects sequence PNGs too; SVG and HTML are unchanged by it.
+            - Tests: decision names, legend shapes, terminal tint, weight 600 vs 400 in the PNG
+              (skipped on Linux, where the font may be missing). Curated flowchart snapshots
+              regenerated after looking at the renders.
+            - Known limits: an edge entering a subgraph can pass behind its title (delivery
+              flow, "2 - PLAN" and "3 - EXECUTE & SHIP"); the title's backing covers it. The
+              jog where an exit leaves a subgraph remains.
+            - Next: phase 5 (draw.io export).

@@ -165,11 +165,18 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
       keeping off nodes, subgraph titles, other labels and every line. The backing sits 2px
       from the line, so the text is 10px away. A label with no such spot fails the layout
       (and so falls back as above). Done 2026-12-20.
-   4. **Line breaks in diamonds and terminals.** In a diamond, circle or stadium, `<br/>` breaks
-      the name onto a new line; it starts a mono sublabel only in box shapes.
-   5. **The shape tells you the type.** Start/end shapes (stadium, circle) get a quiet tint, and
-      the legend lists each shape used, as "Start / end", "Step", "Decision" and so on.
-   6. **Name weight.** Check that node names actually render at weight 600 in resvg's PNG.
+   4. **Line breaks in diamonds.** In a diamond, `<br/>` breaks the name onto a new line: a
+      question over two lines is still one question. Every other shape keeps its mono
+      sublabel. (Planned for circles and stadiums too, but diagram-design's reference gives
+      its terminals mono sublabels: "One-off / keep manual".) Done 2026-12-20.
+   5. **The shape tells you the type.** Start/end shapes (stadium, circle) without a role of
+      their own get a quiet tint, contrast-checked in every theme. A chart with two or more
+      kinds of shape lists each in the legend, drawn small: "Start / end", "Step", "Decision",
+      "Data store", "Subroutine", "Preparation". Done 2026-12-20.
+   6. **Name weight.** Names asked for 600 but rendered regular in PNGs on macOS: resvg found
+      no family in the font stack, and its last resort ignores weight. `sans-serif` now maps
+      to a family each platform ships (Helvetica Neue, Arial, Liberation Sans). This changes
+      sequence-diagram PNGs too. Done 2026-12-20.
 
 5. **draw.io.** `drawio.ts`. Test: the `mxfile` parses. Vertex count = nodes + clusters, edge count
    = visible edges, and every edge has a `source` and `target` that exist. Open one in draw.io by

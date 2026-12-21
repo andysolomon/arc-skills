@@ -336,6 +336,24 @@ export const resolveTheme = (
 export const rgba = (rgb: readonly [number, number, number], alpha: number): string =>
   `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
 
+/**
+ * A flowchart's start and end shapes (stadium, circle) when they have no role of their own: a
+ * quiet tint, so the ends of the flow read apart from its steps.
+ */
+export const terminalTreatment = (theme: ResolvedTheme): NodeTreatment => {
+  const t = theme.tokens;
+  return {
+    fill: rgba(t.mutedRgb, TERMINAL_TINT),
+    stroke: t.muted,
+    strokeDasharray: undefined,
+    tagStroke: rgba(t.mutedRgb, 0.4),
+    tagFill: t.soft,
+  };
+};
+
+/** Opacity of the muted tint behind a flowchart's start and end shapes. */
+export const TERMINAL_TINT = 0.08;
+
 export const actorTreatment = (theme: ResolvedTheme, role: ActorRole): NodeTreatment => {
   const t = theme.tokens;
   switch (role) {

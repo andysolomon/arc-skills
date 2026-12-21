@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { THEMES, THEME_NAMES, type ColorMode, type PaletteTokens, type ThemeName } from "./themes.ts";
+import { TERMINAL_TINT, THEMES, THEME_NAMES, type ColorMode, type PaletteTokens, type ThemeName } from "./themes.ts";
 
 export interface RgbaColor {
   readonly r: number;
@@ -118,6 +118,22 @@ export const checkPaletteContrast = (
     ratio: focalLabelRatio,
     minimum: 4.5,
     pass: focalLabelRatio >= 4.5,
+  });
+
+  // Muted sublabels on a flowchart's start/end tint.
+  const muted = parseColor(tokens.muted);
+  const terminalBg = compositeOver({ ...muted, a: TERMINAL_TINT }, parseColor(tokens.paper));
+  const terminalHex = `rgb(${terminalBg.r},${terminalBg.g},${terminalBg.b})`;
+  const terminalRatio = contrastRatio(tokens.muted, terminalHex);
+  checks.push({
+    theme,
+    mode,
+    token: "muted-on-terminal-tint",
+    foreground: tokens.muted,
+    background: terminalHex,
+    ratio: terminalRatio,
+    minimum: 4.5,
+    pass: terminalRatio >= 4.5,
   });
 
   return checks;

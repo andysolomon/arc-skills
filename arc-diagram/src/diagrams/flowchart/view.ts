@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html";
-import { actorTreatment, rgba, type ActorRole, type ResolvedTheme } from "../../themes.ts";
+import { actorTreatment, rgba, terminalTreatment, type ActorRole, type ResolvedTheme } from "../../themes.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import {
   CLUSTER_TITLE,
@@ -18,7 +18,7 @@ import {
   type PositionedFlowNode,
   type Rect,
 } from "./layout.ts";
-import type { FlowEdge, FlowHead, FlowchartModel } from "./model.ts";
+import type { FlowEdge, FlowHead, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
 
 export interface FlowchartSvgProps {
   readonly model: FlowchartModel;
@@ -37,6 +37,17 @@ const ALL_ROLES: ReadonlyArray<ActorRole> = [
   "optional",
   "security",
 ];
+
+/** How a node is painted: its role, or the start/end tint for an unassigned terminal shape. */
+type NodeLook = ActorRole | "terminal";
+const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal"];
+const TERMINAL_SHAPES: ReadonlySet<FlowShape> = new Set(["stadium", "circle", "doublecircle"]);
+
+const lookOf = (node: FlowNode): NodeLook =>
+  node.role === "backend" && TERMINAL_SHAPES.has(node.shape) ? "terminal" : node.role;
+
+const treatmentFor = (theme: ResolvedTheme, look: NodeLook) =>
+  look === "terminal" ? terminalTreatment(theme) : actorTreatment(theme, look);
 
 type Tone = "muted" | "ink" | "accent";
 const TONES: ReadonlyArray<Tone> = ["muted", "ink", "accent"];
@@ -82,8 +93,8 @@ const backing = <M>(h: Html.H<M>, r: Rect, depth: number, theme: ResolvedTheme) 
 /** CSS that repaints every class the view uses in the dark palette, for `--mode auto`. */
 export const buildFlowchartDarkCss = (darkTheme: ResolvedTheme): string => {
   const t = darkTheme.tokens;
-  const roleRules = ALL_ROLES.map((role) => {
-    const tr = actorTreatment(darkTheme, role);
+  const roleRules = ALL_LOOKS.map((role) => {
+    const tr = treatmentFor(darkTheme, role);
     return [
       `  .arc-node-box-${role} { fill: ${tr.fill}; stroke: ${tr.stroke}; }`,
       `  .arc-node-line-${role} { stroke: ${tr.stroke}; }`,
@@ -334,7 +345,8 @@ const shapeDetails = <M>(h: Html.H<M>, n: PositionedFlowNode, cls: string, strok
 const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme) => {
   const t = theme.tokens;
   const role = n.node.role;
-  const tr = actorTreatment(theme, role);
+  const look = lookOf(n.node);
+  const tr = treatmentFor(theme, look);
   const paint: Record<string, string> = { fill: tr.fill, stroke: tr.stroke, "stroke-width": role === "focal" ? "1.4" : "1" };
   if (tr.strokeDasharray !== undefined) paint["stroke-dasharray"] = tr.strokeDasharray;
 
@@ -344,7 +356,7 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
   if (n.node.tag !== undefined && n.tagWidth !== undefined) {
     extras.push(
       h.rect.attrs({
-        class: `arc-node-tag-box-${role}`,
+        class: `arc-node-tag-box-${look}`,
         x: String(n.cx - n.tagWidth / 2),
         y: String(cursor),
         width: String(n.tagWidth),
@@ -358,7 +370,7 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
     text.push(
       h.svgText
         .attrs({
-          class: `arc-node-tag-text-${role}`,
+          class: `arc-node-tag-text-${look}`,
           x: String(n.cx),
           y: String(cursor + 9),
           fill: tr.tagFill,
@@ -415,8 +427,8 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
     .children(
       // Solid paper under translucent fills, so edges never show through a node.
       ...shapeElements(h, n, "arc-node-paper", { fill: t.paper }),
-      ...shapeElements(h, n, `arc-node-box-${role}`, paint),
-      ...shapeDetails(h, n, `arc-node-line-${role}`, tr.stroke),
+      ...shapeElements(h, n, `arc-node-box-${look}`, paint),
+      ...shapeDetails(h, n, `arc-node-line-${look}`, tr.stroke),
       ...extras,
       ...text,
     );
@@ -451,7 +463,25 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
   };
   const swatch = (cls: string, fill: string, stroke: string) =>
     h.rect.attrs({ class: cls, x: String(item.x + 8), y: String(item.y - 6), width: "18", height: "12", rx: "2", fill, stroke, "stroke-width": "1" });
+  // A shape item's glyph is the shape itself, small, painted as that kind of node is.
+  const glyph = (shape: FlowShape) => {
+    const node: FlowNode = { id: "", label: "", shape, role: shape === "cylinder" ? "store" : "backend" };
+    const x = item.x + 6;
+    const y = item.y - 7;
+    const g: PositionedFlowNode = {
+      node, x, y, width: 24, height: 14, cx: x + 12, cy: y + 7,
+      textBox: { x, y, width: 0, height: 0 }, labelLines: [], sublabelLines: [],
+    };
+    const look = lookOf(node);
+    const tr = treatmentFor(theme, look);
+    return [
+      ...shapeElements(h, g, `arc-node-box-${look}`, { fill: tr.fill, stroke: tr.stroke, "stroke-width": "1" }),
+      ...shapeDetails(h, g, `arc-node-line-${look}`, tr.stroke),
+    ];
+  };
   switch (item.kind) {
+    case "shape":
+      return h.g(...glyph(item.shape!), label);
     case "focal-node":
       return h.g(swatch("arc-legend-focal-swatch", t.accentTint, t.accent), label);
     case "store":
