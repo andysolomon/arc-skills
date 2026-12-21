@@ -182,3 +182,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
             - Found, not fixed: sequence/drawio.ts drops alpha from fills, so a focal actor's
               pale tint exports as the full accent with dark text on it.
             - Next: phase 6 (claim, evals, docs).
+2026-12-20  Sequence draw.io colors fixed: actor tints are blended over the paper (solidOver in
+            contrast.ts, shared with flowcharts). Test: names reach 4.5:1 on every role and theme.
+            - Still rougher than the flowchart export: Geist with no fallback font (a serif where
+              it isn't installed), labels on the line, no tags, no tint in fragments or bars.

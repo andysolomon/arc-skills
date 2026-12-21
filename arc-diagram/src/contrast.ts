@@ -59,6 +59,15 @@ export const compositeOver = (fg: RgbaColor, bg: RgbaColor): RgbaColor => {
   };
 };
 
+/**
+ * The `#rrggbb` that `color` makes over `under`: draw.io styles take no alpha, so a tint is
+ * exported as what it looks like on the page.
+ */
+export const solidOver = (color: string, under: string): string => {
+  const c = compositeOver(parseColor(color), parseColor(under));
+  return `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+};
+
 const linearize = (channel: number): number => {
   const s = channel / 255;
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

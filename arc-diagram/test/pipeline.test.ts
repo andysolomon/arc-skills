@@ -4,9 +4,10 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
+import { contrastRatio } from "../src/contrast.ts";
 import { renderSvgToPng } from "../src/export/png.ts";
 import { renderDiagram } from "../src/pipeline.ts";
-import { resolveFonts } from "../src/themes.ts";
+import { resolveFonts, THEME_NAMES } from "../src/themes.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -248,6 +249,28 @@ describe("end-to-end rendering pipeline", () => {
     assert.equal(out.engine, "curated-flowchart");
     return [...out.svg.matchAll(/class="arc-legend-label"[^>]*>([^<]+)</g)].map((m) => m[1]!);
   };
+
+  it("keeps sequence actor names readable in draw.io, for every role and theme", async () => {
+    const roles = ["focal", "backend", "store", "external", "input", "optional", "security"];
+    const source = [
+      "sequenceDiagram",
+      ...roles.map((r) => `  %% @arc actor ${r} role=${r}`),
+      ...roles.map((r) => `  participant ${r}`),
+      "  focal->>backend: go",
+    ].join("\n");
+    for (const theme of THEME_NAMES) {
+      for (const mode of ["light", "dark"] as const) {
+        const out = await Effect.runPromise(renderDiagram(source, { theme, mode, formats: ["drawio.svg"] }));
+        const actors = [
+          ...out.drawioSvg!.matchAll(/arcSize=12;whiteSpace=wrap;html=1;fillColor=([^;]*);strokeColor=[^;]*;(?:dashed=1;dashPattern=4 [34];)?fontColor=([^;]*);/g),
+        ];
+        assert.equal(actors.length, roles.length);
+        for (const [i, [, fill, text]] of actors.entries()) {
+          assert.ok(contrastRatio(text!, fill!) >= 4.5, `${theme} ${mode}, ${roles[i]}: ${text} on ${fill}`);
+        }
+      }
+    }
+  });
 
   it("writes flowchart links, tooltips and special characters into draw.io, colors solid", async () => {
     const out = await Effect.runPromise(

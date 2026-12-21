@@ -1,4 +1,4 @@
-import { compositeOver, parseColor } from "../../contrast.ts";
+import { solidOver as solid } from "../../contrast.ts";
 import { rgba, type ResolvedTheme } from "../../themes.ts";
 import {
   CLUSTER_TITLE,
@@ -31,12 +31,6 @@ const SANS = "Geist,Helvetica,Arial,sans-serif";
 const MONO = "Geist Mono,Menlo,Consolas,monospace";
 
 const num = (n: number): string => String(Math.round(n * 1000) / 1000);
-
-/** draw.io styles take no alpha, so a tint becomes the solid color it makes over `under`. */
-const solid = (color: string, under: string): string => {
-  const c = compositeOver(parseColor(color), parseColor(under));
-  return `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
-};
 
 /** The draw.io shape that matches the outline the view draws, with the same corner sizes. */
 const shapeStyle = (n: PositionedFlowNode): string => {
