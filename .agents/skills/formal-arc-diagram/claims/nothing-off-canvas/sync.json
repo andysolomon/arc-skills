@@ -1,19 +1,19 @@
 {
-  "commit": "f87b0a4",
+  "commit": "c79161d",
   "uncommitted": false,
   "covered": {
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
-    "arc-diagram/src/diagrams/sequence/drawio.ts": "a83f728c79f90e15db86a576b8f54767e66031c3be4037a3733beac61ac67791",
-    "arc-diagram/src/diagrams/sequence/layout.ts": "3d95537b39b3774c8a817ff43abadd047aa0ed56d7691e646b5711cec13fd36c",
+    "arc-diagram/src/diagrams/sequence/drawio.ts": "a6b311508f0b166c0f2cf6f2e8d7e63b878784f97deeab67011087fb6736c140",
+    "arc-diagram/src/diagrams/sequence/layout.ts": "81208c23a7bd1a11f615e166c4ce261ca331d3573b1bafb647c895f96f16d831",
     "arc-diagram/src/diagrams/sequence/model.ts": "3b1c10e127c10a2d87cde5b85729dd279868d46df5d57622ab26285560c9c6f1",
-    "arc-diagram/src/diagrams/sequence/normalize.ts": "93e822019180f6cd934c89ef9f86524debc84b45a6198735dcea860c18eda0b3",
+    "arc-diagram/src/diagrams/sequence/normalize.ts": "ddff3544b910020b07eec42fa436d65ed7e3b860cd84ea766bf4986af83c195b",
     "arc-diagram/src/diagrams/sequence/view.ts": "99347a4f553a2a19e91ac642dfd1bd7613a448881bc14fbfde2d8aae5f309eab",
     "arc-diagram/src/diagrams/shared/drawio.ts": "404f538447a18f0fb8f43ce51298e7c7f5881623f8218625e31a8da08f8e5d65",
     "arc-diagram/src/diagrams/shared/svg.ts": "4debf0b5651a07fa26c3d65430528cfd914180f9d0664b21d1e9c502ad45a010",
-    "arc-diagram/src/diagrams/shared/text.ts": "f18bec4ed15bccab47a4a26e54691aa3789097fffc80df85891d246a4714fc9d",
+    "arc-diagram/src/diagrams/shared/text.ts": "68af5b562e1ea31d0a77ba28294f56c890ece1c14f6f61033a4c029b9fff83aa",
     "arc-diagram/src/parser/annotations.ts": "d1f150fe136d82562d3f68852182cdb39837a6b7c5eabb293085dff127b08143",
     "arc-diagram/src/parser/mermaid.ts": "da35590667ab47bce87e73d1349c2f095a90fd3c28e8cb8695ce3c406404ee51",
-    "arc-diagram/test/properties.test.ts": "fb1849b738ef4b68694ab73d81228a00cb4e343561195baa1428b5c591b1d705"
+    "arc-diagram/test/properties.test.ts": "7013064a2bcf3d469cd59879d78db6be36d6c9e5b5d67e049e2fcdf25649f687"
   },
   "claim": "c847880816edc71f062bad1a941852ba3d0c4bfd7174f7606a32bee542b6ad09"
 }
