@@ -1,19 +1,47 @@
-import { solidOver } from "../../contrast.ts";
-import { actorTreatment, type ResolvedTheme } from "../../themes.ts";
-import type { SequenceDiagramModel } from "./model.ts";
-import type { SequenceLayout } from "./layout.ts";
+import { solidOver as solid } from "../../contrast.ts";
+import { actorTreatment, rgba, type ResolvedTheme } from "../../themes.ts";
+import { escapeXml, midpoint, MONO, mxFile, mxPoint, num, SANS, type Point } from "../shared/drawio.ts";
+import type { PositionedMessage, SequenceLayout } from "./layout.ts";
+import type { ArrowHead, SequenceDiagramModel } from "./model.ts";
+import {
+  ACTIVATION_ALPHA,
+  blendedFragmentSurface,
+  boxAlpha,
+  fragmentAlpha,
+  guardMask,
+  strokeColorForMessage,
+} from "./view.ts";
 
-const escapeXmlAttr = (value: string): string =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const ARROWS: Record<ArrowHead, readonly [arrow: string, fill: 0 | 1]> = {
+  filled: ["block", 1],
+  open: ["open", 0],
+  cross: ["cross", 0],
+  none: ["none", 0],
+};
+
+/** A corner of radius `r`. Without absoluteArcSize, draw.io grows corners with the shape. */
+const corner = (r: number): string => `rounded=1;absoluteArcSize=1;arcSize=${2 * r};`;
+
+const font = (size: number, face: string, color: string): string =>
+  `fontSize=${size};fontFamily=${face};fontColor=${color};`;
+
+const route = (msg: PositionedMessage): ReadonlyArray<Point> => {
+  if (!msg.isSelf) return [{ x: msg.x1, y: msg.y }, { x: msg.x2, y: msg.y }];
+  const right = msg.x1 + msg.selfLoopWidth;
+  const bottom = msg.y + msg.selfLoopHeight;
+  return [{ x: msg.x1, y: msg.y }, { x: right, y: msg.y }, { x: right, y: bottom }, { x: msg.x2, y: bottom }];
+};
 
 /**
- * Generates an editable draw.io `<mxfile>` XML document representing the exact sequence diagram
- * geometry and theme palette so the `.drawio.svg` can be opened and edited in draw.io / diagrams.net.
+ * Generates an editable draw.io `<mxfile>` of a laid-out sequence diagram, stacked and colored as
+ * the SVG view draws it. Everything keeps its place on the page; an actor's tag moves with its box.
  */
 export const buildSequenceMxFile = (
   model: SequenceDiagramModel,
@@ -21,188 +49,134 @@ export const buildSequenceMxFile = (
   theme: ResolvedTheme,
 ): string => {
   const t = theme.tokens;
+  const onPaper = (color: string): string => solid(color, t.paper);
+  const ink = (alpha: number): string => onPaper(rgba(t.inkRgb, alpha));
+  const muted = onPaper(t.muted);
+  const fragmentSurface = onPaper(blendedFragmentSurface(theme));
   const cells: Array<string> = [];
-  let nextId = 2;
-  const allocId = (): string => String(nextId++);
 
-  // 1. Participant boxes
-  for (const box of layout.boxes) {
-    const id = allocId();
-    const style = `rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fillColor=${t.paper2};strokeColor=${t.ruleSolid};fontColor=${t.soft};fontSize=9;fontFamily=Geist Mono;`;
+  const shape = (id: string, html: string, style: string, r: Rect, parent = "1") =>
     cells.push(
-      `<mxCell id="${id}" value="${escapeXmlAttr(box.label.toUpperCase())}" style="${style}" vertex="1" parent="1">` +
-        `<mxGeometry x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" as="geometry"/>` +
+      `<mxCell id="${id}" value="${escapeXml(html)}" style="${style}html=1;spacing=0;" vertex="1" parent="${parent}">` +
+        `<mxGeometry x="${num(r.x)}" y="${num(r.y)}" width="${num(r.width)}" height="${num(r.height)}" as="geometry"/>` +
         `</mxCell>`,
     );
-  }
-
-  // 2. Lifelines
-  for (const pos of layout.actors) {
-    const id = allocId();
-    const stroke = t.ruleSolid;
-    const style = `endArrow=none;dashed=1;dashPattern=3 3;html=1;strokeColor=${stroke};strokeWidth=1;`;
+  const line = (id: string, html: string, style: string, points: ReadonlyArray<Point>, label?: Point) => {
+    const mid = midpoint(points);
     cells.push(
-      `<mxCell id="${id}" value="" style="${style}" edge="1" parent="1">` +
+      `<mxCell id="${id}" value="${escapeXml(html)}" style="${style}html=1;" edge="1" parent="1">` +
         `<mxGeometry relative="1" as="geometry">` +
-        `<mxPoint x="${pos.cx}" y="${layout.lifelineTopY}" as="sourcePoint"/>` +
-        `<mxPoint x="${pos.cx}" y="${layout.lifelineBottomY}" as="targetPoint"/>` +
-        `</mxGeometry>` +
-        `</mxCell>`,
+        mxPoint(points[0]!, "sourcePoint") +
+        mxPoint(points[points.length - 1]!, "targetPoint") +
+        (points.length > 2 ? `<Array as="points">${points.slice(1, -1).map((p) => mxPoint(p)).join("")}</Array>` : "") +
+        (label !== undefined ? mxPoint({ x: label.x - mid.x, y: label.y - mid.y }, "offset") : "") +
+        `</mxGeometry></mxCell>`,
     );
+  };
+
+  for (const [i, box] of layout.boxes.entries()) {
+    const fill = ink(boxAlpha(theme));
+    const style =
+      `${corner(8)}align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;` +
+      `fillColor=${fill};strokeColor=${ink(0.16)};${font(8, MONO, solid(t.soft, fill))}`;
+    shape(`b-${i}`, escapeXml(box.label.toUpperCase()), style, box);
   }
 
-  // 3. Combined fragments
-  for (const frag of layout.fragments) {
-    const frameId = allocId();
-    const stroke = t.ruleSolid;
-    const frameStyle = `rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=none;strokeColor=${stroke};strokeWidth=1;`;
-    cells.push(
-      `<mxCell id="${frameId}" value="" style="${frameStyle}" vertex="1" parent="1">` +
-        `<mxGeometry x="${frag.x}" y="${frag.y}" width="${frag.width}" height="${frag.height}" as="geometry"/>` +
-        `</mxCell>`,
+  for (const a of layout.actors) {
+    line(`l-${escapeXml(a.actor.id)}`, "", `endArrow=none;dashed=1;dashPattern=3 3;strokeColor=${ink(0.22)};strokeWidth=1;`, [
+      { x: a.cx, y: layout.lifelineTopY },
+      { x: a.cx, y: layout.lifelineBottomY },
+    ]);
+  }
+
+  // Fragments and activation bars lie over lifelines and box edges, so their fills stay see-through.
+  for (const [i, frag] of layout.fragments.entries()) {
+    const stroke = ink(0.22);
+    shape(`f-${i}`, "", `${corner(4)}fillColor=${ink(1)};fillOpacity=${num(fragmentAlpha(theme) * 100)};strokeColor=${stroke};`, frag);
+    shape(
+      `f-${i}-tab`,
+      escapeXml(frag.operatorLabel),
+      `${corner(2)}align=center;verticalAlign=middle;fillColor=${t.paper};strokeColor=${stroke};${font(8, MONO, muted)}`,
+      { x: frag.x, y: frag.y, width: frag.tabWidth, height: 16 },
     );
-
-    const tabId = allocId();
-    const tabStyle = `rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=${t.paper};strokeColor=${stroke};fontColor=${t.muted};fontSize=8;fontFamily=Geist Mono;fontStyle=1;`;
-    cells.push(
-      `<mxCell id="${tabId}" value="${escapeXmlAttr(frag.operatorLabel)}" style="${tabStyle}" vertex="1" parent="1">` +
-        `<mxGeometry x="${frag.x}" y="${frag.y}" width="${frag.tabWidth}" height="16" as="geometry"/>` +
-        `</mxCell>`,
-    );
-
-    if (frag.firstGuardText.length > 0) {
-      const guardId = allocId();
-      const guardStyle = `text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontColor=${t.muted};fontSize=9;fontFamily=Geist Mono;`;
-      cells.push(
-        `<mxCell id="${guardId}" value="${escapeXmlAttr(frag.firstGuardText)}" style="${guardStyle}" vertex="1" parent="1">` +
-          `<mxGeometry x="${frag.x + 12}" y="${frag.firstGuardY - 12}" width="${frag.width - 24}" height="16" as="geometry"/>` +
-          `</mxCell>`,
-      );
-    }
-
-    for (const div of frag.dividers) {
-      const divId = allocId();
-      const divStyle = `endArrow=none;dashed=1;dashPattern=4 3;html=1;strokeColor=${stroke};strokeWidth=1;`;
-      cells.push(
-        `<mxCell id="${divId}" value="" style="${divStyle}" edge="1" parent="1">` +
-          `<mxGeometry relative="1" as="geometry">` +
-          `<mxPoint x="${frag.x + 8}" y="${div.y}" as="sourcePoint"/>` +
-          `<mxPoint x="${frag.x + frag.width - 8}" y="${div.y}" as="targetPoint"/>` +
-          `</mxGeometry>` +
-          `</mxCell>`,
-      );
-      const guardId = allocId();
-      const guardStyle = `text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontColor=${t.muted};fontSize=9;fontFamily=Geist Mono;`;
-      cells.push(
-        `<mxCell id="${guardId}" value="${escapeXmlAttr(div.guardText)}" style="${guardStyle}" vertex="1" parent="1">` +
-          `<mxGeometry x="${frag.x + 12}" y="${div.guardY - 12}" width="${frag.width - 24}" height="16" as="geometry"/>` +
-          `</mxCell>`,
-      );
+    for (const [s, div] of frag.dividers.entries()) {
+      line(`f-${i}-divider-${s}`, "", `endArrow=none;dashed=1;dashPattern=4 3;strokeColor=${ink(0.2)};strokeWidth=1;`, [
+        { x: frag.x + 8, y: div.y },
+        { x: frag.x + frag.width - 8, y: div.y },
+      ]);
     }
   }
 
-  // 4. Activation bars
-  for (const act of layout.activations) {
-    const id = allocId();
-    const style = `rounded=0;whiteSpace=wrap;html=1;fillColor=${t.paper2};strokeColor=${t.muted};strokeWidth=0.8;`;
-    cells.push(
-      `<mxCell id="${id}" value="" style="${style}" vertex="1" parent="1">` +
-        `<mxGeometry x="${act.x}" y="${act.y}" width="${act.width}" height="${act.height}" as="geometry"/>` +
-        `</mxCell>`,
-    );
+  for (const [i, act] of layout.activations.entries()) {
+    const style = `fillColor=${ink(1)};fillOpacity=${num(ACTIVATION_ALPHA * 100)};strokeColor=${muted};strokeWidth=0.8;`;
+    shape(`x-${i}`, "", style, act);
   }
 
-  // 5. Actor boxes
-  for (const pos of layout.actors) {
-    const id = allocId();
-    const treatment = actorTreatment(theme, pos.actor.role);
-    // The view draws actors on a paper backing, whatever is behind them.
-    const fillHex = solidOver(treatment.fill, t.paper);
-    const strokeHex = solidOver(treatment.stroke, t.paper);
-    const dashed = treatment.strokeDasharray !== undefined ? "dashed=1;dashPattern=4 3;" : "";
-    const labelHtml =
-      pos.actor.sublabel !== undefined
-        ? `<b>${escapeXmlAttr(pos.actor.label)}</b><br/><span style="font-size:9px;color:${t.muted}">${escapeXmlAttr(pos.actor.sublabel)}</span>`
-        : `<b>${escapeXmlAttr(pos.actor.label)}</b>`;
-    const style = `rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=${fillHex};strokeColor=${strokeHex};${dashed}fontColor=${t.ink};fontSize=12;fontFamily=Geist;`;
-    cells.push(
-      `<mxCell id="${id}" value="${escapeXmlAttr(labelHtml)}" style="${style}" vertex="1" parent="1">` +
-        `<mxGeometry x="${pos.x}" y="${pos.y}" width="${pos.width}" height="${pos.height}" as="geometry"/>` +
-        `</mxCell>`,
-    );
+  // Above the bars, so a bar never strikes through a guard.
+  for (const [i, frag] of layout.fragments.entries()) {
+    const guard = (id: string, text: string, baseline: number) =>
+      shape(
+        id,
+        escapeXml(text),
+        `${corner(2)}align=left;verticalAlign=middle;spacingLeft=4;fillColor=${fragmentSurface};strokeColor=none;${font(8.5, MONO, muted)}`,
+        guardMask(frag, text, baseline),
+      );
+    if (frag.firstGuardText.length > 0) guard(`f-${i}-guard`, frag.firstGuardText, frag.firstGuardY);
+    for (const [s, div] of frag.dividers.entries()) guard(`f-${i}-guard-${s}`, div.guardText, div.guardY);
   }
 
-  // 6. Messages
   for (const msg of layout.messages) {
-    const id = allocId();
-    const strokeColor =
-      msg.styleKind === "focal"
-        ? t.accent
-        : msg.styleKind === "link"
-          ? t.link
-          : t.muted;
-    const endArrow =
-      msg.headEnd === "open"
-        ? "open"
-        : msg.headEnd === "cross"
-          ? "cross"
-          : msg.headEnd === "none"
-            ? "none"
-            : "block";
-    const startArrow = msg.headStart === "filled" ? "block" : "none";
-    const dashed = msg.dashed ? "dashed=1;dashPattern=5 4;" : "";
-    const strokeWidth = msg.styleKind === "focal" ? "1.4" : "1.2";
-    const style = `html=1;endArrow=${endArrow};endFill=${msg.headEnd === "filled" ? "1" : "0"};startArrow=${startArrow};startFill=${msg.headStart === "filled" ? "1" : "0"};${dashed}strokeColor=${strokeColor};strokeWidth=${strokeWidth};fontColor=${strokeColor};fontSize=9;fontFamily=Geist Mono;labelBackgroundColor=${t.paper};`;
-
-    if (msg.isSelf) {
-      const xRight = msg.x1 + msg.selfLoopWidth;
-      const yBottom = msg.y + msg.selfLoopHeight;
-      cells.push(
-        `<mxCell id="${id}" value="${escapeXmlAttr(msg.displayText)}" style="${style}" edge="1" parent="1">` +
-          `<mxGeometry relative="1" as="geometry">` +
-          `<mxPoint x="${msg.x1}" y="${msg.y}" as="sourcePoint"/>` +
-          `<mxPoint x="${msg.x2}" y="${yBottom}" as="targetPoint"/>` +
-          `<Array as="points">` +
-          `<mxPoint x="${xRight}" y="${msg.y}"/>` +
-          `<mxPoint x="${xRight}" y="${yBottom}"/>` +
-          `</Array>` +
-          `</mxGeometry>` +
-          `</mxCell>`,
-      );
-    } else {
-      cells.push(
-        `<mxCell id="${id}" value="${escapeXmlAttr(msg.displayText)}" style="${style}" edge="1" parent="1">` +
-          `<mxGeometry relative="1" as="geometry">` +
-          `<mxPoint x="${msg.x1}" y="${msg.y}" as="sourcePoint"/>` +
-          `<mxPoint x="${msg.x2}" y="${msg.y}" as="targetPoint"/>` +
-          `</mxGeometry>` +
-          `</mxCell>`,
-      );
-    }
+    const color = onPaper(strokeColorForMessage(msg.styleKind, theme));
+    const [endArrow, endFill] = ARROWS[msg.headEnd];
+    const [startArrow, startFill] = ARROWS[msg.headStart];
+    const style =
+      `endArrow=${endArrow};endFill=${endFill};endSize=8;startArrow=${startArrow};startFill=${startFill};startSize=8;rounded=0;` +
+      (msg.dashed ? "dashed=1;dashPattern=5 4;" : "") +
+      `strokeColor=${color};strokeWidth=${msg.styleKind === "focal" ? "1.4" : "1.2"};` +
+      (msg.uppercase ? font(8.5, MONO, color) : font(11, SANS, color)) +
+      `labelBackgroundColor=${msg.insideFragment ? fragmentSurface : t.paper};`;
+    line(`m-${msg.index}`, escapeXml(msg.displayText), style, route(msg), {
+      x: msg.maskX + msg.maskWidth / 2,
+      y: msg.maskY + msg.maskHeight / 2,
+    });
   }
 
-  // 7. Notes
-  for (const note of layout.notes) {
-    const id = allocId();
-    const style = `rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=${t.paper2};strokeColor=${t.ruleSolid};fontColor=${t.ink};fontSize=10;fontFamily=Geist;`;
-    cells.push(
-      `<mxCell id="${id}" value="${escapeXmlAttr(note.lines.join("<br/>"))}" style="${style}" vertex="1" parent="1">` +
-        `<mxGeometry x="${note.x}" y="${note.y}" width="${note.width}" height="${note.height}" as="geometry"/>` +
-        `</mxCell>`,
+  for (const [i, note] of layout.notes.entries()) {
+    const style =
+      `${corner(4)}align=center;verticalAlign=middle;fillColor=${onPaper(t.paper2)};strokeColor=${onPaper(t.ruleSolid)};strokeWidth=0.9;` +
+      font(10, SANS, onPaper(t.ink));
+    shape(`n-${i}`, note.lines.map(escapeXml).join("<br>"), style, note);
+  }
+
+  for (const a of layout.actors) {
+    const id = `a-${escapeXml(a.actor.id)}`;
+    const look = actorTreatment(theme, a.actor.role);
+    const fill = onPaper(look.fill);
+    const sub = a.actor.sublabel ?? "";
+    const html =
+      `<b>${escapeXml(a.actor.label)}</b>` +
+      (sub.length > 0 ? `<br><font face="${MONO}" color="${muted}" style="font-size: 9px;">${escapeXml(sub)}</font>` : "");
+    const style =
+      // Down a little, clear of the tag.
+      `${corner(6)}align=center;verticalAlign=middle;spacingTop=12;fillColor=${fill};strokeColor=${onPaper(look.stroke)};` +
+      (look.strokeDasharray !== undefined ? `dashed=1;dashPattern=${look.strokeDasharray.replaceAll(",", " ")};` : "") +
+      font(12, SANS, onPaper(t.ink));
+    shape(id, html, style, a);
+    shape(
+      `${id}-tag`,
+      escapeXml(a.actor.tag),
+      `${corner(2)}connectable=0;align=center;verticalAlign=middle;fillColor=none;strokeColor=${solid(look.tagStroke, fill)};strokeWidth=0.8;${font(7, MONO, solid(look.tagFill, fill))}`,
+      { x: 8, y: 8, width: a.tagWidth, height: 12 },
+      id,
     );
   }
 
-  return (
-    `<mxfile host="arc-diagram" agent="arc-diagram/0.1.0" version="24.0.0">` +
-    `<diagram name="${escapeXmlAttr(model.title)}" id="arc-sequence-1">` +
-    `<mxGraphModel dx="0" dy="0" grid="1" gridSize="4" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${layout.width}" pageHeight="${layout.height}" background="${t.paper}">` +
-    `<root>` +
-    `<mxCell id="0"/>` +
-    `<mxCell id="1" parent="0"/>` +
-    cells.join("") +
-    `</root>` +
-    `</mxGraphModel>` +
-    `</diagram>` +
-    `</mxfile>`
-  );
+  return mxFile({
+    title: model.title,
+    id: "arc-sequence-1",
+    width: layout.width,
+    height: layout.height,
+    background: t.paper,
+    cells,
+  });
 };

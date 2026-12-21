@@ -11,7 +11,6 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { Resvg } from "@resvg/resvg-js";
 import { Effect } from "effect";
 import fc from "fast-check";
 import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
@@ -30,6 +29,7 @@ import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts"
 import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
+import { drawioCells } from "./drawio-cells.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
@@ -174,37 +174,6 @@ const laidOut = async (d: Diagram): Promise<FlowchartLayout> => {
 // ---------------------------------------------------------------- draw.io
 
 const THEME = await Effect.runPromise(resolveTheme("arc", "light"));
-
-interface DrawioCell {
-  readonly kind: "vertex" | "edge";
-  readonly parent: string;
-  readonly source: string | undefined;
-  readonly target: string | undefined;
-  readonly x: number;
-  readonly y: number;
-}
-
-/** The shapes and connectors of an mxfile, by id. Fails on malformed XML or a repeated id. */
-const drawioCells = (xml: string): ReadonlyMap<string, DrawioCell> => {
-  // resvg parses strictly, so wrapping the file in an <svg> checks that it is well formed.
-  new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><metadata>${xml}</metadata></svg>`, { font: { loadSystemFonts: false } });
-  const out = new Map<string, DrawioCell>();
-  for (const [, attrs, body] of xml.matchAll(/<mxCell ((?:[\w]+="[^"]*" ?)+)>(.*?)<\/mxCell>/g)) {
-    const attr = (name: string) => new RegExp(`(?:^| )${name}="([^"]*)"`).exec(attrs!)?.[1];
-    const geo = /^<mxGeometry x="([^"]*)" y="([^"]*)"/.exec(body!);
-    const id = attr("id")!;
-    assert.ok(!out.has(id), `draw.io id ${id} is used twice`);
-    out.set(id, {
-      kind: attr("edge") === "1" ? "edge" : "vertex",
-      parent: attr("parent")!,
-      source: attr("source"),
-      target: attr("target"),
-      x: Number(geo?.[1] ?? 0),
-      y: Number(geo?.[2] ?? 0),
-    });
-  }
-  return out;
-};
 
 // ---------------------------------------------------------------- geometry
 

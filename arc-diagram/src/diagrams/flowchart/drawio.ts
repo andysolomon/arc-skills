@@ -15,22 +15,8 @@ import {
   type PositionedFlowNode,
 } from "./layout.ts";
 import type { FlowHead, FlowchartModel } from "./model.ts";
+import { escapeXml, midpoint, MONO, mxFile, mxPoint, num, SANS } from "../shared/drawio.ts";
 import { CLUSTER_ALPHA, edgeTone, edgeWidth, lookOf, toneColor, treatmentFor } from "./view.ts";
-
-const escapeXml = (value: string): string =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-    .replaceAll("\n", "&#10;");
-
-// Without a list, draw.io falls back to a serif where Geist isn't installed.
-const SANS = "Geist,Helvetica,Arial,sans-serif";
-const MONO = "Geist Mono,Menlo,Consolas,monospace";
-
-const num = (n: number): string => String(Math.round(n * 1000) / 1000);
 
 /** The draw.io shape that matches the outline the view draws, with the same corner sizes. */
 const shapeStyle = (n: PositionedFlowNode): string => {
@@ -71,21 +57,6 @@ const ARROWS: Record<FlowHead, readonly [arrow: string, fill: 0 | 1]> = {
   circle: ["oval", 0],
   cross: ["cross", 0],
   none: ["none", 0],
-};
-
-/** The point halfway along a route, where draw.io anchors an edge's label. */
-const midpoint = (points: ReadonlyArray<Point>): Point => {
-  const lengths = points.slice(1).map((b, i) => Math.hypot(b.x - points[i]!.x, b.y - points[i]!.y));
-  let left = lengths.reduce((a, b) => a + b, 0) / 2;
-  for (const [i, length] of lengths.entries()) {
-    if (left <= length && length > 0) {
-      const a = points[i]!;
-      const b = points[i + 1]!;
-      return { x: a.x + ((b.x - a.x) * left) / length, y: a.y + ((b.y - a.y) * left) / length };
-    }
-    left -= length;
-  }
-  return points[points.length - 1]!;
 };
 
 /**
@@ -158,8 +129,6 @@ export const buildFlowchartMxFile = (
     );
   }
 
-  const point = (p: Point, as?: string) =>
-    `<mxPoint x="${num(p.x)}" y="${num(p.y)}"${as !== undefined ? ` as="${as}"` : ""}/>`;
   const renderEdge = (e: PositionedFlowEdge): string => {
     const from = nodeById.get(e.edge.from)!;
     const to = nodeById.get(e.edge.to)!;
@@ -186,20 +155,21 @@ export const buildFlowchartMxFile = (
     return (
       `<mxCell id="e-${e.edge.index}" value="${label !== undefined ? escapeXml(escapeXml(label.text)) : ""}" style="${style}" edge="1" parent="1" source="${nodeId(e.edge.from)}" target="${nodeId(e.edge.to)}">` +
       `<mxGeometry relative="1" as="geometry">` +
-      (bends.length > 0 ? `<Array as="points">${bends.map((p) => point(p)).join("")}</Array>` : "") +
+      (bends.length > 0 ? `<Array as="points">${bends.map((p) => mxPoint(p)).join("")}</Array>` : "") +
       (label !== undefined
-        ? point({ x: label.x + label.width / 2 - mid.x, y: label.y + label.height / 2 - mid.y }, "offset")
+        ? mxPoint({ x: label.x + label.width / 2 - mid.x, y: label.y + label.height / 2 - mid.y }, "offset")
         : "") +
       `</mxGeometry></mxCell>`
     );
   };
   for (const e of layout.edges) if (e.points.length > 1) cells.push(renderEdge(e));
 
-  return (
-    `<mxfile host="arc-diagram" agent="arc-diagram/0.1.0" version="24.0.0">` +
-    `<diagram name="${escapeXml(model.title)}" id="arc-flowchart-1">` +
-    `<mxGraphModel dx="0" dy="0" grid="1" gridSize="4" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${num(layout.width)}" pageHeight="${num(layout.height)}" background="${t.paper}">` +
-    `<root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join("")}</root>` +
-    `</mxGraphModel></diagram></mxfile>`
-  );
+  return mxFile({
+    title: model.title,
+    id: "arc-flowchart-1",
+    width: layout.width,
+    height: layout.height,
+    background: t.paper,
+    cells,
+  });
 };
