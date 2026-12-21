@@ -2,13 +2,13 @@ import { Effect } from "effect";
 import { CuratedRenderUnsupportedError, DiagramRenderError } from "../errors.ts";
 import type { CuratedEngine } from "../engine.ts";
 import { renderDiagramHtml } from "../export/html.ts";
-import { buildFallbackMxFile } from "../export/drawio.ts";
 import { renderCuratedSvgString } from "../export/svg.ts";
 import type { PreparedMermaidDiagram } from "../parser/mermaid.ts";
 import type { ResolvedTheme } from "../themes.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
+import { buildFlowchartMxFile } from "./flowchart/drawio.ts";
 import { layoutFlowchart } from "./flowchart/layout.ts";
 import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
 import { flowchartCuratedView } from "./flowchart/view.ts";
@@ -155,14 +155,7 @@ export const flowchartDiagramRenderer: DiagramRenderer = {
         mermaidSource: req.prepared.source,
         curated: view,
       });
-      // Real draw.io shapes come in phase 5; until then the file holds the Mermaid source.
-      const mxFileXml = buildFallbackMxFile({
-        title: model.title,
-        width: layout.width,
-        height: layout.height,
-        mermaidSource: req.prepared.source,
-        theme: req.theme,
-      });
+      const mxFileXml = buildFlowchartMxFile(model, layout, req.theme);
 
       return {
         engine: "curated-flowchart" as const,

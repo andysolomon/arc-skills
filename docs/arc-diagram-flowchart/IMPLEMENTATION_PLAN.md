@@ -181,6 +181,10 @@ Each phase is one PR. `npm run check` and `formal.mjs verify` pass after every o
 5. **draw.io.** `drawio.ts`. Test: the `mxfile` parses. Vertex count = nodes + clusters, edge count
    = visible edges, and every edge has a `source` and `target` that exist. Open one in draw.io by
    hand once.
+   Done 2026-12-20. Subgraphs are containers holding their members, edges attach where the
+   drawing attaches them, links and tooltips carry over, and tints are blended to solid colors
+   (draw.io styles take no alpha). The legend is not exported. Checked in draw.io's own viewer
+   script rather than the app, which isn't installed here.
 6. **Claim, evals, docs.**
    - `formal-arc-diagram`: add a `flowchart-nothing-off-canvas` claim with `check.ts`, `claim.json`
      and breaks (for example, drop the cluster title band, or skip edge-label bounds), and add its

@@ -11,8 +11,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import { Resvg } from "@resvg/resvg-js";
 import { Effect } from "effect";
 import fc from "fast-check";
+import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
 import {
   layoutFlowchart,
   shapeCornerRadius,
@@ -27,6 +29,7 @@ import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
 import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts";
 import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
+import { resolveTheme } from "../src/themes.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
@@ -166,6 +169,41 @@ const laidOut = async (d: Diagram): Promise<FlowchartLayout> => {
   const { layout } = await render(d);
   fc.pre(layout !== undefined);
   return layout!;
+};
+
+// ---------------------------------------------------------------- draw.io
+
+const THEME = await Effect.runPromise(resolveTheme("arc", "light"));
+
+interface DrawioCell {
+  readonly kind: "vertex" | "edge";
+  readonly parent: string;
+  readonly source: string | undefined;
+  readonly target: string | undefined;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The shapes and connectors of an mxfile, by id. Fails on malformed XML or a repeated id. */
+const drawioCells = (xml: string): ReadonlyMap<string, DrawioCell> => {
+  // resvg parses strictly, so wrapping the file in an <svg> checks that it is well formed.
+  new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><metadata>${xml}</metadata></svg>`, { font: { loadSystemFonts: false } });
+  const out = new Map<string, DrawioCell>();
+  for (const [, attrs, body] of xml.matchAll(/<mxCell ((?:[\w]+="[^"]*" ?)+)>(.*?)<\/mxCell>/g)) {
+    const attr = (name: string) => new RegExp(`(?:^| )${name}="([^"]*)"`).exec(attrs!)?.[1];
+    const geo = /^<mxGeometry x="([^"]*)" y="([^"]*)"/.exec(body!);
+    const id = attr("id")!;
+    assert.ok(!out.has(id), `draw.io id ${id} is used twice`);
+    out.set(id, {
+      kind: attr("edge") === "1" ? "edge" : "vertex",
+      parent: attr("parent")!,
+      source: attr("source"),
+      target: attr("target"),
+      x: Number(geo?.[1] ?? 0),
+      y: Number(geo?.[2] ?? 0),
+    });
+  }
+  return out;
 };
 
 // ---------------------------------------------------------------- geometry
@@ -425,6 +463,22 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
+  it("runs no edge behind a subgraph title", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        for (const c of l.clusters) {
+          for (const e of l.edges) {
+            for (const s of segmentsOf(e)) {
+              assert.ok(!segmentCrosses(s, c.titleBox, 0.5), `edge ${e.edge.index} runs behind the title "${c.titleText}"\n${toMermaid(d)}`);
+            }
+          }
+        }
+      }),
+      params,
+    );
+  });
+
   it("never lets two edges share a stretch of line", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
@@ -461,6 +515,37 @@ describe("flowchart layout properties (fast-check)", () => {
               );
             }
           }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("exports each node, subgraph and visible edge to draw.io, in place and attached", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { model, layout } = await render(d);
+        fc.pre(layout !== undefined);
+        const l = layout!;
+        const cells = drawioCells(buildFlowchartMxFile(model, l, THEME));
+        const at = (id: string): { readonly x: number; readonly y: number } => {
+          const c = cells.get(id)!;
+          const up = c.parent === "1" ? { x: 0, y: 0 } : at(c.parent);
+          return { x: up.x + c.x, y: up.y + c.y };
+        };
+        const boxes = [...l.nodes.map((n) => [`n-${n.node.id}`, n] as const), ...l.clusters.map((c) => [`c-${c.cluster.id}`, c] as const)];
+        const visible = model.edges.filter((e) => e.stroke !== "invisible");
+        assert.equal([...cells.values()].filter((c) => c.kind === "vertex").length, boxes.length, toMermaid(d));
+        assert.equal([...cells.values()].filter((c) => c.kind === "edge").length, visible.length, toMermaid(d));
+        for (const [id, r] of boxes) {
+          assert.ok(cells.has(id), `${id} is missing\n${toMermaid(d)}`);
+          const p = at(id);
+          assert.ok(Math.abs(p.x - r.x) < 0.01 && Math.abs(p.y - r.y) < 0.01, `${id} moved\n${toMermaid(d)}`);
+        }
+        for (const e of visible) {
+          const c = cells.get(`e-${e.index}`)!;
+          assert.equal(c.source, `n-${e.from}`);
+          assert.equal(c.target, `n-${e.to}`);
         }
       }),
       params,

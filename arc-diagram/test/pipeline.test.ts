@@ -249,6 +249,30 @@ describe("end-to-end rendering pipeline", () => {
     return [...out.svg.matchAll(/class="arc-legend-label"[^>]*>([^<]+)</g)].map((m) => m[1]!);
   };
 
+  it("writes flowchart links, tooltips and special characters into draw.io, colors solid", async () => {
+    const out = await Effect.runPromise(
+      renderDiagram(
+        `flowchart TD
+          %% @arc focal-node: B
+          A["Fish #amp; chips<br/>a #lt; b"] --> B[Two]
+          click A "https://example.com/?a=1&b=2" "Open <it>"`,
+        { formats: ["drawio.svg"] },
+      ),
+    );
+    const decode = (v: string) =>
+      v.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+    const xml = decode(/ content="([^"]*)"/.exec(out.drawioSvg!)![1]!);
+    const a = /<UserObject id="n-A" label="([^"]*)" link="([^"]*)" tooltip="([^"]*)">/.exec(xml);
+    assert.ok(a !== null, xml);
+    assert.match(decode(a[1]!), /<b>Fish &amp; chips<\/b><br><font [^>]*>a &lt; b<\/font>/);
+    assert.equal(decode(a[2]!), "https://example.com/?a=1&b=2");
+    assert.equal(decode(a[3]!), "Open <it>");
+    // A tint must not turn into its full-strength color: the focal fill stays a pale one.
+    const [, fill, stroke] = /id="n-B"[^>]*fillColor=(#[0-9a-f]{6});strokeColor=(#[0-9a-f]{6});/.exec(xml)!;
+    assert.notEqual(fill, stroke);
+    assert.doesNotMatch(xml, /rgba?\(/);
+  });
+
   it("names each kind of shape a flowchart uses in its legend, once", async () => {
     assert.deepEqual(
       await legendOf("flowchart TD\n  A([Go]) --> B[Work] --> C{Done?}\n  C --> D[(Log)]\n  C --> E((End))"),

@@ -43,24 +43,24 @@ type NodeLook = ActorRole | "terminal";
 const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal"];
 const TERMINAL_SHAPES: ReadonlySet<FlowShape> = new Set(["stadium", "circle", "doublecircle"]);
 
-const lookOf = (node: FlowNode): NodeLook =>
+export const lookOf = (node: FlowNode): NodeLook =>
   node.role === "backend" && TERMINAL_SHAPES.has(node.shape) ? "terminal" : node.role;
 
-const treatmentFor = (theme: ResolvedTheme, look: NodeLook) =>
+export const treatmentFor = (theme: ResolvedTheme, look: NodeLook) =>
   look === "terminal" ? terminalTreatment(theme) : actorTreatment(theme, look);
 
 type Tone = "muted" | "ink" | "accent";
 const TONES: ReadonlyArray<Tone> = ["muted", "ink", "accent"];
 
-const toneColor = (tone: Tone, theme: ResolvedTheme): string =>
+export const toneColor = (tone: Tone, theme: ResolvedTheme): string =>
   tone === "accent" ? theme.tokens.accent : tone === "ink" ? theme.tokens.ink : theme.tokens.muted;
 
-const edgeTone = (e: FlowEdge): Tone => (e.focal ? "accent" : e.stroke === "thick" ? "ink" : "muted");
+export const edgeTone = (e: FlowEdge): Tone => (e.focal ? "accent" : e.stroke === "thick" ? "ink" : "muted");
 
-const edgeWidth = (e: FlowEdge): number => (e.stroke === "thick" ? 2.2 : e.focal ? 1.6 : 1.2);
+export const edgeWidth = (e: FlowEdge): number => (e.stroke === "thick" ? 2.2 : e.focal ? 1.6 : 1.2);
 
 /** A subgraph's fill, laid over the paper once per level of nesting. */
-const CLUSTER_ALPHA = (theme: ResolvedTheme): number => (theme.mode === "dark" ? 0.04 : 0.025);
+export const CLUSTER_ALPHA = (theme: ResolvedTheme): number => (theme.mode === "dark" ? 0.04 : 0.025);
 
 /**
  * A backing for text that sits on `depth` nested subgraphs: paper, then the subgraph tint once

@@ -13,7 +13,7 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
 [x] 4 View + registry entry (flowcharts go curated)
 [x] 4b diagram-design rules: orthogonal routing (ELK), straight main path, labels beside
        the line, <br/> in diamonds, shape legend, name weight
-[ ] 5 draw.io export with real shapes, containers, attached edges
+[x] 5 draw.io export with real shapes, containers, attached edges
 [ ] 6 Formal claim, evals, docs, examples, README diagram
 
 2026-12-20  Phase 1 done (uncommitted).
@@ -166,3 +166,19 @@ Plan: docs/arc-diagram-flowchart/IMPLEMENTATION_PLAN.md
               flow, "2 - PLAN" and "3 - EXECUTE & SHIP"); the title's backing covers it. The
               jog where an exit leaves a subgraph remains.
             - Next: phase 5 (draw.io export).
+2026-12-20  Subgraph titles clear of edges (closes the 4b known limit).
+            - placeTitles: left corner, else right corner, else the middle of the first clear
+              stretch of the band. A subgraph with no clear stretch (often one node with an
+              edge into its middle) is widened and laid out again, 4 passes at most.
+            - New property: no edge runs behind a subgraph title.
+2026-12-20  Phase 5 (draw.io export) done.
+            - flowchart/drawio.ts replaces the Mermaid-source placeholder.
+            - Property: the mxfile parses, ids are unique, vertices = nodes + subgraphs, edges =
+              visible edges with the right source and target, every shape at its drawn position.
+              Pipeline test: links, tooltips, escaping, solid tints.
+            - Looked at in draw.io's viewer: reference, ingest, delivery and a stress chart
+              (self-loop, nesting, double circle, both modes).
+            - 21/21 properties at 2000 runs on 4 seeds; npm run check 75/75.
+            - Found, not fixed: sequence/drawio.ts drops alpha from fills, so a focal actor's
+              pale tint exports as the full accent with dark text on it.
+            - Next: phase 6 (claim, evals, docs).

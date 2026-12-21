@@ -522,7 +522,12 @@ export const layoutFlowchart = (
       ),
     });
 
-    const run = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<ElkNode, CuratedRenderUnsupportedError> =>
+    interface Laid {
+      readonly laid: ElkNode;
+      /** Right padding each subgraph was given beyond its own. */
+      readonly extra: ReadonlyMap<string, number>;
+    }
+    const run = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<Laid, CuratedRenderUnsupportedError> =>
       Effect.tryPromise({
         try: () => elk.layout(graphFor(extra)),
         catch: (cause) => engineFailure(`the layout engine failed: ${String(cause)}`),
@@ -545,15 +550,28 @@ export const layoutFlowchart = (
               short = true;
             }
           }
-          if (!short) return Effect.succeed(laid);
+          if (!short) return Effect.succeed({ laid, extra });
           if (pass >= 3) return Effect.fail(engineFailure("the layout could not make every subgraph as wide as its title"));
           return run(next, pass + 1);
         }),
       );
 
-    return run(new Map(), 1).pipe(
-      Effect.flatMap((laid) => placeLayout(model, sized, titleTexts, labels, loops, beside, laid, options)),
-    );
+    // A title that an edge passes behind everywhere gets room beside that edge on another pass.
+    // Room is worth trying for, not failing over: the layout in hand is kept if it can't be made.
+    const settle = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
+      run(extra, 1).pipe(
+        Effect.flatMap((r) =>
+          placeLayout(model, sized, titleTexts, labels, loops, beside, r.laid, options).pipe(
+            Effect.flatMap(({ layout, crowded }) => {
+              if (crowded.size === 0 || pass >= 4) return Effect.succeed(layout);
+              const next = new Map(r.extra);
+              for (const [id, need] of crowded) next.set(id, (next.get(id) ?? 0) + snap4(need));
+              return settle(next, pass + 1).pipe(Effect.catch(() => Effect.succeed(layout)));
+            }),
+          ),
+        ),
+      );
+    return settle(new Map(), 1);
   };
 
   // A diamond's side exits are a nicety: when the layout they lead to can't be used (a label
@@ -572,7 +590,10 @@ const placeLayout = (
   beside: ReadonlyMap<string, BesideNode>,
   laid: ElkNode,
   options: FlowchartLayoutOptions,
-): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
+): Effect.Effect<
+  { readonly layout: FlowchartLayout; readonly crowded: ReadonlyMap<string, number> },
+  CuratedRenderUnsupportedError
+> => {
   // ---- absolute positions: ELK places each child relative to its parent's corner
   const origin = new Map<string, Point>([[laid.id, { x: 0, y: 0 }]]);
   const boxes = new Map<string, Rect>();
@@ -653,7 +674,7 @@ const placeLayout = (
   }
   const nodeById = new Map(nodes.map((n) => [n.node.id, n]));
 
-  const clusters: Array<PositionedFlowCluster> = [...model.clusters]
+  const untitled: Array<PositionedFlowCluster> = [...model.clusters]
     .sort((a, b) => a.depth - b.depth)
     .map((c) => ({ cluster: c, ...boxes.get(c.id)!, titleBox: titleBoxes.get(c.id)!, titleText: titleTexts.get(c.id)! }));
 
@@ -710,6 +731,7 @@ const placeLayout = (
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
+  const { clusters, crowded } = placeTitles(untitled, routed);
   const placed = placeEdgeLabels(routed, nodes, clusters);
   if (placed.unplaced !== undefined) {
     return Effect.fail(engineFailure(`the label of edge ${placed.unplaced} has no room beside its line`));
@@ -772,7 +794,8 @@ const placeLayout = (
     legend = { separatorY, eyebrowY, items };
   }
 
-  return Effect.succeed({ width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend });
+  const layout = { width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend };
+  return Effect.succeed({ layout, crowded });
 };
 
 // ---------------------------------------------------------------- main path
@@ -919,6 +942,53 @@ const besideNodes = (
 
 /** The shortest straight edge from a decision to a node beside it. */
 const BESIDE_GAP = 64;
+
+// ---------------------------------------------------------------- subgraph titles
+
+/** Space between a subgraph's title and a line passing it: the view's 4px backing and a gap. */
+const TITLE_CLEAR = 6;
+
+/**
+ * Moves each subgraph title along its band to where no edge passes behind it: the left corner,
+ * else the right one, else the middle of the clear stretch nearest the left. With none, it stays left, its
+ * backing covers the line, and `crowded` says how much wider the subgraph must be for the title
+ * to fit to the right of every line.
+ */
+const placeTitles = (
+  clusters: ReadonlyArray<PositionedFlowCluster>,
+  edges: ReadonlyArray<PositionedFlowEdge>,
+): { readonly clusters: ReadonlyArray<PositionedFlowCluster>; readonly crowded: ReadonlyMap<string, number> } => {
+  const crowded = new Map<string, number>();
+  const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
+  const loopLabels = edges.flatMap((e) => (e.edge.from === e.edge.to && e.label !== undefined ? [e.label] : []));
+  const titled = clusters.map((c) => {
+    const t = c.titleBox;
+    const clearAt = (x: number): boolean => {
+      const r = { x: x - TITLE_CLEAR, y: t.y, width: t.width + 2 * TITLE_CLEAR, height: t.height };
+      return !segments.some((sg) => crossesRect(sg.a, sg.b, r)) && !loopLabels.some((l) => rectsMeet(r, l));
+    };
+    const left = t.x;
+    const right = c.x + c.width - 12 - t.width;
+    if (clearAt(left)) return c;
+    if (right > left && clearAt(right)) return { ...c, titleBox: { ...t, x: right } };
+    // The first clear stretch, with the title in its middle.
+    let from: number | undefined;
+    let to = left;
+    for (let x = left + 4; x < right; x += 4) {
+      if (clearAt(x)) {
+        from ??= x;
+        to = x;
+      } else if (from !== undefined) break;
+    }
+    if (from !== undefined) return { ...c, titleBox: { ...t, x: (from + to) / 2 } };
+    const band = { x: c.x, y: t.y, width: c.width, height: t.height };
+    const lines = segments.filter((sg) => crossesRect(sg.a, sg.b, band)).map((sg) => Math.max(sg.a.x, sg.b.x));
+    const lastLine = Math.min(c.x + c.width, Math.max(...lines, ...loopLabels.filter((l) => rectsMeet(l, band)).map((l) => l.x + l.width)));
+    crowded.set(c.cluster.id, Math.max(4, lastLine + TITLE_CLEAR + t.width + 12 - (c.x + c.width)));
+    return c;
+  });
+  return { clusters: titled, crowded };
+};
 
 // ---------------------------------------------------------------- edge labels
 
