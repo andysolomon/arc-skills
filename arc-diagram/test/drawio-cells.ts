@@ -7,6 +7,7 @@ export interface DrawioCell {
   readonly parent: string;
   readonly source: string | undefined;
   readonly target: string | undefined;
+  readonly style: string;
   readonly x: number;
   readonly y: number;
   /** The label's HTML. */
@@ -33,6 +34,7 @@ export const drawioCells = (xml: string): ReadonlyMap<string, DrawioCell> => {
       parent: attr("parent")!,
       source: attr("source"),
       target: attr("target"),
+      style: attr("style") ?? "",
       x: Number(geo?.[1] ?? 0),
       y: Number(geo?.[2] ?? 0),
       html: decodeXml(attr("value") ?? ""),

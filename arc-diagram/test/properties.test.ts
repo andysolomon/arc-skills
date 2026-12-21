@@ -294,12 +294,26 @@ describe("sequence layout properties (fast-check)", () => {
     );
   });
 
-  it("exports everything it draws to draw.io, in place, with labels clear of their lines", async () => {
+  it("exports everything it draws to draw.io, in place, attached to actors, with labels clear of their lines", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
         const { model, layout: l } = await render(d);
         const cells = drawioCells(buildSequenceMxFile(model, l, THEME));
         const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.01, `${what}: ${a}, want ${b}\n${toMermaid(d)}`);
+        const at = (id: string): { readonly x: number; readonly y: number } => {
+          const c = cells.get(id)!;
+          const up = c.parent === "1" ? { x: 0, y: 0 } : at(c.parent);
+          return { x: up.x + c.x, y: up.y + c.y };
+        };
+        const styleNum = (style: string, key: string): number => {
+          const m = new RegExp(`(?:^|;)${key}=([^;]+)`).exec(style);
+          assert.ok(m !== null, `${key} missing from ${style}\n${toMermaid(d)}`);
+          return Number(m[1]);
+        };
+        const actorById = new Map(l.actors.map((a) => [a.actor.id, a]));
+        const boxByParticipant = new Map<string, string>();
+        l.boxes.forEach((b, i) => b.participants.forEach((p) => boxByParticipant.set(p, `b-${i}`)));
+
         const placed: ReadonlyArray<readonly [string, { readonly x: number; readonly y: number }]> = [
           ...l.actors.map((a) => [`a-${a.actor.id}`, a] as const),
           ...l.boxes.map((b, i) => [`b-${i}`, b] as const),
@@ -308,21 +322,51 @@ describe("sequence layout properties (fast-check)", () => {
           ...l.notes.map((n, i) => [`n-${i}`, n] as const),
         ];
         for (const [id, r] of placed) {
-          const c = cells.get(id);
-          assert.ok(c !== undefined, `${id} is missing\n${toMermaid(d)}`);
-          near(c.x, r.x, `${id} x`);
-          near(c.y, r.y, `${id} y`);
+          assert.ok(cells.has(id), `${id} is missing\n${toMermaid(d)}`);
+          const p = at(id);
+          near(p.x, r.x, `${id} x`);
+          near(p.y, r.y, `${id} y`);
         }
         for (const a of l.actors) {
-          const tag = cells.get(`a-${a.actor.id}-tag`)!;
-          assert.equal(tag.parent, `a-${a.actor.id}`);
+          const id = `a-${a.actor.id}`;
+          assert.equal(cells.get(id)!.parent, boxByParticipant.get(a.actor.id) ?? "1");
+          const tag = cells.get(`${id}-tag`)!;
+          assert.equal(tag.parent, id);
           assert.equal(tag.html, a.actor.tag);
+          const lifeline = cells.get(`l-${a.actor.id}`)!;
+          assert.equal(lifeline.parent, id);
+          const origin = at(id);
+          near(origin.x + lifeline.points["sourcePoint"]!.x, a.cx, `lifeline ${a.actor.id} top x`);
+          near(origin.y + lifeline.points["sourcePoint"]!.y, l.lifelineTopY, `lifeline ${a.actor.id} top y`);
+          near(origin.x + lifeline.points["targetPoint"]!.x, a.cx, `lifeline ${a.actor.id} bottom x`);
+          near(origin.y + lifeline.points["targetPoint"]!.y, l.lifelineBottomY, `lifeline ${a.actor.id} bottom y`);
+        }
+        for (const [i, act] of l.activations.entries()) {
+          assert.equal(cells.get(`x-${i}`)!.parent, `a-${act.actorId}`);
         }
         assert.equal([...cells.keys()].filter((id) => id.startsWith("m-")).length, l.messages.length);
         for (const m of l.messages) {
-          const { sourcePoint, targetPoint, offset } = cells.get(`m-${m.index}`)!.points;
-          near(sourcePoint!.x, m.x1, `message ${m.index} start`);
-          near(targetPoint!.x, m.x2, `message ${m.index} end`);
+          const cell = cells.get(`m-${m.index}`)!;
+          assert.equal(cell.parent, "1");
+          assert.equal(cell.source, `a-${m.fromId}`);
+          assert.equal(cell.target, `a-${m.toId}`);
+          const from = actorById.get(m.fromId)!;
+          const to = actorById.get(m.toId)!;
+          const fromAt = at(`a-${m.fromId}`);
+          const toAt = at(`a-${m.toId}`);
+          const sx = fromAt.x + styleNum(cell.style, "exitX") * from.width + styleNum(cell.style, "exitDx");
+          const sy = fromAt.y + styleNum(cell.style, "exitY") * from.height + styleNum(cell.style, "exitDy");
+          const tx = toAt.x + styleNum(cell.style, "entryX") * to.width + styleNum(cell.style, "entryDx");
+          const ty = toAt.y + styleNum(cell.style, "entryY") * to.height + styleNum(cell.style, "entryDy");
+          near(sx, m.x1, `message ${m.index} start x`);
+          near(sy, m.y, `message ${m.index} start y`);
+          near(tx, m.x2, `message ${m.index} end x`);
+          near(ty, m.isSelf ? m.y + m.selfLoopHeight : m.y, `message ${m.index} end y`);
+          if (m.isSelf) {
+            assert.match(cell.style, /loopStyle=entityRelationEdgeStyle;/);
+            near(styleNum(cell.style, "segment"), m.selfLoopWidth, `self-loop ${m.index} width`);
+          }
+          const { offset } = cell.points;
           // draw.io centers a label on the offset from the middle of the line.
           const mid = m.isSelf ? { x: m.x1 + m.selfLoopWidth, y: m.y + m.selfLoopHeight / 2 } : { x: (m.x1 + m.x2) / 2, y: m.y };
           near(mid.x + offset!.x, m.maskX + m.maskWidth / 2, `label ${m.index} x`);
