@@ -1,3 +1,4 @@
+import { solidOver } from "../../contrast.ts";
 import { actorTreatment, type ResolvedTheme } from "../../themes.ts";
 import type { SequenceDiagramModel } from "./model.ts";
 import type { SequenceLayout } from "./layout.ts";
@@ -9,16 +10,6 @@ const escapeXmlAttr = (value: string): string =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-
-const toHexForDrawio = (color: string, fallback: string): string => {
-  if (color.startsWith("#")) return color;
-  const match = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(color);
-  if (match === null) return fallback;
-  const r = Math.max(0, Math.min(255, Math.round(Number(match[1]))));
-  const g = Math.max(0, Math.min(255, Math.round(Number(match[2]))));
-  const b = Math.max(0, Math.min(255, Math.round(Number(match[3]))));
-  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
-};
 
 /**
  * Generates an editable draw.io `<mxfile>` XML document representing the exact sequence diagram
@@ -48,7 +39,7 @@ export const buildSequenceMxFile = (
   // 2. Lifelines
   for (const pos of layout.actors) {
     const id = allocId();
-    const stroke = toHexForDrawio(t.ruleSolid, t.muted);
+    const stroke = t.ruleSolid;
     const style = `endArrow=none;dashed=1;dashPattern=3 3;html=1;strokeColor=${stroke};strokeWidth=1;`;
     cells.push(
       `<mxCell id="${id}" value="" style="${style}" edge="1" parent="1">` +
@@ -63,7 +54,7 @@ export const buildSequenceMxFile = (
   // 3. Combined fragments
   for (const frag of layout.fragments) {
     const frameId = allocId();
-    const stroke = toHexForDrawio(t.ruleSolid, t.muted);
+    const stroke = t.ruleSolid;
     const frameStyle = `rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=none;strokeColor=${stroke};strokeWidth=1;`;
     cells.push(
       `<mxCell id="${frameId}" value="" style="${frameStyle}" vertex="1" parent="1">` +
@@ -125,8 +116,9 @@ export const buildSequenceMxFile = (
   for (const pos of layout.actors) {
     const id = allocId();
     const treatment = actorTreatment(theme, pos.actor.role);
-    const fillHex = toHexForDrawio(treatment.fill, t.paper2);
-    const strokeHex = toHexForDrawio(treatment.stroke, t.ink);
+    // The view draws actors on a paper backing, whatever is behind them.
+    const fillHex = solidOver(treatment.fill, t.paper);
+    const strokeHex = solidOver(treatment.stroke, t.paper);
     const dashed = treatment.strokeDasharray !== undefined ? "dashed=1;dashPattern=4 3;" : "";
     const labelHtml =
       pos.actor.sublabel !== undefined

@@ -1,0 +1,15 @@
+flowchart LR
+  %% @arc title: Event ingest pipeline
+  %% @arc eyebrow: Flowchart · Ingest
+  %% @arc node API role=input tag=api
+  %% @arc node Q tag=queue
+  %% @arc focal-node: Validate
+  %% @arc focal-edge: Validate->Store
+  API([Public API<br/>POST /v1/events]) --> Q[[Event queue<br/>at-least-once]]
+  subgraph core [Core service]
+    Q --> Validate{Valid<br/>schema?}
+    Validate -->|yes| Store[(Events DB<br/>Postgres)]
+    Validate -.->|no| DLQ[Dead letters]
+  end
+  Store ==> Done((Indexed))
+  DLQ --x Alert{{Page on-call}}

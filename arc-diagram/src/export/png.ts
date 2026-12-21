@@ -21,6 +21,14 @@ const discoverLocalFontFiles = (): ReadonlyArray<string> => {
 };
 
 /**
+ * What `sans-serif` means to resvg, which can't resolve `system-ui`. It must be a family the
+ * platform ships with a bold face: when none is found, resvg's last resort ignores
+ * `font-weight`, and node and actor names lose their 600.
+ */
+const SANS_FAMILY =
+  process.platform === "darwin" ? "Helvetica Neue" : process.platform === "win32" ? "Arial" : "Liberation Sans";
+
+/**
  * Rasterizes an SVG string into a crisp high-DPI PNG buffer using `@resvg/resvg-js`.
  */
 export const renderSvgToPng = (
@@ -36,8 +44,8 @@ export const renderSvgToPng = (
         font: {
           loadSystemFonts: true,
           fontFiles,
-          defaultFontFamily: "Liberation Sans",
-          sansSerifFamily: "Liberation Sans",
+          defaultFontFamily: SANS_FAMILY,
+          sansSerifFamily: SANS_FAMILY,
           monospaceFamily: "Liberation Mono",
           serifFamily: "Liberation Serif",
         },

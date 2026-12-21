@@ -1,13 +1,23 @@
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError, DiagramRenderError } from "../errors.ts";
+import type { CuratedEngine } from "../engine.ts";
 import { renderDiagramHtml } from "../export/html.ts";
-import { renderSequenceSvgString } from "../export/svg.ts";
+import { renderCuratedSvgString } from "../export/svg.ts";
 import type { PreparedMermaidDiagram } from "../parser/mermaid.ts";
 import type { ResolvedTheme } from "../themes.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
-import type { SequenceSvgProps } from "./sequence/view.ts";
+import { buildFlowchartMxFile } from "./flowchart/drawio.ts";
+import { layoutFlowchart } from "./flowchart/layout.ts";
+import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
+import { flowchartCuratedView } from "./flowchart/view.ts";
+import {
+  buildSequenceDarkCss,
+  renderSequenceSvgView,
+  type SequenceSvgProps,
+} from "./sequence/view.ts";
+import type { CuratedView } from "./shared/svg.ts";
 
 export interface CuratedRenderRequest {
   readonly prepared: PreparedMermaidDiagram;
@@ -18,10 +28,15 @@ export interface CuratedRenderRequest {
   readonly dots: boolean;
   readonly framed: boolean;
   readonly showLegend?: boolean | undefined;
+  /**
+   * The caller asked for `--engine curated`: draw curated where the renderer would otherwise
+   * fall back only to keep something it can't draw, such as a flowchart's own styles.
+   */
+  readonly forced?: boolean | undefined;
 }
 
 export interface CuratedRenderOutput {
-  readonly engine: "curated-sequence";
+  readonly engine: CuratedEngine;
   readonly title: string;
   readonly eyebrow: string;
   readonly width: number;
@@ -29,6 +44,8 @@ export interface CuratedRenderOutput {
   readonly svg: string;
   readonly mxFileXml: string;
   readonly html: string;
+  /** What the curated drawing left out, for the `--json` report. */
+  readonly warnings?: ReadonlyArray<string> | undefined;
 }
 
 export interface DiagramRenderer {
@@ -63,7 +80,19 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
         mermaidSource: req.prepared.source,
       };
 
-      const svg = yield* renderSequenceSvgString(svgProps);
+      const view: CuratedView = {
+        componentName: "ArcSequenceSvg",
+        render: (h) => renderSequenceSvgView(h, svgProps),
+        darkCss: buildSequenceDarkCss,
+      };
+      const svg = yield* renderCuratedSvgString({
+        view,
+        engine: "curated-sequence",
+        title: model.title,
+        description: model.description,
+        mermaidSource: req.prepared.source,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+      });
       const mxFileXml = buildSequenceMxFile(model, layout, req.theme);
       const html = yield* renderDiagramHtml({
         title: model.title,
@@ -73,7 +102,7 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
         framed: req.framed,
         engine: "curated-sequence",
         mermaidSource: req.prepared.source,
-        curatedSequence: svgProps,
+        curated: view,
       });
 
       return {
@@ -89,12 +118,68 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
     }),
 };
 
+export const flowchartDiagramRenderer: DiagramRenderer = {
+  diagramType: "flowchart-v2",
+  render: (req) =>
+    Effect.gen(function* () {
+      const model = yield* normalizeFlowchartModel(req.prepared.model, req.prepared.annotations, {
+        title: req.title,
+        eyebrow: req.eyebrow,
+        forced: req.forced,
+      });
+      const layout = yield* layoutFlowchart(model, {
+        showLegend: req.showLegend ?? req.prepared.annotations.legend,
+      });
+      const view = flowchartCuratedView({
+        model,
+        layout,
+        theme: req.theme,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+        dots: req.dots,
+      });
+      const svg = yield* renderCuratedSvgString({
+        view,
+        engine: "curated-flowchart",
+        title: model.title,
+        description: model.description,
+        mermaidSource: req.prepared.source,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+      });
+      const html = yield* renderDiagramHtml({
+        title: model.title,
+        eyebrow: model.eyebrow,
+        theme: req.theme,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+        framed: req.framed,
+        engine: "curated-flowchart",
+        mermaidSource: req.prepared.source,
+        curated: view,
+      });
+      const mxFileXml = buildFlowchartMxFile(model, layout, req.theme);
+
+      return {
+        engine: "curated-flowchart" as const,
+        title: model.title,
+        eyebrow: model.eyebrow,
+        width: layout.width,
+        height: layout.height,
+        svg,
+        mxFileXml,
+        html,
+        warnings: model.warnings,
+      };
+    }),
+};
+
 /**
  * Extensible registry of curated diagram renderers.
- * Start with `sequence`; add `flowchart`, `state`, `er`, etc. here as each style is curated.
+ * `sequence` and `flowchart-v2` so far; add `state`, `er`, etc. here as each style is curated.
  * Any unregistered diagram type automatically falls back to mermaid.js.
  */
 export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
   string,
   DiagramRenderer
->([[sequenceDiagramRenderer.diagramType, sequenceDiagramRenderer]]);
+>([
+  [sequenceDiagramRenderer.diagramType, sequenceDiagramRenderer],
+  [flowchartDiagramRenderer.diagramType, flowchartDiagramRenderer],
+]);

@@ -39,7 +39,7 @@ Use `focal` on at most two actors in one diagram.
 
 ## Contrast contract
 
-Every text token (`ink`, `muted`, `soft`, `accent`, `link`, and `ink` composited over `accentTint`) must reach a 4.5:1 contrast ratio against `paper` in both `light` and `dark` polarity. Run `npm run check:contrast` after editing any palette value.
+Every text token (`ink`, `muted`, `soft`, `accent`, `link`, and `ink` composited over `accentTint`) must reach a 4.5:1 contrast ratio against `paper` in both `light` and `dark` polarity, and so must `muted` on the tint behind a flowchart's start and end shapes. Run `npm run check:contrast` after editing any palette value.
 
 ## Typography
 

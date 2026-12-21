@@ -1,0 +1,561 @@
+import type { Html } from "effect/ui/html";
+import { actorTreatment, rgba, terminalTreatment, type ActorRole, type ResolvedTheme } from "../../themes.ts";
+import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
+import {
+  CLUSTER_TITLE,
+  EDGE_LABEL,
+  NODE_LABEL,
+  NODE_SUB,
+  NODE_TAG,
+  cylinderCap,
+  shapeCornerRadius,
+  shapePolygon,
+  type FlowLegendItem,
+  type FlowchartLayout,
+  type Point,
+  type PositionedFlowCluster,
+  type PositionedFlowEdge,
+  type PositionedFlowNode,
+  type Rect,
+} from "./layout.ts";
+import type { FlowEdge, FlowHead, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
+
+export interface FlowchartSvgProps {
+  readonly model: FlowchartModel;
+  readonly layout: FlowchartLayout;
+  readonly theme: ResolvedTheme;
+  readonly adaptiveDarkTheme?: ResolvedTheme | undefined;
+  readonly dots: boolean;
+}
+
+const ALL_ROLES: ReadonlyArray<ActorRole> = [
+  "focal",
+  "backend",
+  "store",
+  "external",
+  "input",
+  "optional",
+  "security",
+];
+
+/** How a node is painted: its role, or the start/end tint for an unassigned terminal shape. */
+type NodeLook = ActorRole | "terminal";
+const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal"];
+const TERMINAL_SHAPES: ReadonlySet<FlowShape> = new Set(["stadium", "circle", "doublecircle"]);
+
+export const lookOf = (node: FlowNode): NodeLook =>
+  node.role === "backend" && TERMINAL_SHAPES.has(node.shape) ? "terminal" : node.role;
+
+export const treatmentFor = (theme: ResolvedTheme, look: NodeLook) =>
+  look === "terminal" ? terminalTreatment(theme) : actorTreatment(theme, look);
+
+type Tone = "muted" | "ink" | "accent";
+const TONES: ReadonlyArray<Tone> = ["muted", "ink", "accent"];
+
+export const toneColor = (tone: Tone, theme: ResolvedTheme): string =>
+  tone === "accent" ? theme.tokens.accent : tone === "ink" ? theme.tokens.ink : theme.tokens.muted;
+
+export const edgeTone = (e: FlowEdge): Tone => (e.focal ? "accent" : e.stroke === "thick" ? "ink" : "muted");
+
+export const edgeWidth = (e: FlowEdge): number => (e.stroke === "thick" ? 2.2 : e.focal ? 1.6 : 1.2);
+
+/** A subgraph's fill, laid over the paper once per level of nesting. */
+export const CLUSTER_ALPHA = (theme: ResolvedTheme): number => (theme.mode === "dark" ? 0.04 : 0.025);
+
+/**
+ * A backing for text that sits on `depth` nested subgraphs: paper, then the subgraph tint once
+ * per level. Layering the same paints, rather than mixing a color, matches any renderer's
+ * blending exactly.
+ */
+const backing = <M>(h: Html.H<M>, r: Rect, depth: number, theme: ResolvedTheme) => [
+  h.rect.attrs({
+    class: "arc-text-backing",
+    x: String(r.x),
+    y: String(r.y),
+    width: String(r.width),
+    height: String(r.height),
+    rx: "2",
+    fill: theme.tokens.paper,
+  }),
+  ...Array.from({ length: depth }, () =>
+    h.rect.attrs({
+      class: "arc-cluster-tint",
+      x: String(r.x),
+      y: String(r.y),
+      width: String(r.width),
+      height: String(r.height),
+      rx: "2",
+      fill: rgba(theme.tokens.inkRgb, CLUSTER_ALPHA(theme)),
+    }),
+  ),
+];
+
+/** CSS that repaints every class the view uses in the dark palette, for `--mode auto`. */
+export const buildFlowchartDarkCss = (darkTheme: ResolvedTheme): string => {
+  const t = darkTheme.tokens;
+  const roleRules = ALL_LOOKS.map((role) => {
+    const tr = treatmentFor(darkTheme, role);
+    return [
+      `  .arc-node-box-${role} { fill: ${tr.fill}; stroke: ${tr.stroke}; }`,
+      `  .arc-node-line-${role} { stroke: ${tr.stroke}; }`,
+      `  .arc-node-tag-box-${role} { stroke: ${tr.tagStroke}; }`,
+      `  .arc-node-tag-text-${role} { fill: ${tr.tagFill}; }`,
+    ].join("\n");
+  }).join("\n");
+  const toneRules = TONES.map((tone) => {
+    const c = toneColor(tone, darkTheme);
+    return [
+      `  .arc-edge-${tone} { stroke: ${c}; }`,
+      `  .arc-edge-text-${tone} { fill: ${c}; }`,
+      `  .arc-marker-fill-${tone} { fill: ${c}; }`,
+      `  .arc-marker-stroke-${tone} { stroke: ${c}; }`,
+    ].join("\n");
+  }).join("\n");
+  return `@media (prefers-color-scheme: dark) {
+  .arc-bg, .arc-node-paper, .arc-text-backing, .arc-marker-hollow { fill: ${t.paper}; }
+  .arc-cluster-tint { fill: ${rgba(t.inkRgb, CLUSTER_ALPHA(darkTheme))}; }
+  .arc-dot { fill: ${rgba(t.inkRgb, 0.1)}; }
+  .arc-cluster-frame { fill: ${rgba(t.inkRgb, CLUSTER_ALPHA(darkTheme))}; stroke: ${rgba(t.inkRgb, 0.16)}; }
+  .arc-cluster-title, .arc-node-sub, .arc-legend-eyebrow, .arc-legend-label { fill: ${t.muted}; }
+  .arc-node-name { fill: ${t.ink}; }
+  .arc-legend-sep { stroke: ${rgba(t.inkRgb, 0.1)}; }
+  .arc-legend-focal-swatch { fill: ${t.accentTint}; stroke: ${t.accent}; }
+  .arc-legend-store-swatch { fill: ${rgba(t.inkRgb, 0.05)}; stroke: ${t.muted}; }
+${roleRules}
+${toneRules}
+}`;
+};
+
+// ---------------------------------------------------------------- markers
+
+const markerId = (head: Exclude<FlowHead, "none">, tone: Tone, atStart: boolean): string =>
+  `arc-fc-${head}-${tone}${atStart && head === "arrow" ? "-start" : ""}`;
+
+/** Arrow, circle and cross ends in each tone, sized in canvas units so thick edges keep them. */
+const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
+  TONES.flatMap((tone) => {
+    const c = toneColor(tone, theme);
+    const base = { markerUnits: "userSpaceOnUse", orient: "auto" } as const;
+    return [
+      h.marker
+        .attrs({ ...base, id: markerId("arrow", tone, false), markerWidth: "10", markerHeight: "8", refX: "10", refY: "4" })
+        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: "0 0, 10 4, 0 8", fill: c })),
+      h.marker
+        .attrs({ ...base, id: markerId("arrow", tone, true), markerWidth: "10", markerHeight: "8", refX: "0", refY: "4" })
+        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: "10 0, 0 4, 10 8", fill: c })),
+      h.marker
+        .attrs({ ...base, id: markerId("circle", tone, false), markerWidth: "10", markerHeight: "10", refX: "9", refY: "5" })
+        .children(
+          h.circle.attrs({
+            class: `arc-marker-hollow arc-marker-stroke-${tone}`,
+            cx: "5",
+            cy: "5",
+            r: "3.6",
+            fill: theme.tokens.paper,
+            stroke: c,
+            "stroke-width": "1.4",
+          }),
+        ),
+      h.marker
+        .attrs({ ...base, id: markerId("cross", tone, false), markerWidth: "10", markerHeight: "10", refX: "5", refY: "5" })
+        .children(
+          h.path.attrs({
+            class: `arc-marker-stroke-${tone}`,
+            d: "M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5",
+            fill: "none",
+            stroke: c,
+            "stroke-width": "1.4",
+          }),
+        ),
+    ];
+  });
+
+// ---------------------------------------------------------------- pieces
+
+/** A polyline with its bends rounded by quadratic curves of up to 10px. */
+export const roundedPath = (points: ReadonlyArray<Point>, radius = 8): string => {
+  if (points.length === 0) return "";
+  const f = (n: number) => String(Math.round(n * 100) / 100);
+  const first = points[0]!;
+  const parts = [`M ${f(first.x)} ${f(first.y)}`];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const prev = points[i - 1]!;
+    const cur = points[i]!;
+    const next = points[i + 1]!;
+    const inLen = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const outLen = Math.hypot(next.x - cur.x, next.y - cur.y);
+    const r = Math.min(radius, inLen / 2, outLen / 2);
+    if (r < 0.5) {
+      parts.push(`L ${f(cur.x)} ${f(cur.y)}`);
+      continue;
+    }
+    const a = { x: cur.x - ((cur.x - prev.x) / inLen) * r, y: cur.y - ((cur.y - prev.y) / inLen) * r };
+    const b = { x: cur.x + ((next.x - cur.x) / outLen) * r, y: cur.y + ((next.y - cur.y) / outLen) * r };
+    parts.push(`L ${f(a.x)} ${f(a.y)}`, `Q ${f(cur.x)} ${f(cur.y)} ${f(b.x)} ${f(b.y)}`);
+  }
+  const last = points[points.length - 1]!;
+  parts.push(`L ${f(last.x)} ${f(last.y)}`);
+  return parts.join(" ");
+};
+
+const renderCluster = <M>(h: Html.H<M>, c: PositionedFlowCluster, theme: ResolvedTheme) => {
+  const t = theme.tokens;
+  return h.g.attrs({ "data-cluster-id": c.cluster.id }).children(
+    h.rect.attrs({
+      class: "arc-cluster-frame",
+      x: String(c.x),
+      y: String(c.y),
+      width: String(c.width),
+      height: String(c.height),
+      rx: "8",
+      fill: rgba(t.inkRgb, CLUSTER_ALPHA(theme)),
+      stroke: rgba(t.inkRgb, 0.16),
+      "stroke-width": "1",
+    }),
+  );
+};
+
+/** A subgraph's title, drawn over the edges that cross its band, on a backing that hides them. */
+const renderClusterTitle = <M>(h: Html.H<M>, c: PositionedFlowCluster, theme: ResolvedTheme) => {
+  const t = theme.tokens;
+  const pad = { x: c.titleBox.x - 4, y: c.titleBox.y, width: c.titleBox.width + 8, height: c.titleBox.height };
+  return h.g.attrs({ "data-cluster-title": c.cluster.id }).children(
+    ...backing(h, pad, c.cluster.depth, theme),
+    h.svgText
+      .attrs({
+        class: "arc-cluster-title",
+        x: String(c.titleBox.x),
+        y: String(c.titleBox.y + 11),
+        fill: t.soft,
+        "font-size": String(CLUSTER_TITLE.size),
+        "font-family": theme.fonts.mono,
+        "letter-spacing": `${CLUSTER_TITLE.spacing}em`,
+      })
+      .children(c.titleText),
+  );
+};
+
+const renderEdge = <M>(h: Html.H<M>, e: PositionedFlowEdge, theme: ResolvedTheme) => {
+  const tone = edgeTone(e.edge);
+  const attrs: Record<string, string> = {
+    class: `arc-edge-${tone}`,
+    d: roundedPath(e.points),
+    fill: "none",
+    stroke: toneColor(tone, theme),
+    "stroke-width": String(edgeWidth(e.edge)),
+    "stroke-linejoin": "round",
+  };
+  if (e.edge.stroke === "dotted") attrs["stroke-dasharray"] = "4,4";
+  if (e.edge.headEnd !== "none") attrs["marker-end"] = `url(#${markerId(e.edge.headEnd, tone, false)})`;
+  if (e.edge.headStart !== "none") attrs["marker-start"] = `url(#${markerId(e.edge.headStart, tone, true)})`;
+  return h.path.attrs({ ...attrs, "data-edge-index": String(e.edge.index) });
+};
+
+const clusterDepthAt = (layout: FlowchartLayout, r: Rect): number => {
+  const cx = r.x + r.width / 2;
+  const cy = r.y + r.height / 2;
+  return Math.min(
+    2,
+    layout.clusters.filter((c) => cx >= c.x && cx <= c.x + c.width && cy >= c.y && cy <= c.y + c.height).length,
+  );
+};
+
+const renderEdgeLabel = <M>(h: Html.H<M>, e: PositionedFlowEdge, layout: FlowchartLayout, theme: ResolvedTheme) => {
+  const label = e.label!;
+  const tone = edgeTone(e.edge);
+  const depth = clusterDepthAt(layout, label);
+  return h.g.attrs({ "data-edge-label": String(e.edge.index) }).children(
+    ...backing(h, label, depth, theme),
+    h.svgText
+      .attrs({
+        class: `arc-edge-text-${tone}`,
+        x: String(label.x + label.width / 2),
+        y: String(label.y + 11),
+        fill: toneColor(tone, theme),
+        "font-size": String(label.uppercase ? EDGE_LABEL.size : EDGE_LABEL.sizeNonLatin),
+        "font-family": label.uppercase ? theme.fonts.mono : theme.fonts.sans,
+        "text-anchor": "middle",
+        "letter-spacing": label.uppercase ? `${EDGE_LABEL.spacing}em` : "0",
+      })
+      .children(label.text),
+  );
+};
+
+/** The shape outline, as SVG elements with the given class and paint. */
+const shapeElements = <M>(
+  h: Html.H<M>,
+  n: PositionedFlowNode,
+  cls: string,
+  paint: Record<string, string>,
+) => {
+  const { x, y, width: w, height: hgt } = n;
+  const polygon = shapePolygon(n.node.shape, n);
+  if (polygon !== undefined) {
+    return [h.polygon.attrs({ class: cls, points: polygon.map((p) => `${p.x},${p.y}`).join(" "), ...paint })];
+  }
+  switch (n.node.shape) {
+    case "circle":
+      return [h.circle.attrs({ class: cls, cx: String(n.cx), cy: String(n.cy), r: String(w / 2), ...paint })];
+    case "doublecircle":
+      return [h.circle.attrs({ class: cls, cx: String(n.cx), cy: String(n.cy), r: String(w / 2), ...paint })];
+    case "cylinder": {
+      const ry = cylinderCap(hgt);
+      const rx = w / 2;
+      const d =
+        `M ${x} ${y + ry} A ${rx} ${ry} 0 0 1 ${x + w} ${y + ry} L ${x + w} ${y + hgt - ry} ` +
+        `A ${rx} ${ry} 0 0 1 ${x} ${y + hgt - ry} Z`;
+      return [h.path.attrs({ class: cls, d, ...paint })];
+    }
+    default:
+      return [
+        h.rect.attrs({
+          class: cls,
+          x: String(x),
+          y: String(y),
+          width: String(w),
+          height: String(hgt),
+          rx: String(shapeCornerRadius(n.node.shape, w, hgt)),
+          ...paint,
+        }),
+      ];
+  }
+};
+
+/** Lines drawn on top of the fill: a cylinder's rim, a subroutine's bars, a double circle's ring. */
+const shapeDetails = <M>(h: Html.H<M>, n: PositionedFlowNode, cls: string, stroke: string) => {
+  const { x, y, width: w, height: hgt } = n;
+  const paint = { fill: "none", stroke, "stroke-width": "1" };
+  switch (n.node.shape) {
+    case "cylinder": {
+      const ry = cylinderCap(hgt);
+      return [h.path.attrs({ class: cls, d: `M ${x} ${y + ry} A ${w / 2} ${ry} 0 0 0 ${x + w} ${y + ry}`, ...paint })];
+    }
+    case "subroutine":
+      return [
+        h.line.attrs({ class: cls, x1: String(x + 8), y1: String(y), x2: String(x + 8), y2: String(y + hgt), ...paint }),
+        h.line.attrs({ class: cls, x1: String(x + w - 8), y1: String(y), x2: String(x + w - 8), y2: String(y + hgt), ...paint }),
+      ];
+    case "doublecircle":
+      return [h.circle.attrs({ class: cls, cx: String(n.cx), cy: String(n.cy), r: String(w / 2 - 5), ...paint })];
+    default:
+      return [];
+  }
+};
+
+const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme) => {
+  const t = theme.tokens;
+  const role = n.node.role;
+  const look = lookOf(n.node);
+  const tr = treatmentFor(theme, look);
+  const paint: Record<string, string> = { fill: tr.fill, stroke: tr.stroke, "stroke-width": role === "focal" ? "1.4" : "1" };
+  if (tr.strokeDasharray !== undefined) paint["stroke-dasharray"] = tr.strokeDasharray;
+
+  const text: Array<ReturnType<typeof h.svgText.attrs>> = [];
+  const extras: Array<ReturnType<typeof h.rect.attrs>> = [];
+  let cursor = n.textBox.y;
+  if (n.node.tag !== undefined && n.tagWidth !== undefined) {
+    extras.push(
+      h.rect.attrs({
+        class: `arc-node-tag-box-${look}`,
+        x: String(n.cx - n.tagWidth / 2),
+        y: String(cursor),
+        width: String(n.tagWidth),
+        height: String(NODE_TAG.height),
+        rx: "2",
+        fill: "none",
+        stroke: tr.tagStroke,
+        "stroke-width": "0.8",
+      }),
+    );
+    text.push(
+      h.svgText
+        .attrs({
+          class: `arc-node-tag-text-${look}`,
+          x: String(n.cx),
+          y: String(cursor + 9),
+          fill: tr.tagFill,
+          "font-size": String(NODE_TAG.size),
+          "font-family": theme.fonts.mono,
+          "text-anchor": "middle",
+          "letter-spacing": `${NODE_TAG.spacing}em`,
+        })
+        .children(n.node.tag),
+    );
+    cursor += NODE_TAG.height + NODE_TAG.gap;
+  }
+  n.labelLines.forEach((line, i) => {
+    text.push(
+      h.svgText
+        .attrs({
+          class: "arc-node-name",
+          x: String(n.cx),
+          y: String(cursor + 12 + i * NODE_LABEL.lineHeight),
+          fill: t.ink,
+          "font-size": String(NODE_LABEL.size),
+          "font-weight": "600",
+          "font-family": theme.fonts.sans,
+          "text-anchor": "middle",
+        })
+        .children(line),
+    );
+  });
+  cursor += n.labelLines.length * NODE_LABEL.lineHeight;
+  if (n.sublabelLines.length > 0) cursor += 4;
+  n.sublabelLines.forEach((line, i) => {
+    text.push(
+      h.svgText
+        .attrs({
+          class: "arc-node-sub",
+          x: String(n.cx),
+          y: String(cursor + 10 + i * NODE_SUB.lineHeight),
+          fill: t.muted,
+          "font-size": String(NODE_SUB.size),
+          "font-family": theme.fonts.mono,
+          "text-anchor": "middle",
+        })
+        .children(line),
+    );
+  });
+
+  const group = h.g
+    .attrs({
+      "data-node-id": n.node.id,
+      "data-node-role": role,
+      "data-node-shape": n.node.shape,
+      ...(n.node.tooltip !== undefined ? { "aria-label": n.node.tooltip } : {}),
+    })
+    .children(
+      // Solid paper under translucent fills, so edges never show through a node.
+      ...shapeElements(h, n, "arc-node-paper", { fill: t.paper }),
+      ...shapeElements(h, n, `arc-node-box-${look}`, paint),
+      ...shapeDetails(h, n, `arc-node-line-${look}`, tr.stroke),
+      ...extras,
+      ...text,
+    );
+  return n.node.link !== undefined ? h.a.attrs({ href: n.node.link }).children(group) : group;
+};
+
+const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: ResolvedTheme) => {
+  const t = theme.tokens;
+  const label = h.svgText
+    .attrs({
+      class: "arc-legend-label",
+      x: String(item.x + 44),
+      y: String(item.y + 3),
+      fill: t.muted,
+      "font-size": "9",
+      "font-family": theme.fonts.sans,
+    })
+    .children(item.label);
+  const line = (tone: Tone, width: number, dash?: string) => {
+    const attrs: Record<string, string> = {
+      class: `arc-edge-${tone}`,
+      x1: String(item.x),
+      y1: String(item.y),
+      x2: String(item.x + 32),
+      y2: String(item.y),
+      stroke: toneColor(tone, theme),
+      "stroke-width": String(width),
+      "marker-end": `url(#${markerId("arrow", tone, false)})`,
+    };
+    if (dash !== undefined) attrs["stroke-dasharray"] = dash;
+    return h.line.attrs(attrs);
+  };
+  const swatch = (cls: string, fill: string, stroke: string) =>
+    h.rect.attrs({ class: cls, x: String(item.x + 8), y: String(item.y - 6), width: "18", height: "12", rx: "2", fill, stroke, "stroke-width": "1" });
+  // A shape item's glyph is the shape itself, small, painted as that kind of node is.
+  const glyph = (shape: FlowShape) => {
+    const node: FlowNode = { id: "", label: "", shape, role: shape === "cylinder" ? "store" : "backend" };
+    const x = item.x + 6;
+    const y = item.y - 7;
+    const g: PositionedFlowNode = {
+      node, x, y, width: 24, height: 14, cx: x + 12, cy: y + 7,
+      textBox: { x, y, width: 0, height: 0 }, labelLines: [], sublabelLines: [],
+    };
+    const look = lookOf(node);
+    const tr = treatmentFor(theme, look);
+    return [
+      ...shapeElements(h, g, `arc-node-box-${look}`, { fill: tr.fill, stroke: tr.stroke, "stroke-width": "1" }),
+      ...shapeDetails(h, g, `arc-node-line-${look}`, tr.stroke),
+    ];
+  };
+  switch (item.kind) {
+    case "shape":
+      return h.g(...glyph(item.shape!), label);
+    case "focal-node":
+      return h.g(swatch("arc-legend-focal-swatch", t.accentTint, t.accent), label);
+    case "store":
+      return h.g(swatch("arc-legend-store-swatch", rgba(t.inkRgb, 0.05), t.muted), label);
+    case "link":
+      return h.g(line("muted", 1.2), label);
+    case "dotted":
+      return h.g(line("muted", 1.2, "4,4"), label);
+    case "thick":
+      return h.g(line("ink", 2.2), label);
+    case "focal-edge":
+      return h.g(line("accent", 1.6), label);
+  }
+};
+
+/** Draws a laid-out flowchart as one `<svg>`: subgraphs, then edges, labels, nodes and legend. */
+export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps) => {
+  const { layout, model, theme, adaptiveDarkTheme, dots } = props;
+  const t = theme.tokens;
+  const visible = layout.edges.filter((e) => e.edge.stroke !== "invisible");
+  return h.svg
+    .attrs({
+      xmlns: "http://www.w3.org/2000/svg",
+      viewBox: `0 0 ${layout.width} ${layout.height}`,
+      width: String(layout.width),
+      height: String(layout.height),
+      role: "img",
+      "aria-label": model.title,
+      "data-arc-diagram": "flowchart",
+      "data-arc-theme": theme.name,
+      "data-arc-mode": adaptiveDarkTheme !== undefined ? "auto" : theme.mode,
+    })
+    .children(
+      h.defs(...(dots ? [renderDotPatternDef(h, theme)] : []), ...renderMarkers(h, theme)),
+      h.rect.attrs({ class: "arc-bg", width: String(layout.width), height: String(layout.height), fill: t.paper }),
+      ...(dots ? [renderDotOverlay(h, layout.width, layout.height)] : []),
+      ...layout.clusters.map((c) => renderCluster(h, c, theme)),
+      ...visible.map((e) => renderEdge(h, e, theme)),
+      ...visible.filter((e) => e.label !== undefined).map((e) => renderEdgeLabel(h, e, layout, theme)),
+      ...layout.clusters.map((c) => renderClusterTitle(h, c, theme)),
+      ...layout.nodes.map((n) => renderNode(h, n, theme)),
+      ...(layout.legend !== undefined
+        ? [
+            h.g.attrs({ "data-legend": "true" }).children(
+              h.line.attrs({
+                class: "arc-legend-sep",
+                x1: "48",
+                y1: String(layout.legend.separatorY),
+                x2: String(layout.width - 48),
+                y2: String(layout.legend.separatorY),
+                stroke: rgba(t.inkRgb, 0.1),
+                "stroke-width": "1",
+              }),
+              h.svgText
+                .attrs({
+                  class: "arc-legend-eyebrow",
+                  x: "48",
+                  y: String(layout.legend.eyebrowY),
+                  fill: t.muted,
+                  "font-size": "8",
+                  "font-family": theme.fonts.mono,
+                  "letter-spacing": "0.18em",
+                })
+                .children("LEGEND"),
+              ...layout.legend.items.map((item) => renderLegendItem(h, item, theme)),
+            ),
+          ]
+        : []),
+    );
+};
+
+/** The flowchart as a `CuratedView`, for the SVG and HTML exporters. */
+export const flowchartCuratedView = (props: FlowchartSvgProps): CuratedView => ({
+  componentName: "ArcFlowchartSvg",
+  render: (h) => renderFlowchartSvgView(h, props),
+  darkCss: buildFlowchartDarkCss,
+});

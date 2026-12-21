@@ -24,7 +24,8 @@ describe("themes & WCAG contrast", () => {
 
   it("passes WCAG 2.1 >= 4.5:1 contrast across all 5 themes x light/dark", async () => {
     const checks = await Effect.runPromise(checkAllThemesContrast());
-    assert.equal(checks.length, THEME_NAMES.length * 2 * 6);
+    // Five text tokens on paper, ink on the focal tint, muted on the start/end tint.
+    assert.equal(checks.length, THEME_NAMES.length * 2 * 7);
     const failures = checks.filter((c) => !c.pass);
     assert.deepEqual(failures, []);
   });

@@ -75,7 +75,7 @@ describe("arc-diagram CLI", () => {
     }
   });
 
-  it("reads Mermaid flowchart from stdin and falls back cleanly", () => {
+  it("reads a Mermaid flowchart from stdin and draws it curated", () => {
     const outDir = mkdtempSync(join(tmpdir(), "arc-diagram-stdin-"));
     try {
       const stdout = execFileSync(
@@ -90,7 +90,7 @@ describe("arc-diagram CLI", () => {
         readonly engine: string;
         readonly written: ReadonlyArray<{ readonly format: string }>;
       };
-      assert.equal(summary.engine, "mermaid-fallback");
+      assert.equal(summary.engine, "curated-flowchart");
       assert.equal(summary.written.length, 4);
     } finally {
       rmSync(outDir, { recursive: true, force: true });

@@ -4,7 +4,10 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
+import { contrastRatio } from "../src/contrast.ts";
+import { renderSvgToPng } from "../src/export/png.ts";
 import { renderDiagram } from "../src/pipeline.ts";
+import { resolveFonts, THEME_NAMES } from "../src/themes.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -83,13 +86,14 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.png !== undefined && out.png.byteLength > 5_000);
   });
 
-  it("automatically falls back to themed mermaid.js for non-sequence diagram types", async () => {
-    const flowchart = `flowchart LR
-      A[Client] --> B[Gateway]
-      B --> C[(Database)]
+  it("automatically falls back to themed mermaid.js for diagram types with no curated renderer", async () => {
+    const state = `stateDiagram-v2
+      [*] --> Queued
+      Queued --> Running: start
+      Running --> [*]
     `;
     const out = await Effect.runPromise(
-      renderDiagram(flowchart, { theme: "amber", mode: "dark", title: "Ingest flow" }),
+      renderDiagram(state, { theme: "amber", mode: "dark", title: "Job states" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.ok(out.fallbackReason?.includes("no curated renderer yet"));
@@ -98,6 +102,48 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.drawioSvg !== undefined && out.drawioSvg.includes("content=\"&lt;mxfile"));
     assert.ok(out.html !== undefined && out.html.includes("mermaid fallback"));
     assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+  });
+
+  it("draws a flowchart with the curated flowchart engine in all four formats", async () => {
+    const source = readFileSync(join(rootDir, "..", "docs", "delivery-skills-flow.mmd"), "utf8");
+    const out = await Effect.runPromise(renderDiagram(source, { theme: "amber", mode: "dark" }));
+    assert.equal(out.engine, "curated-flowchart");
+    assert.equal(out.fallbackReason, undefined);
+    assert.match(out.svg, /arc-diagram-engine: curated-flowchart/);
+    assert.match(out.svg, /3 — EXECUTE &amp; SHIP/);
+    assert.match(out.svg, /arc-pr-review-loop/);
+    assert.ok(out.drawioSvg !== undefined && out.drawioSvg.includes("content=\"&lt;mxfile"));
+    assert.ok(out.html !== undefined && out.html.includes("Mermaid source · curated (amber / dark)"));
+    assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+  });
+
+  it("supports --mode auto on curated flowcharts", async () => {
+    const flowchart = `flowchart LR
+      A[Client] -->|ok| B[(Store)]
+    `;
+    const out = await Effect.runPromise(renderDiagram(flowchart, { theme: "cobalt", mode: "auto" }));
+    assert.equal(out.engine, "curated-flowchart");
+    assert.match(out.svg, /data-arc-mode="auto"/);
+    assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
+    assert.ok(out.html !== undefined && out.html.includes("color-scheme: light dark"));
+  });
+
+  it("sends a flowchart that sets its own styles to mermaid.js unless --engine curated forces it", async () => {
+    const styled = `flowchart LR
+      classDef hot fill:#f00
+      A[Client]:::hot --> B[Server]
+    `;
+    const auto = await Effect.runPromise(
+      renderDiagram(styled, { theme: "ink", mode: "light", formats: ["svg"] }),
+    );
+    assert.equal(auto.engine, "mermaid-fallback");
+    assert.match(auto.fallbackReason ?? "", /sets its own styles \(classDef/);
+
+    const forced = await Effect.runPromise(
+      renderDiagram(styled, { engine: "curated", theme: "ink", mode: "light", formats: ["svg"] }),
+    );
+    assert.equal(forced.engine, "curated-flowchart");
+    assert.ok(forced.warnings.some((w) => w.includes("dropped the source's own styles")));
   });
 
   it("supports forcing --engine mermaid on a sequence diagram", async () => {
@@ -139,7 +185,7 @@ describe("end-to-end rendering pipeline", () => {
       A[Client] -->|ok| B[Server]
     `;
     const out = await Effect.runPromise(
-      renderDiagram(flowchart, { theme: "cobalt", mode: "auto" }),
+      renderDiagram(flowchart, { engine: "mermaid", theme: "cobalt", mode: "auto" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.equal(out.mode, "auto");
@@ -196,5 +242,87 @@ describe("end-to-end rendering pipeline", () => {
     );
     assert.equal(out.engine, "curated-sequence");
     assert.match(out.svg, /height="260"/);
+  });
+
+  const legendOf = async (source: string): Promise<ReadonlyArray<string>> => {
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    assert.equal(out.engine, "curated-flowchart");
+    return [...out.svg.matchAll(/class="arc-legend-label"[^>]*>([^<]+)</g)].map((m) => m[1]!);
+  };
+
+  it("keeps sequence actor names readable in draw.io, for every role and theme", async () => {
+    const roles = ["focal", "backend", "store", "external", "input", "optional", "security"];
+    const source = [
+      "sequenceDiagram",
+      ...roles.map((r) => `  %% @arc actor ${r} role=${r}`),
+      ...roles.map((r) => `  participant ${r}`),
+      "  focal->>backend: go",
+    ].join("\n");
+    for (const theme of THEME_NAMES) {
+      for (const mode of ["light", "dark"] as const) {
+        const out = await Effect.runPromise(renderDiagram(source, { theme, mode, formats: ["drawio.svg"] }));
+        const actors = [
+          ...out.drawioSvg!.matchAll(/arcSize=12;whiteSpace=wrap;html=1;fillColor=([^;]*);strokeColor=[^;]*;(?:dashed=1;dashPattern=4 [34];)?fontColor=([^;]*);/g),
+        ];
+        assert.equal(actors.length, roles.length);
+        for (const [i, [, fill, text]] of actors.entries()) {
+          assert.ok(contrastRatio(text!, fill!) >= 4.5, `${theme} ${mode}, ${roles[i]}: ${text} on ${fill}`);
+        }
+      }
+    }
+  });
+
+  it("writes flowchart links, tooltips and special characters into draw.io, colors solid", async () => {
+    const out = await Effect.runPromise(
+      renderDiagram(
+        `flowchart TD
+          %% @arc focal-node: B
+          A["Fish #amp; chips<br/>a #lt; b"] --> B[Two]
+          click A "https://example.com/?a=1&b=2" "Open <it>"`,
+        { formats: ["drawio.svg"] },
+      ),
+    );
+    const decode = (v: string) =>
+      v.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+    const xml = decode(/ content="([^"]*)"/.exec(out.drawioSvg!)![1]!);
+    const a = /<UserObject id="n-A" label="([^"]*)" link="([^"]*)" tooltip="([^"]*)">/.exec(xml);
+    assert.ok(a !== null, xml);
+    assert.match(decode(a[1]!), /<b>Fish &amp; chips<\/b><br><font [^>]*>a &lt; b<\/font>/);
+    assert.equal(decode(a[2]!), "https://example.com/?a=1&b=2");
+    assert.equal(decode(a[3]!), "Open <it>");
+    // A tint must not turn into its full-strength color: the focal fill stays a pale one.
+    const [, fill, stroke] = /id="n-B"[^>]*fillColor=(#[0-9a-f]{6});strokeColor=(#[0-9a-f]{6});/.exec(xml)!;
+    assert.notEqual(fill, stroke);
+    assert.doesNotMatch(xml, /rgba?\(/);
+  });
+
+  it("names each kind of shape a flowchart uses in its legend, once", async () => {
+    assert.deepEqual(
+      await legendOf("flowchart TD\n  A([Go]) --> B[Work] --> C{Done?}\n  C --> D[(Log)]\n  C --> E((End))"),
+      ["Start / end", "Step", "Decision", "Data store"],
+    );
+    // One kind of shape leaves nothing to tell apart.
+    assert.deepEqual(await legendOf("flowchart TD\n  A[One] --> B[Two]"), []);
+  });
+
+  it("tints start and end shapes, unless they have a role of their own", async () => {
+    const out = await Effect.runPromise(
+      renderDiagram("flowchart TD\n  %% @arc focal-node: C\n  A([Go]) --> B[Work] --> C([Ship])", { formats: ["svg"] }),
+    );
+    const node = (id: string) => out.svg.slice(out.svg.indexOf(`data-node-id="${id}"`)).split("</g>")[0]!;
+    assert.match(node("A"), /arc-node-box-terminal/);
+    assert.match(node("B"), /arc-node-box-backend/);
+    assert.match(node("C"), /arc-node-box-focal/);
+  });
+
+  // resvg drops font-weight when it finds none of the families. A bare Linux box may lack them.
+  it("draws weight-600 names heavier than regular text in the PNG", { skip: process.platform === "linux" }, async () => {
+    const png = (weight: number) =>
+      Effect.runPromise(
+        renderSvgToPng(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="10" y="28" font-size="20" font-weight="${weight}" font-family="${resolveFonts("system").sans}">Write a skill</text></svg>`,
+        ),
+      );
+    assert.notDeepEqual(Buffer.from(await png(600)), Buffer.from(await png(400)));
   });
 });

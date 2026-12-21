@@ -1,5 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 import { CURATED_RENDERERS } from "./diagrams/registry.ts";
+import type { RenderEngine } from "./engine.ts";
 import {
   CuratedRenderUnsupportedError,
   DiagramRenderError,
@@ -46,7 +47,7 @@ export interface RenderDiagramOptions {
 
 export interface RenderedDiagramArtifacts {
   readonly diagramType: string;
-  readonly engine: "curated-sequence" | "mermaid-fallback";
+  readonly engine: RenderEngine;
   readonly fallbackReason?: string | undefined;
   readonly title: string;
   readonly theme: ResolvedTheme;
@@ -99,7 +100,7 @@ export const renderDiagram = (
     const curatedRenderer =
       engineChoice !== "mermaid" ? CURATED_RENDERERS.get(prepared.diagramType) : undefined;
 
-    let engine: "curated-sequence" | "mermaid-fallback" = "mermaid-fallback";
+    let engine: RenderEngine = "mermaid-fallback";
     let fallbackReason: string | undefined;
     let title = options.title ?? ann.title ?? `${prepared.diagramType} diagram`;
     let eyebrow = options.eyebrow ?? ann.eyebrow ?? `${prepared.diagramType} · Arc Diagram`;
@@ -121,6 +122,7 @@ export const renderDiagram = (
           dots,
           framed,
           showLegend: options.legend,
+          forced: engineChoice === "curated",
         })
         .pipe(Effect.result);
 
@@ -134,6 +136,7 @@ export const renderDiagram = (
         svg = res.svg;
         mxFileXml = res.mxFileXml;
         html = formats.has("html") ? res.html : undefined;
+        warnings.push(...(res.warnings ?? []));
       } else if (
         engineChoice === "curated" &&
         !(curatedAttempt.failure instanceof CuratedRenderUnsupportedError)
