@@ -4,6 +4,48 @@ export const snap4 = (value: number): number => Math.ceil(value / 4) * 4;
 /** Rounds to the nearest point on the 4px layout grid. */
 export const round4 = (value: number): number => Math.round(value / 4) * 4;
 
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  colon: ":",
+  semi: ";",
+  num: "#",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  larr: "←",
+  rarr: "→",
+  harr: "↔",
+  times: "×",
+  middot: "·",
+  bull: "•",
+  copy: "©",
+  deg: "°",
+  infin: "∞",
+};
+
+/**
+ * Decodes HTML character references Mermaid's parser turns `#name;` / `#123;` into, in one pass
+ * so an encoded ampersand like `&amp;lt;` becomes `&lt;` rather than `<`.
+ */
+export const decodeEntities = (text: string): string =>
+  text.includes("&")
+    ? text.replace(
+        /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g,
+        (all, dec?: string, hex?: string, name?: string) => {
+          if (name !== undefined) return NAMED_ENTITIES[name] ?? all;
+          const cp = dec !== undefined ? Number.parseInt(dec, 10) : Number.parseInt(hex!, 16);
+          return cp >= 0x20 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff)
+            ? String.fromCodePoint(cp)
+            : all;
+        },
+      )
+    : text;
+
 const isWideChar = (cp: number): boolean =>
   (cp >= 0x1100 && cp <= 0x115f) ||
   (cp >= 0x2e80 && cp <= 0xa4cf) ||

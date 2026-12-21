@@ -173,7 +173,7 @@ const collectAllMessages = (
 };
 
 const wrapNoteText = (text: string, maxChars: number): ReadonlyArray<string> => {
-  const rawLines = text.replace(/<br\s*\/?>/gi, "\n").split(/\r?\n/);
+  const rawLines = text.split(/\r?\n/);
   const wrapped: Array<string> = [];
   for (const line of rawLines) {
     const words = line.trim().split(/\s+/);
