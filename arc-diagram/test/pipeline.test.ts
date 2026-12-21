@@ -8,6 +8,7 @@ import { contrastRatio } from "../src/contrast.ts";
 import { renderSvgToPng } from "../src/export/png.ts";
 import { renderDiagram } from "../src/pipeline.ts";
 import { resolveFonts, THEME_NAMES } from "../src/themes.ts";
+import { decodeXml, drawioCells } from "./drawio-cells.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -261,15 +262,37 @@ describe("end-to-end rendering pipeline", () => {
     for (const theme of THEME_NAMES) {
       for (const mode of ["light", "dark"] as const) {
         const out = await Effect.runPromise(renderDiagram(source, { theme, mode, formats: ["drawio.svg"] }));
-        const actors = [
-          ...out.drawioSvg!.matchAll(/arcSize=12;whiteSpace=wrap;html=1;fillColor=([^;]*);strokeColor=[^;]*;(?:dashed=1;dashPattern=4 [34];)?fontColor=([^;]*);/g),
-        ];
+        const actors = [...out.drawioSvg!.matchAll(/id=&quot;a-\w+&quot;.*?fillColor=([^;]*);.*?fontColor=([^;]*);/g)];
         assert.equal(actors.length, roles.length);
         for (const [i, [, fill, text]] of actors.entries()) {
           assert.ok(contrastRatio(text!, fill!) >= 4.5, `${theme} ${mode}, ${roles[i]}: ${text} on ${fill}`);
         }
       }
     }
+  });
+
+  it("keeps text that looks like HTML in a sequence diagram's draw.io file, colors solid", async () => {
+    const out = await Effect.runPromise(
+      renderDiagram(
+        `sequenceDiagram
+          %% @arc actor A sub="Map<K, V>"
+          participant A as Box<T>
+          Note over A: List<Order> & a key
+          alt stock < 1
+            A->>A: get<b>
+          else some <i>
+            A->>A: ok
+          end`,
+        { formats: ["drawio.svg"] },
+      ),
+    );
+    const cells = drawioCells(decodeXml(/ content="([^"]*)"/.exec(out.drawioSvg!)![1]!));
+    // What draw.io shows: the HTML without its tags.
+    const shown = [...cells.values()].map((c) => decodeXml(c.html.replaceAll(/<[^>]*>/g, "|")));
+    for (const text of ["|Box<T>|||Map<K, V>|", "List<Order> & a key", "[stock < 1]", "[else · some <i>]", "GET<B>"]) {
+      assert.ok(shown.includes(text), `${text} is not in ${JSON.stringify(shown)}`);
+    }
+    assert.doesNotMatch(out.drawioSvg!.split("<style>")[0]!.split("&lt;/mxfile&gt;")[0]!, /rgba?\(/);
   });
 
   it("writes flowchart links, tooltips and special characters into draw.io, colors solid", async () => {
@@ -282,14 +305,12 @@ describe("end-to-end rendering pipeline", () => {
         { formats: ["drawio.svg"] },
       ),
     );
-    const decode = (v: string) =>
-      v.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
-    const xml = decode(/ content="([^"]*)"/.exec(out.drawioSvg!)![1]!);
+    const xml = decodeXml(/ content="([^"]*)"/.exec(out.drawioSvg!)![1]!);
     const a = /<UserObject id="n-A" label="([^"]*)" link="([^"]*)" tooltip="([^"]*)">/.exec(xml);
     assert.ok(a !== null, xml);
-    assert.match(decode(a[1]!), /<b>Fish &amp; chips<\/b><br><font [^>]*>a &lt; b<\/font>/);
-    assert.equal(decode(a[2]!), "https://example.com/?a=1&b=2");
-    assert.equal(decode(a[3]!), "Open <it>");
+    assert.match(decodeXml(a[1]!), /<b>Fish &amp; chips<\/b><br><font [^>]*>a &lt; b<\/font>/);
+    assert.equal(decodeXml(a[2]!), "https://example.com/?a=1&b=2");
+    assert.equal(decodeXml(a[3]!), "Open <it>");
     // A tint must not turn into its full-strength color: the focal fill stays a pale one.
     const [, fill, stroke] = /id="n-B"[^>]*fillColor=(#[0-9a-f]{6});strokeColor=(#[0-9a-f]{6});/.exec(xml)!;
     assert.notEqual(fill, stroke);

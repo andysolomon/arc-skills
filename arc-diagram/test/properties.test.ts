@@ -10,14 +10,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Effect } from "effect";
 import fc from "fast-check";
+import { buildSequenceMxFile } from "../src/diagrams/sequence/drawio.ts";
 import { layoutSequenceDiagram, type SequenceLayout } from "../src/diagrams/sequence/layout.ts";
 import type { SequenceDiagramModel } from "../src/diagrams/sequence/model.ts";
 import { normalizeSequenceModel } from "../src/diagrams/sequence/normalize.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
+import { resolveTheme } from "../src/themes.ts";
+import { drawioCells } from "./drawio-cells.ts";
 
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
 const SEED = Number(process.env["FC_SEED"] ?? 20261219);
 const params = { numRuns: RUNS, seed: SEED, includeErrorInReport: true };
+const THEME = await Effect.runPromise(resolveTheme("arc", "light"));
 
 // ---------------------------------------------------------------- generators
 
@@ -284,6 +288,47 @@ describe("sequence layout properties (fast-check)", () => {
           assert.ok(bar.depth >= 0);
           assert.equal(bar.x, cx - 4 + bar.depth * 4, `bar on ${bar.actorId} at depth ${bar.depth}`);
           assert.ok(bar.y >= layout.lifelineTopY, `bar on ${bar.actorId} starts above its lifeline`);
+        }
+      }),
+      params,
+    );
+  });
+
+  it("exports everything it draws to draw.io, in place, with labels clear of their lines", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { model, layout: l } = await render(d);
+        const cells = drawioCells(buildSequenceMxFile(model, l, THEME));
+        const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.01, `${what}: ${a}, want ${b}\n${toMermaid(d)}`);
+        const placed: ReadonlyArray<readonly [string, { readonly x: number; readonly y: number }]> = [
+          ...l.actors.map((a) => [`a-${a.actor.id}`, a] as const),
+          ...l.boxes.map((b, i) => [`b-${i}`, b] as const),
+          ...l.fragments.map((f, i) => [`f-${i}`, f] as const),
+          ...l.activations.map((a, i) => [`x-${i}`, a] as const),
+          ...l.notes.map((n, i) => [`n-${i}`, n] as const),
+        ];
+        for (const [id, r] of placed) {
+          const c = cells.get(id);
+          assert.ok(c !== undefined, `${id} is missing\n${toMermaid(d)}`);
+          near(c.x, r.x, `${id} x`);
+          near(c.y, r.y, `${id} y`);
+        }
+        for (const a of l.actors) {
+          const tag = cells.get(`a-${a.actor.id}-tag`)!;
+          assert.equal(tag.parent, `a-${a.actor.id}`);
+          assert.equal(tag.html, a.actor.tag);
+        }
+        assert.equal([...cells.keys()].filter((id) => id.startsWith("m-")).length, l.messages.length);
+        for (const m of l.messages) {
+          const { sourcePoint, targetPoint, offset } = cells.get(`m-${m.index}`)!.points;
+          near(sourcePoint!.x, m.x1, `message ${m.index} start`);
+          near(targetPoint!.x, m.x2, `message ${m.index} end`);
+          // draw.io centers a label on the offset from the middle of the line.
+          const mid = m.isSelf ? { x: m.x1 + m.selfLoopWidth, y: m.y + m.selfLoopHeight / 2 } : { x: (m.x1 + m.x2) / 2, y: m.y };
+          near(mid.x + offset!.x, m.maskX + m.maskWidth / 2, `label ${m.index} x`);
+          near(mid.y + offset!.y, m.maskY + m.maskHeight / 2, `label ${m.index} y`);
+          if (m.isSelf) assert.ok(mid.x + offset!.x - m.maskWidth / 2 >= mid.x, `label ${m.index} is on its loop`);
+          else assert.ok(m.y + offset!.y + m.maskHeight / 2 <= m.y, `label ${m.index} is on its line`);
         }
       }),
       params,
