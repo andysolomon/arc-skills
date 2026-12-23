@@ -1784,10 +1784,11 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
  * longest segment first, as near that segment's middle as it fits (its own middle stays on the
  * segment), to the right of a vertical run or above a horizontal one before the other side. A
  * spot must keep off every node, subgraph title, label already placed and line. One that also
- * hides no part of a line or a subgraph's border comes first, best of all with no other line in
- * the `roomUnder` it, then one that hides no border. The lines between a composite state's
- * regions count as lines too. A label left without a good spot by the ones before it is placed
- * first on another try. Names the first edge whose label has no spot at all, if any.
+ * hides no part of a line or a subgraph's border comes first, then one that hides no border. If
+ * that puts another line in the `roomUnder` the label, it moves to a spot with none there, best of
+ * all with none just over it either. The lines between a composite state's regions count as lines
+ * too. A label left without a good spot by the ones before it is placed first on another try.
+ * Names the first edge whose label has no spot at all, if any.
  */
 const placeEdgeLabels = (
   edges: ReadonlyArray<PositionedFlowEdge>,
