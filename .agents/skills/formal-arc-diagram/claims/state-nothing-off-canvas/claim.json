@@ -8,7 +8,7 @@
     "draws nothing off the canvas",
     "0"
   ],
-  "bounds": "Testing, not proof: 1,000 state diagrams generated from a fixed seed. Each has one to ten states, forks, joins or choices with their markers, up to three composite states with parallel regions and one composite inside each, up to fourteen transitions (to composites, to themselves, cycles and parallel ones too), up to three notes, long unbroken words, CJK and Cyrillic text, in all four directions, run through the real Mermaid parser, normalizer and layout.",
+  "bounds": "Testing, not proof: 1,000 state diagrams generated from a fixed seed. Each has one to ten states, forks, joins or choices with their markers, up to three composite states with parallel regions and one composite inside each, up to fourteen transitions (to composites, to themselves, cycles and parallel ones too), up to three notes, a chain through every state outside the composites in a third of them, which makes about one in twenty long enough to fold into rows, long unbroken words, CJK and Cyrillic text, in all four directions, run through the real Mermaid parser, normalizer and layout.",
   "assumptions": [
     "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
     "Line widths and arrowheads reach a few pixels past an edge's points. The 48px margin is there for them.",

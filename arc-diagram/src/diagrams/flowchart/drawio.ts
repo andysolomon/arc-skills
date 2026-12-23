@@ -23,6 +23,7 @@ import {
   clusterRadius,
   clusterStroke,
   edgeTone,
+  edgeDash,
   edgeWidth,
   lookOf,
   toneColor,
@@ -192,6 +193,7 @@ export const buildFlowchartMxFile = (
   };
 
   const renderEdge = (e: PositionedFlowEdge): string => {
+    const dash = edgeDash(e);
     const from = endOf(e.edge.from);
     const to = endOf(e.edge.to);
     const start = e.points[0]!;
@@ -207,7 +209,7 @@ export const buildFlowchartMxFile = (
       attach("exit", start, from.box) +
       attach("entry", end, to.box) +
       `endArrow=${endArrow};endFill=${endFill};endSize=8;startArrow=${startArrow};startFill=${startFill};startSize=8;` +
-      (e.edge.note !== undefined ? "dashed=1;dashPattern=2 3;" : e.edge.stroke === "dotted" ? "dashed=1;dashPattern=4 4;" : "") +
+      (dash !== undefined ? `dashed=1;dashPattern=${dash.replaceAll(",", " ")};` : "") +
       `strokeColor=${color};strokeWidth=${edgeWidth(e.edge)};fontColor=${color};` +
       `fontSize=${e.label?.uppercase === false ? EDGE_LABEL.sizeNonLatin : EDGE_LABEL.size};` +
       `fontFamily=${e.label?.uppercase === false ? SANS : MONO};labelBackgroundColor=none;`;

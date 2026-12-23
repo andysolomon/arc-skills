@@ -28,6 +28,7 @@ import {
   drawn,
   isHorizontal,
   isVertical,
+  labelsHidingLines,
   outlineDistance,
   overlaps,
   segmentCrosses,
@@ -333,6 +334,23 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
+  it("runs no edge through a subgraph that holds neither of its ends", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        const around = (id: string) => ancestors(l, l.nodes.find((n) => n.node.id === id)!.node.cluster);
+        for (const e of l.edges) {
+          const own = new Set([...around(e.edge.from), ...around(e.edge.to)]);
+          for (const c of l.clusters) {
+            const through = !own.has(c.cluster.id) && segmentsOf(e).some((s) => segmentCrosses(s, c, 1));
+            assert.ok(!through, `edge ${e.edge.index} runs through ${c.cluster.id}\n${toMermaid(d)}`);
+          }
+        }
+      }),
+      params,
+    );
+  });
+
   it("runs no edge behind a subgraph title", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
@@ -369,6 +387,18 @@ describe("flowchart layout properties (fast-check)", () => {
       }),
       params,
     );
+  });
+
+  it("hides part of a line behind an edge label in at most one flowchart in 1,000", async () => {
+    const hiding: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const [first] = labelsHidingLines(await laidOut(d));
+        if (first !== undefined) hiding.push(`${first}\n${toMermaid(d)}`);
+      }),
+      params,
+    );
+    assert.ok(hiding.length <= Math.ceil(RUNS / 1000), `${hiding.length} of ${RUNS}:\n${hiding.slice(0, 3).join("\n")}`);
   });
 
   it("keeps every edge label off every edge's line", async () => {

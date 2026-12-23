@@ -2,6 +2,7 @@ import ElkBundle, { type ElkExtendedEdge, type ElkLabel, type ElkNode } from "el
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
+import { foldRows, type FoldItem } from "./fold.ts";
 import type { FlowCluster, FlowEdge, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
 
 export interface Point {
@@ -38,6 +39,7 @@ export interface PositionedFlowEdge {
   /** First point on the source's outline, last on the target's. Empty for invisible edges. */
   readonly points: ReadonlyArray<Point>;
   readonly label?: PositionedEdgeLabel | undefined;
+  readonly back?: true | undefined;
 }
 
 export interface PositionedFlowCluster extends Rect {
@@ -55,7 +57,7 @@ export interface RegionDivider {
 }
 
 export interface FlowLegendItem {
-  readonly kind: "shape" | "focal-node" | "store" | "link" | "dotted" | "thick" | "focal-edge";
+  readonly kind: "shape" | "focal-node" | "store" | "link" | "back" | "dotted" | "thick" | "focal-edge";
   /** For a `shape` item, the shape its glyph is drawn as. */
   readonly shape?: FlowShape | undefined;
   readonly label: string;
@@ -286,6 +288,20 @@ const edgesOnBusierSide = (node: FlowNode, model: FlowchartModel, backward: Read
   const own = model.edges.filter((e) => e.note === undefined && e.from !== e.to && (e.from === node.id || e.to === node.id));
   const ahead = own.filter((e) => (e.from === node.id) !== backward.has(e.index)).length;
   return Math.max(ahead, own.length - ahead);
+};
+
+const STATE_LAYER_GAP = 32;
+const LABEL_MARGIN = 6;
+const LABELS_HELPED_ONE_BY_ONE = 4;
+
+/**
+ * The room a label is given along the flow. ELK puts a label in a layer of its own with a whole
+ * gap on both sides, which makes a labelled transition two or three times longer than it has to
+ * be. So a state diagram's label counts the gaps as its own room, and asks only for the rest.
+ */
+const snugLabelSize = (size: { readonly width: number; readonly height: number }, model: FlowchartModel) => {
+  const rest = (length: number): number => Math.max(1, length + 2 * LABEL_MARGIN - 2 * STATE_LAYER_GAP);
+  return flowsAcross(model) ? { ...size, width: rest(size.width) } : { ...size, height: rest(size.height) };
 };
 
 /** Whether the chart runs left to right or right to left. */
@@ -522,10 +538,11 @@ export const layoutFlowchart = (
   const notes = notesBeside(model);
   // ELK doesn't hand a container's spacing down, so the same steps inside a composite state and
   // out have to be asked for at every level.
-  const layerGap = model.kind === "state" ? "40" : undefined;
+  const layerGap = model.kind === "state" ? String(STATE_LAYER_GAP) : undefined;
 
   const attempt = (
     ports: ReturnType<typeof decisionPorts>,
+    fold: boolean,
   ): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
     // A side exit to a dead end puts that node beside the decision, on its row, and the layout
     // places it there itself: ELK puts every edge's target in a later layer, so it only keeps
@@ -634,7 +651,11 @@ export const layoutFlowchart = (
       return order === undefined ? children : children.sort((a, b) => order.rank.get(a.id)! - order.rank.get(b.id)!);
     };
 
-    const graphFor = (extra: ReadonlyMap<string, number>): ElkNode => ({
+    interface Asked {
+      readonly extra: ReadonlyMap<string, number>;
+      readonly roomy: ReadonlySet<number>;
+    }
+    const graphFor = ({ extra, roomy }: Asked): ElkNode => ({
       id: "\u0000root",
       layoutOptions: {
         "elk.algorithm": "layered",
@@ -665,7 +686,9 @@ export const layoutFlowchart = (
             id: `e${e.index}`,
             sources: [back ? e.to : from],
             targets: [back ? from : e.to],
-            ...(lbl !== undefined ? { labels: [{ text: lbl.text, ...edgeLabelSize(lbl) }] } : {}),
+            ...(lbl !== undefined
+              ? { labels: [{ text: lbl.text, ...(roomy.has(e.index) ? edgeLabelSize(lbl) : snugLabelSize(edgeLabelSize(lbl), model)) }] }
+              : {}),
             // The main path is kept in one straight line wherever ELK can manage it.
             ...(main.has(e.index) ? { layoutOptions: { "elk.layered.priority.straightness": "10" } } : {}),
           };
@@ -673,14 +696,9 @@ export const layoutFlowchart = (
       ),
     });
 
-    interface Laid {
-      readonly laid: ElkNode;
-      /** Right padding each subgraph was given beyond its own. */
-      readonly extra: ReadonlyMap<string, number>;
-    }
-    const run = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<Laid, CuratedRenderUnsupportedError> =>
+    const run = (asked: Asked, pass: number): Effect.Effect<{ readonly laid: ElkNode; readonly asked: Asked }, CuratedRenderUnsupportedError> =>
       Effect.tryPromise({
-        try: () => elk.layout(graphFor(extra)),
+        try: () => elk.layout(graphFor(asked)),
         catch: (cause) => engineFailure(`the layout engine failed: ${String(cause)}`),
       }).pipe(
         Effect.flatMap((laid) => {
@@ -692,7 +710,7 @@ export const layoutFlowchart = (
             }
           };
           collect(laid);
-          const next = new Map(extra);
+          const next = new Map(asked.extra);
           let short = false;
           for (const c of model.clusters) {
             const need = clusterTitleWidth(titleTexts.get(c.id)!, model) + 24 - widths.get(c.id)!;
@@ -701,35 +719,45 @@ export const layoutFlowchart = (
               short = true;
             }
           }
-          if (!short) return Effect.succeed({ laid, extra });
+          if (!short) return Effect.succeed({ laid, asked });
           if (pass >= 3) return Effect.fail(engineFailure("the layout could not make every subgraph as wide as its title"));
-          return run(next, pass + 1);
+          return run({ ...asked, extra: next }, pass + 1);
         }),
       );
 
     // A title that an edge passes behind everywhere gets room beside that edge on another pass.
     // Room is worth trying for, not failing over: the layout in hand is kept if it can't be made.
-    const settle = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
-      run(extra, 1).pipe(
-        Effect.flatMap((r) =>
-          placeLayout(model, sized, titleTexts, labels, loops, beside, backward, r.laid, options).pipe(
-            Effect.flatMap(({ layout, crowded }) => {
+    const settle = (asking: Asked, pass: number): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
+      run(asking, 1).pipe(
+        Effect.flatMap(({ laid, asked }) =>
+          placeLayout(model, sized, titleTexts, labels, loops, beside, backward, laid, fold, options).pipe(
+            Effect.flatMap((placed) => {
+              const { layout, crowded, cramped } = placed;
+              if (cramped !== undefined && !asked.roomy.has(cramped)) {
+                const roomy = asked.roomy.size < LABELS_HELPED_ONE_BY_ONE ? new Set([...asked.roomy, cramped]) : new Set(labels.keys());
+                const again = settle({ ...asked, roomy }, pass);
+                return layout === undefined ? again : again.pipe(Effect.catch(() => Effect.succeed(layout)));
+              }
+              if (layout === undefined) return Effect.fail(engineFailure(`the label of edge ${cramped} has no room beside its line`));
               if (crowded.size === 0 || pass >= 4) return Effect.succeed(layout);
-              const next = new Map(r.extra);
-              for (const [id, need] of crowded) next.set(id, (next.get(id) ?? 0) + snap4(need));
-              return settle(next, pass + 1).pipe(Effect.catch(() => Effect.succeed(layout)));
+              const extra = new Map(asked.extra);
+              for (const [id, need] of crowded) extra.set(id, (extra.get(id) ?? 0) + snap4(need));
+              return settle({ ...asked, extra }, pass + 1).pipe(Effect.catch(() => Effect.succeed(layout)));
             }),
           ),
         ),
       );
-    return settle(new Map(), 1);
+    return settle({ extra: new Map(), roomy: new Set(model.kind === "state" ? [] : labels.keys()) }, 1);
   };
 
   // A diamond's side exits are a nicety: when the layout they lead to can't be used (a label
   // with no room beside its line, say), the chart is laid out again with every exit free.
+  const foldable = model.kind === "state" && flowsAcross(model);
+  const foldedOrPlain = (ports: ReturnType<typeof decisionPorts>) =>
+    foldable ? attempt(ports, true).pipe(Effect.catch(() => attempt(ports, false))) : attempt(ports, false);
   return sidePorts.size === 0
-    ? attempt(sidePorts)
-    : attempt(sidePorts).pipe(Effect.catch(() => attempt(new Map())));
+    ? foldedOrPlain(sidePorts)
+    : foldedOrPlain(sidePorts).pipe(Effect.catch(() => foldedOrPlain(new Map())));
 };
 
 const failureIn = (model: FlowchartModel) => (reason: string) =>
@@ -744,9 +772,14 @@ const placeLayout = (
   beside: ReadonlyMap<string, BesideNode>,
   backward: ReadonlySet<number>,
   laid: ElkNode,
+  fold: boolean,
   options: FlowchartLayoutOptions,
 ): Effect.Effect<
-  { readonly layout: FlowchartLayout; readonly crowded: ReadonlyMap<string, number> },
+  {
+    readonly layout?: FlowchartLayout;
+    readonly crowded: ReadonlyMap<string, number>;
+    readonly cramped?: number;
+  },
   CuratedRenderUnsupportedError
 > => {
   const engineFailure = failureIn(model);
@@ -802,6 +835,40 @@ const placeLayout = (
     }
   }
 
+  // ELK's routes, in absolute coordinates.
+  const elkEdges = new Map((laid.edges ?? []).map((e) => [e.id, e]));
+  const rawRoutes = new Map<number, Array<Point>>();
+  for (const e of model.edges) {
+    if (e.stroke === "invisible" || e.from === e.to) continue;
+    const straight = besideRoutes.get(e.index);
+    if (straight !== undefined) {
+      rawRoutes.set(e.index, straight);
+      continue;
+    }
+    const laidEdge = elkEdges.get(`e${e.index}`);
+    const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
+    const raw: Array<Point> = [];
+    for (const section of laidEdge?.sections ?? []) {
+      for (const p of [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]) {
+        const q = { x: p.x + o.x, y: p.y + o.y };
+        const last = raw[raw.length - 1];
+        if (last === undefined || Math.abs(last.x - q.x) > 1e-6 || Math.abs(last.y - q.y) > 1e-6) raw.push(q);
+      }
+    }
+    rawRoutes.set(e.index, backward.has(e.index) ? raw.reverse() : raw);
+  }
+
+  if (fold) {
+    const folded = foldRows(model, foldItems(model, boxes, loops), rawRoutes);
+    for (const [id, by] of folded?.shifts ?? []) {
+      for (const placed of [boxes, titleBoxes]) {
+        const r = placed.get(id);
+        if (r !== undefined) placed.set(id, { ...r, x: r.x + by.x, y: r.y + by.y });
+      }
+    }
+    for (const [index, points] of folded?.routes ?? []) rawRoutes.set(index, [...points]);
+  }
+
   const nodes: Array<PositionedFlowNode> = [];
   for (const s of sized.values()) {
     const b = boxes.get(s.node.id)!;
@@ -851,31 +918,9 @@ const placeLayout = (
     for (const route of drawSelfLoops(ends.get(id)!, plan)) loopRoutes.set(route.index, route);
   }
 
-  // ELK's routes, in absolute coordinates, with small jogs next to a node taken out.
-  const elkEdges = new Map((laid.edges ?? []).map((e) => [e.id, e]));
-  const rawRoutes = new Map<number, Array<Point>>();
-  for (const e of model.edges) {
-    if (e.stroke === "invisible" || e.from === e.to) continue;
-    const straight = besideRoutes.get(e.index);
-    if (straight !== undefined) {
-      rawRoutes.set(e.index, straight);
-      continue;
-    }
-    const laidEdge = elkEdges.get(`e${e.index}`);
-    const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
-    const raw: Array<Point> = [];
-    for (const section of laidEdge?.sections ?? []) {
-      for (const p of [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]) {
-        const q = { x: p.x + o.x, y: p.y + o.y };
-        const last = raw[raw.length - 1];
-        if (last === undefined || Math.abs(last.x - q.x) > 1e-6 || Math.abs(last.y - q.y) > 1e-6) raw.push(q);
-      }
-    }
-    rawRoutes.set(e.index, backward.has(e.index) ? raw.reverse() : raw);
-  }
   // Edge labels are placed after straightening, so only self-loop labels are in the way here.
   const loopLabels = [...loopRoutes.values()].flatMap((r) => (r.label !== undefined ? [r.label] : []));
-  straightenEndJogs(model, rawRoutes, ends, nodes, loopLabels);
+  straightenEndJogs(model, rawRoutes, ends, nodes, model.clusters.map((c) => boxes.get(c.id)!), loopLabels);
 
   const routed: Array<PositionedFlowEdge> = model.edges.map((e) => {
     if (e.stroke === "invisible") return { edge: e, points: [] };
@@ -903,10 +948,8 @@ const placeLayout = (
   if (dividers === undefined) return Effect.fail(engineFailure("the layout could not set a composite state's regions apart"));
   const { clusters, crowded } = placeTitles(untitled, routed);
   const placed = placeEdgeLabels(routed, nodes, clusters, dividers);
-  if (placed.unplaced !== undefined) {
-    return Effect.fail(engineFailure(`the label of edge ${placed.unplaced} has no room beside its line`));
-  }
-  const edges = placed.edges;
+  if (placed.unplaced !== undefined) return Effect.succeed({ crowded, cramped: placed.unplaced });
+  const edges = placed.edges.map((e) => (backward.has(e.edge.index) ? { ...e, back: true as const } : e));
 
   // ---- shift everything so the drawing starts at the margin, then size the canvas
   const rects: Array<Rect> = [
@@ -941,7 +984,7 @@ const placeLayout = (
   let height = snap4(maxY + dy + MARGIN);
 
   // ---- legend, wrapped to the canvas width
-  const legendItems = legendItemsFor(model);
+  const legendItems = legendItemsFor(model, edges);
   let legend: FlowLegend | undefined;
   if (options.showLegend !== false && legendItems.length > 0) {
     const rowWidth = Math.max(width, LEGEND_MIN_ROW);
@@ -975,10 +1018,48 @@ const placeLayout = (
       : {}),
     legend,
   };
-  return Effect.succeed({ layout, crowded });
+  return Effect.succeed({ layout, crowded, ...(placed.squeezed !== undefined ? { cramped: placed.squeezed } : {}) });
 };
 
 // ---------------------------------------------------------------- state diagrams
+
+const withRoomForLoops = (r: Rect, m: SelfLoopPlan["margins"]): Rect => {
+  const overWidth = Math.max(0, m.north.breadth - r.width, m.south.breadth - r.width) / 2;
+  const overHeight = Math.max(0, m.west.breadth - r.height, m.east.breadth - r.height) / 2;
+  const [left, right] = [Math.max(m.west.depth, overWidth), Math.max(m.east.depth, overWidth)];
+  const [above, below] = [Math.max(m.north.depth, overHeight), Math.max(m.south.depth, overHeight)];
+  return { x: r.x - left, y: r.y - above, width: r.width + left + right, height: r.height + above + below };
+};
+
+const foldItems = (
+  model: FlowchartModel,
+  boxes: ReadonlyMap<string, Rect>,
+  loops: ReadonlyMap<string, SelfLoopPlan>,
+): ReadonlyArray<FoldItem> => {
+  const holder = new Map<string, string | undefined>([
+    ...model.nodes.map((n) => [n.id, n.cluster] as const),
+    ...model.clusters.map((c) => [c.id, c.parent] as const),
+    ...(model.regions ?? []).map((r) => [r.id, r.cluster] as const),
+  ]);
+  const top = (id: string): string => {
+    const up = holder.get(id);
+    return up === undefined ? id : top(up);
+  };
+  const groups = new Map<string, Array<string>>();
+  for (const id of holder.keys()) groups.set(top(id), [...(groups.get(top(id)) ?? []), id]);
+  return [...groups.values()].map((ids) => {
+    const rects = ids.map((id) => {
+      const r = boxes.get(id)!;
+      const m = loops.get(id)?.margins;
+      return m === undefined ? r : withRoomForLoops(r, m);
+    });
+    const x = Math.min(...rects.map((r) => r.x));
+    const y = Math.min(...rects.map((r) => r.y));
+    const width = Math.max(...rects.map((r) => r.x + r.width)) - x;
+    const height = Math.max(...rects.map((r) => r.y + r.height)) - y;
+    return { ids, box: { x, y, width, height } };
+  });
+};
 
 interface FlowOrder {
   /** Where each state, composite and region comes among the ones around it: as the flow meets them. */
@@ -1319,6 +1400,8 @@ const placeTitles = (
  * backing clear of the widest stroke.
  */
 const LABEL_GAP = 2;
+/** Room around a label that no line may enter, so that its backing hides none of the stroke. */
+const LINE_CLEAR = 1.5;
 
 /** Space kept between an edge label's backing and a subgraph's border. */
 const BORDER_CLEAR = 2;
@@ -1339,6 +1422,37 @@ const arrowheadBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
   ];
 };
 
+const CORNER_RADIUS = 8;
+
+export const roundedCorner = (before: Point, bend: Point, after: Point): { readonly from: Point; readonly to: Point } | undefined => {
+  const lengthBefore = Math.hypot(before.x - bend.x, before.y - bend.y);
+  const lengthAfter = Math.hypot(after.x - bend.x, after.y - bend.y);
+  const radius = Math.min(CORNER_RADIUS, lengthBefore / 2, lengthAfter / 2);
+  if (radius < 0.5) return undefined;
+  const toward = (p: Point, length: number): Point => ({
+    x: bend.x + ((p.x - bend.x) / length) * radius,
+    y: bend.y + ((p.y - bend.y) / length) * radius,
+  });
+  return { from: toward(before, lengthBefore), to: toward(after, lengthAfter) };
+};
+
+const roundedCornerBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> =>
+  e.points.slice(1, -1).flatMap((bend, i) => {
+    const corner = roundedCorner(e.points[i]!, bend, e.points[i + 2]!);
+    if (corner === undefined) return [];
+    const { from, to } = corner;
+    const curve = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+      const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t ** 2];
+      return { x: a * from.x + b * bend.x + c * to.x, y: a * from.y + b * bend.y + c * to.y };
+    });
+    return curve.slice(1).map((q, k) => {
+      const p = curve[k]!;
+      return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), width: Math.abs(p.x - q.x), height: Math.abs(p.y - q.y) };
+    });
+  });
+
+const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });
+
 const holds = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x && inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -1351,8 +1465,8 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
  * longest segment first, as near that segment's middle as it fits (its own middle stays on the
  * segment), to the right of a vertical
  * run or above a horizontal one before the other side. A spot must keep off every node,
- * subgraph title, label already placed and line, and off every subgraph's border unless no
- * such spot is left. The lines between a composite state's regions count as lines too. A label
+ * subgraph title, label already placed and line. One that also hides no part of a line or a
+ * subgraph's border comes first, then one that hides no border. The lines between a composite state's regions count as lines too. A label
  * left without a good spot by the ones before it is placed first on another try. Names the first
  * edge whose label has no spot at all, if any.
  */
@@ -1361,7 +1475,7 @@ const placeEdgeLabels = (
   nodes: ReadonlyArray<PositionedFlowNode>,
   clusters: ReadonlyArray<PositionedFlowCluster>,
   dividers: ReadonlyArray<RegionDivider>,
-): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number } => {
+): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number; readonly squeezed?: number } => {
   const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
   const isLoop = (e: PositionedFlowEdge): boolean => e.edge.from === e.edge.to;
   // Self-loop labels were placed with their loops.
@@ -1372,6 +1486,8 @@ const placeEdgeLabels = (
     ...edges.flatMap((e) => (e.label !== undefined && isLoop(e) ? [e.label] : [])),
   ];
 
+  const corners = edges.flatMap(roundedCornerBoxes);
+
   const fits = (r: Rect, placed: ReadonlyArray<Rect>): boolean =>
     !fixed.some((b) => rectsMeet(r, b)) &&
     !placed.some((b) => rectsMeet(r, b)) &&
@@ -1380,8 +1496,13 @@ const placeEdgeLabels = (
 
   // A label's backing would blank out a border it sat on, or run right up to one.
   const offBorders = (r: Rect): boolean => {
-    const clear = { x: r.x - BORDER_CLEAR, y: r.y - BORDER_CLEAR, width: r.width + 2 * BORDER_CLEAR, height: r.height + 2 * BORDER_CLEAR };
+    const clear = grown(r, BORDER_CLEAR);
     return clusters.every((c) => !rectsMeet(clear, c) || holds(c, clear));
+  };
+
+  const hidesNoLine = (r: Rect): boolean => {
+    const clear = grown(r, LINE_CLEAR);
+    return !corners.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, clear));
   };
 
   const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
@@ -1418,7 +1539,7 @@ const placeEdgeLabels = (
 
   interface Try {
     readonly spots: ReadonlyMap<number, Rect>;
-    /** The first label with no spot off every border, and the first with no spot. */
+    /** The first label with no spot off every border and line, and the first with no spot. */
     readonly squeezed?: number;
     readonly unplaced?: number;
   }
@@ -1428,10 +1549,10 @@ const placeEdgeLabels = (
     let squeezed: number | undefined;
     for (const e of order) {
       const placed = [...spots.values()];
-      let spot = spotFor(e, (r) => offBorders(r) && fits(r, placed));
+      let spot = spotFor(e, (r) => offBorders(r) && hidesNoLine(r) && fits(r, placed));
       if (spot === undefined) {
         squeezed ??= e.edge.index;
-        spot = spotFor(e, (r) => fits(r, placed));
+        spot = spotFor(e, (r) => offBorders(r) && fits(r, placed)) ?? spotFor(e, (r) => fits(r, placed));
       }
       if (spot === undefined) return { spots, squeezed: squeezed!, unplaced: e.edge.index };
       spots.set(e.edge.index, spot);
@@ -1457,6 +1578,7 @@ const placeEdgeLabels = (
       const spot = best.spots.get(e.edge.index);
       return spot === undefined ? e : { ...e, label: { ...e.label!, x: spot.x, y: spot.y } };
     }),
+    ...(best.squeezed !== undefined ? { squeezed: best.squeezed } : {}),
   };
 };
 
@@ -1491,13 +1613,15 @@ const runsAlongside = (a: Point, b: Point, c: Point, d: Point, gap: number): boo
  * before it arrives, where two neighbouring attach points didn't line up. Each such step is
  * removed by sliding that end of the route along the node's side, when the new attach point
  * stays clear of the side's corners and of the node's other attach points, and the straightened
- * line stays clear of other nodes, edges and labels.
+ * line stays clear of other nodes, edges and labels, and out of every subgraph the route was
+ * clear of.
  */
 const straightenEndJogs = (
   model: FlowchartModel,
   routes: Map<number, Array<Point>>,
   ends: ReadonlyMap<string, PositionedFlowNode>,
   nodes: ReadonlyArray<PositionedFlowNode>,
+  frames: ReadonlyArray<Rect>,
   labelRects: ReadonlyArray<Rect>,
 ): void => {
   const tryStart = (index: number, pts: ReadonlyArray<Point>, n: PositionedFlowNode, other: string): ReadonlyArray<Point> | undefined => {
@@ -1526,6 +1650,7 @@ const straightenEndJogs = (
       if (m.node.id !== n.node.id && m.node.id !== other && crossesRect(moved, p3, m)) return undefined;
     }
     if (labelRects.some((r) => crossesRect(moved, p3, r))) return undefined;
+    if (frames.some((r) => crossesRect(moved, p3, r) && !crossesRect(p0, p1, r) && !crossesRect(p2, p3, r))) return undefined;
     for (const [k, r] of routes) {
       if (k === index) continue;
       for (let i = 1; i < r.length; i += 1) if (runsAlongside(moved, p3, r[i - 1]!, r[i]!, 6)) return undefined;
@@ -1753,7 +1878,7 @@ const STATE_KINDS: typeof SHAPE_KINDS = [
   { label: "Note", glyph: "note", shapes: ["note"] },
 ];
 
-const legendItemsFor = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {
+const legendItemsFor = (model: FlowchartModel, edges: ReadonlyArray<PositionedFlowEdge>): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {
   const state = model.kind === "state";
   const visible = model.edges.filter((e) => e.stroke !== "invisible" && e.note === undefined);
   const items: Array<Omit<FlowLegendItem, "x" | "y">> = [];
@@ -1764,10 +1889,10 @@ const legendItemsFor = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendIte
   const storesNamed = kinds.some((k) => k.glyph === "cylinder") && model.nodes.every((n) => n.role !== "store" || n.shape === "cylinder");
   if (model.nodes.some((n) => n.role === "focal")) items.push({ kind: "focal-node", label: state ? "Focal state" : "Focal step" });
   if (!storesNamed && model.nodes.some((n) => n.role === "store")) items.push({ kind: "store", label: "Data store" });
-  const special = visible.some((e) => e.stroke !== "normal" || e.focal);
-  if (special && visible.some((e) => e.stroke === "normal" && !e.focal)) {
-    items.push({ kind: "link", label: state ? "Transition" : "Flow" });
-  }
+  const back = new Set(edges.filter((e) => e.back).map((e) => e.edge.index));
+  const plain = visible.filter((e) => e.stroke === "normal" && !e.focal && !back.has(e.index));
+  if (plain.length > 0 && plain.length < visible.length) items.push({ kind: "link", label: state ? "Transition" : "Flow" });
+  if (visible.some((e) => back.has(e.index))) items.push({ kind: "back", label: "Goes back" });
   if (visible.some((e) => e.stroke === "dotted" && !e.focal)) items.push({ kind: "dotted", label: "Dotted link" });
   if (visible.some((e) => e.stroke === "thick" && !e.focal)) items.push({ kind: "thick", label: "Thick link" });
   if (visible.some((e) => e.focal)) items.push({ kind: "focal-edge", label: "Focal path" });
