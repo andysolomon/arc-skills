@@ -29,6 +29,7 @@ import {
   isHorizontal,
   isVertical,
   labelsHidingLines,
+  labelsOverOtherLines,
   outlineDistance,
   overlaps,
   segmentCrosses,
@@ -401,6 +402,19 @@ describe("flowchart layout properties (fast-check)", () => {
     assert.ok(hiding.length <= Math.ceil(RUNS / 1000), `${hiding.length} of ${RUNS}:\n${hiding.slice(0, 3).join("\n")}`);
   });
 
+  it("puts an edge label just over another edge's line in at most 2 flowcharts in 1,000", async () => {
+    const misread: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const [first] = labelsOverOtherLines(await laidOut(d));
+        if (first !== undefined) misread.push(`${first}\n${toMermaid(d)}`);
+      }),
+      params,
+    );
+    if (process.env["FC_REPORT"] === "1") console.log(`misread ${misread.length} of ${RUNS}`);
+    assert.ok(misread.length <= Math.ceil((RUNS * 2) / 1000), `${misread.length} of ${RUNS}:\n${misread.slice(0, 3).join("\n")}`);
+  });
+
   it("keeps every edge label off every edge's line", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
@@ -673,6 +687,23 @@ describe("flowchart layout regressions", () => {
     const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
     return Effect.runPromise(layoutFlowchart(model));
   };
+
+  it("keeps an edge label from reading as the label of a line under it", async () => {
+    // "after 7 days", beside its own line up from Submitted, sat just over the line of "reopen".
+    const l = await layoutOf(`flowchart TD
+      Queued -->|"after 7 days"| Paid
+      Paid --> Active
+      Active --> InReview
+      InReview --> Submitted
+      Submitted -->|"after 7 days"| OnHold
+      OnHold --> Submitted
+      Paid -->|"reopen"| OnHold
+      Active --> Retry
+      Retry --> Active
+      InReview --> Retry
+      Submitted -->|"timeout"| Active`);
+    assert.deepEqual(labelsOverOtherLines(l), []);
+  });
 
   const SKILL_FLOW = [
     "%% @arc focal-node: Skill",

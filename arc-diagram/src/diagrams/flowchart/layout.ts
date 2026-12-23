@@ -1245,7 +1245,7 @@ const placeLayout = (
   if (dividers === undefined) return Effect.fail(engineFailure("the layout could not set a composite state's regions apart"));
   const { titled: clusters, crowded } = placeTitles(untitled, routed);
   const bands = withTitles(unplacedBands, routed);
-  const placed = placeEdgeLabels(routed, nodes, [...clusters, ...bands], dividers, bands.length > 0 ? ROOM_UNDER : 0);
+  const placed = placeEdgeLabels(routed, nodes, [...clusters, ...bands], dividers, bands.length > 0 ? ROOM_UNDER.withBands : ROOM_UNDER.without);
   const short = new Map([...crowded].map(([c, by]) => [c.cluster.id, by]));
   if (placed.unplaced !== undefined) return Effect.succeed({ crowded: short, cramped: placed.unplaced });
   const edges = placed.edges.map((e) => (backward.has(e.edge.index) ? { ...e, back: true as const } : e));
@@ -1716,8 +1716,11 @@ const LABEL_GAP = 2;
 /** Room around a label that no line may enter, so that its backing hides none of the stroke. */
 const LINE_CLEAR = 1.5;
 
-/** Room to leave between a label and another line under it, enough for that line's own label. */
-const ROOM_UNDER = EDGE_LABEL.height + 2 * LABEL_GAP;
+/**
+ * Room to leave between a label and another line under it, so it doesn't read as that line's. A
+ * chart with bands has enough for that line's own label.
+ */
+const ROOM_UNDER = { without: 8, withBands: EDGE_LABEL.height + 2 * LABEL_GAP } as const;
 
 /** Space kept between an edge label's backing and a subgraph's border. */
 const BORDER_CLEAR = 2;
