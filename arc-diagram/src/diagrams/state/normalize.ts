@@ -77,6 +77,9 @@ interface BandedChart {
  * about. A marker joined only to states of one band goes in it, and so does a state's note.
  */
 const bandsFrom = (annotations: ArcAnnotations, chart: BandedChart, warnings: Array<string>): ReadonlyArray<FlowBand> => {
+  for (const written of annotations.unreadBands) {
+    warnings.push(`can't read "${written}"; write it as: band above "Title": State, State`);
+  }
   if (annotations.bands.length === 0) return [];
   if (chart.direction === "TB" || chart.direction === "BT") {
     warnings.push(`bands need "direction LR" or "direction RL", so none are drawn`);
@@ -101,6 +104,7 @@ const bandsFrom = (annotations: ArcAnnotations, chart: BandedChart, warnings: Ar
       const node = nodeById.get(id);
       const problem =
         parents.has(id) ? "is a composite state"
+        : id === "[*]" ? "is a marker, which goes in a band only when the states it joins all do"
         : node === undefined ? "is not a state of the diagram"
         : node.cluster !== undefined ? `is inside composite state "${node.cluster}"`
         : bandOf.has(id) ? "is already in another band"

@@ -63,16 +63,32 @@ describe("mermaid parser & @arc annotations", () => {
   });
 
   it("reads %% @arc band comments, in either kind of quotes and in the order written", () => {
-    const { bands } = extractArcAnnotations(`stateDiagram-v2
+    const { bands, unreadBands } = extractArcAnnotations(`stateDiagram-v2
       %% @arc band above "Wait / recovery": Approval, Retry, Approval
       %% @arc BAND Below 'The "end"' : Failed
-      %% @arc band beside "Nowhere": Failed
-      %% @arc band above " ": Failed
-      %% @arc band above "No states":
       Approval --> Failed`);
     assert.deepEqual(bands, [
       { side: "above", title: "Wait / recovery", states: ["Approval", "Retry"] },
       { side: "below", title: 'The "end"', states: ["Failed"] },
     ]);
+    assert.deepEqual(unreadBands, []);
+  });
+
+  it("keeps the band comments it can't read, to warn about", () => {
+    const wrong = [
+      'band beside "Nowhere": Failed',
+      'band above Waiting: Failed',
+      'band above "No colon" Failed',
+      'band above "No states":',
+      'band above "No states": , ,',
+      'band above " ": Failed',
+      'band above "": Failed',
+      'band above: Failed',
+      'band: Failed',
+      "band",
+    ];
+    const { bands, unreadBands } = extractArcAnnotations(["stateDiagram-v2", ...wrong.map((w) => `  %% @arc ${w}`), "  A --> Failed"].join("\n"));
+    assert.deepEqual(bands, []);
+    assert.deepEqual(unreadBands, wrong);
   });
 });

@@ -145,8 +145,9 @@ export const planBands = (
     levels.set(e.index, level);
     heights[e.side][level] = Math.max(heights[e.side][level] ?? 0, e.labelled ? LABELLED_TRACK : BARE_TRACK);
   }
+  // A label sits over its line, so above the main row a track's height is the room beyond it.
   const depthOf = (side: "above" | "below", level: number): number =>
-    CHANNEL_CLEAR + heights[side].slice(1, level + 1).reduce((a, b) => a + b, 0);
+    CHANNEL_CLEAR + (side === "above" ? heights.above.slice(0, level) : heights.below.slice(1, level + 1)).reduce((a, b) => a + b, 0);
   const channel = (side: "above" | "below"): number =>
     heights[side].length === 0 ? CHANNEL_CLEAR : depthOf(side, heights[side].length - 1) + CHANNEL_CLEAR;
 

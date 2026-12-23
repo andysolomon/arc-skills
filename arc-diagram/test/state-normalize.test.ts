@@ -273,7 +273,7 @@ describe("state diagram normalizer", () => {
   it("leaves out of a band what it can't hold, with a warning for each", async () => {
     const model = await normalize(`stateDiagram-v2
       direction LR
-      %% @arc band above "Waiting": Held, Nobody, Busy, Working
+      %% @arc band above "Waiting": Held, Nobody, Busy, Working, [*]
       %% @arc band below "Over": Held, Failed
       %% @arc band below "Empty": Nobody
       Draft --> Held
@@ -287,6 +287,7 @@ describe("state diagram normalizer", () => {
       'left "Nobody" out of band "Waiting": it is not a state of the diagram',
       'left "Busy" out of band "Waiting": it is a composite state',
       'left "Working" out of band "Waiting": it is inside composite state "Busy"',
+      'left "[*]" out of band "Waiting": it is a marker, which goes in a band only when the states it joins all do',
       'left "Held" out of band "Over": it is already in another band',
       'left "Nobody" out of band "Empty": it is not a state of the diagram',
     ]);
@@ -296,6 +297,9 @@ describe("state diagram normalizer", () => {
     const down = await normalize('stateDiagram-v2\n  %% @arc band above "Waiting": A\n  A --> B');
     assert.equal(down.bands, undefined);
     assert.deepEqual(down.warnings, ['bands need "direction LR" or "direction RL", so none are drawn']);
+    const mistyped = await normalize('stateDiagram-v2\n  direction LR\n  %% @arc band abvoe "Waiting": A\n  A --> B');
+    assert.equal(mistyped.bands, undefined);
+    assert.deepEqual(mistyped.warnings, ['can\'t read "band abvoe "Waiting": A"; write it as: band above "Title": State, State']);
     const into = await normalize('stateDiagram-v2\n  direction LR\n  %% @arc band above "Waiting": A\n  A --> B\n  state C {\n    B --> D\n  }');
     assert.equal(into.bands, undefined);
     assert.deepEqual(into.warnings, ['no bands are drawn, because "A --> B" goes into or out of a composite state; end it on the composite']);

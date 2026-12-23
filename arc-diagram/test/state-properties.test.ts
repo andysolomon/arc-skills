@@ -975,6 +975,26 @@ describe("state diagram layout, by example", () => {
     }
   });
 
+  it("writes a label over its own line where lines run side by side above the main row", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Waiting": Held
+      %% @arc band below "Closed": Void
+      Draft --> Review
+      Review --> Approved
+      Approved --> Published
+      Published --> Held
+      Published --> Void
+      Draft --> Held
+      Draft --> Published : fast track
+      Approved --> Draft : start over`);
+    for (const e of l.edges.filter((k) => k.label !== undefined)) {
+      const middle = e.label!.x + e.label!.width / 2;
+      const along = segmentsOf(e).filter((s) => isHorizontal(s) && Math.min(s.a.x, s.b.x) < middle && middle < Math.max(s.a.x, s.b.x));
+      assert.ok(along.some((s) => s.a.y >= e.label!.y + e.label!.height), e.label!.text);
+    }
+  });
+
   it("makes room between columns for the labels of a chart with bands, whichever way it runs", async () => {
     const right = `
       direction LR
