@@ -11,7 +11,7 @@ export const escapeXmlText = (value: string): string =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 
-const sanitizeXmlComment = (value: string): string => value.replaceAll("--", "-\\-");
+const sanitizeXmlComment = (value: string): string => value.replace(/-(?=-)/g, "-\\");
 
 const stripEffectUiMarkers = (html: string): string =>
   html.replace(/<!--\[\/[^>]+-->/g, "").replace(/<!--\]\/[^>]+-->/g, "").trim();
