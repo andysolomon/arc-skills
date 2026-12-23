@@ -1239,7 +1239,7 @@ const placeLayout = (
   if (dividers === undefined) return Effect.fail(engineFailure("the layout could not set a composite state's regions apart"));
   const { titled: clusters, crowded } = placeTitles(untitled, routed);
   const bands = withTitles(unplacedBands, routed);
-  const placed = placeEdgeLabels(routed, nodes, [...clusters, ...bands], dividers);
+  const placed = placeEdgeLabels(routed, nodes, [...clusters, ...bands], dividers, bands.length > 0 ? ROOM_UNDER : 0);
   const short = new Map([...crowded].map(([c, by]) => [c.cluster.id, by]));
   if (placed.unplaced !== undefined) return Effect.succeed({ crowded: short, cramped: placed.unplaced });
   const edges = placed.edges.map((e) => (backward.has(e.edge.index) ? { ...e, back: true as const } : e));
@@ -1710,6 +1710,9 @@ const LABEL_GAP = 2;
 /** Room around a label that no line may enter, so that its backing hides none of the stroke. */
 const LINE_CLEAR = 1.5;
 
+/** Room to leave between a label and another line under it, enough for that line's own label. */
+const ROOM_UNDER = EDGE_LABEL.height + 2 * LABEL_GAP;
+
 /** Space kept between an edge label's backing and a subgraph's border. */
 const BORDER_CLEAR = 2;
 
@@ -1770,18 +1773,19 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
 /**
  * Places each edge label beside its own line, LABEL_GAP away, never on it: next to its
  * longest segment first, as near that segment's middle as it fits (its own middle stays on the
- * segment), to the right of a vertical
- * run or above a horizontal one before the other side. A spot must keep off every node,
- * subgraph title, label already placed and line. One that also hides no part of a line or a
- * subgraph's border comes first, then one that hides no border. The lines between a composite state's regions count as lines too. A label
- * left without a good spot by the ones before it is placed first on another try. Names the first
- * edge whose label has no spot at all, if any.
+ * segment), to the right of a vertical run or above a horizontal one before the other side. A
+ * spot must keep off every node, subgraph title, label already placed and line. One that also
+ * hides no part of a line or a subgraph's border comes first, best of all with no other line in
+ * the `roomUnder` it, then one that hides no border. The lines between a composite state's
+ * regions count as lines too. A label left without a good spot by the ones before it is placed
+ * first on another try. Names the first edge whose label has no spot at all, if any.
  */
 const placeEdgeLabels = (
   edges: ReadonlyArray<PositionedFlowEdge>,
   nodes: ReadonlyArray<PositionedFlowNode>,
   clusters: ReadonlyArray<Titled>,
   dividers: ReadonlyArray<RegionDivider>,
+  roomUnder: number,
 ): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number; readonly squeezed?: number } => {
   const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
   const isLoop = (e: PositionedFlowEdge): boolean => e.edge.from === e.edge.to;
@@ -1810,6 +1814,14 @@ const placeEdgeLabels = (
   const hidesNoLine = (r: Rect): boolean => {
     const clear = grown(r, LINE_CLEAR);
     return !corners.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, clear));
+  };
+
+  // Just over another line, a label reads as that line's.
+  const overAnother = (e: PositionedFlowEdge, r: Rect): boolean => {
+    const under = { ...r, y: r.y + r.height, height: roomUnder };
+    return edges.some(
+      (o) => o !== e && o.points.slice(1).some((b, i) => horizontal(o.points[i]!, b) && crossesRect(o.points[i]!, b, under)),
+    );
   };
 
   const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
@@ -1856,7 +1868,8 @@ const placeEdgeLabels = (
     let squeezed: number | undefined;
     for (const e of order) {
       const placed = [...spots.values()];
-      let spot = spotFor(e, (r) => offBorders(r) && hidesNoLine(r) && fits(r, placed));
+      const good = (r: Rect): boolean => offBorders(r) && hidesNoLine(r) && fits(r, placed);
+      let spot = spotFor(e, (r) => good(r) && !overAnother(e, r)) ?? spotFor(e, good);
       if (spot === undefined) {
         squeezed ??= e.edge.index;
         spot = spotFor(e, (r) => offBorders(r) && fits(r, placed)) ?? spotFor(e, (r) => fits(r, placed));

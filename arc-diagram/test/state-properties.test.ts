@@ -995,6 +995,20 @@ describe("state diagram layout, by example", () => {
     }
   });
 
+  it("keeps a label of a chart with bands from reading as the label of a line under it", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Paused": Held, Lost
+      Work --> Held
+      Held --> Work : assign owner
+      Work --> Lost : no reply`);
+    const over = (id: string) => l.edges.find((e) => e.edge.to === id && e.label !== undefined)!;
+    const [assign, reply] = [over("Work").label!, over("Lost").label!];
+    const line = segmentsOf(over("Lost")).filter(isHorizontal).at(-1)!.a.y;
+    assert.ok(reply.y + reply.height <= line, "over its own line");
+    assert.ok(assign.y + assign.height <= reply.y, "clear of the other line's label");
+  });
+
   it("makes room between columns for the labels of a chart with bands, whichever way it runs", async () => {
     const right = `
       direction LR

@@ -150,7 +150,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
     const body = match[1]?.trim();
     if (body === undefined || body === "") continue;
 
-    if (/^band(?![\w-])/i.test(body)) {
+    if (/^bands?(?![a-z0-9])/i.test(body)) {
       const [, side, inDoubles, inSingles, list] = /^band\s+(above|below)\s+(?:"([^"]+)"|'([^']+)')\s*:\s*(.+)$/i.exec(body) ?? [];
       const title = (inDoubles ?? inSingles ?? "").trim();
       const states = [...new Set(parseIdList(list ?? ""))];

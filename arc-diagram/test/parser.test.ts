@@ -86,6 +86,8 @@ describe("mermaid parser & @arc annotations", () => {
       'band above: Failed',
       'band: Failed',
       "band",
+      'bands above "Plural": Failed',
+      'band-above "Hyphen": Failed',
     ];
     const { bands, unreadBands } = extractArcAnnotations(["stateDiagram-v2", ...wrong.map((w) => `  %% @arc ${w}`), "  A --> Failed"].join("\n"));
     assert.deepEqual(bands, []);
