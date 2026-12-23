@@ -1,14 +1,15 @@
 {
   "kind": "command",
-  "promise": "Every state, marker, note, composite state, composite title, transition, label and legend item in a curated state diagram is drawn inside the canvas.",
+  "promise": "Every state, marker, note, composite state, band, title, transition, label and legend item in a curated state diagram is drawn inside the canvas.",
   "harm": "Part of a diagram is cut off in the SVG, PNG and HTML files people share, such as a note at the edge or a transition that loops around the outside.",
   "run": [
     "../nothing-off-canvas/check.ts",
     "test/state-properties.test.ts",
     "draws nothing off the canvas",
-    "0"
+    "0",
+    "2"
   ],
-  "bounds": "Testing, not proof: 1,000 state diagrams generated from a fixed seed. Each has one to ten states, forks, joins or choices with their markers, up to three composite states with parallel regions and one composite inside each, up to fourteen transitions (to composites, to themselves, cycles and parallel ones too), up to three notes, a chain through every state outside the composites in a third of them, which makes about one in twenty long enough to fold into rows, long unbroken words, CJK and Cyrillic text, in all four directions, run through the real Mermaid parser, normalizer and layout.",
+  "bounds": "Testing, not proof: 1,000 state diagrams generated from a fixed seed. Each has one to ten states, forks, joins or choices with their markers, up to three composite states with parallel regions and one composite inside each, up to fourteen transitions (to composites, to themselves, cycles and parallel ones too), up to three notes, a chain through every state outside the composites in a third of them, which makes about one in twenty long enough to fold into rows, long unbroken words, CJK and Cyrillic text, in all four directions, run through the real Mermaid parser, normalizer and layout. Then 1,000 more that run left to right or right to left with one to three bands, the first state always in one.",
   "assumptions": [
     "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
     "Line widths and arrowheads reach a few pixels past an edge's points. The 48px margin is there for them.",
@@ -16,10 +17,10 @@
     "Text is as wide as estimateTextWidth says. Real fonts can be a little wider or narrower."
   ],
   "notCovered": [
-    "State diagrams the layout declines, which are drawn by plain Mermaid: under 1% of the generated ones. They are skipped, and replaced until 1,000 have been laid out.",
+    "State diagrams the layout declines, which are drawn by plain Mermaid: under 1% of the generated ones. They are skipped, and replaced until 1,000 of each kind have been laid out.",
     "State diagrams the normalizer hands to plain Mermaid, such as those with their own styles or deeper nesting.",
     "Whether things overlap inside the canvas. Other properties in the same test file check that.",
-    "The drawio page size, and state diagrams of more than ten states."
+    "The drawio page size, state diagrams of more than ten states, and diagrams drawn again without the bands the layout had no room for."
   ],
   "map": [
     {
@@ -90,6 +91,13 @@
       "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
       "find": "    ...nodes,\n    ...clusters,\n    ...edges",
       "replace": "    ...nodes,\n    ...edges",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not sized for bands",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...bands,\n  ];",
+      "replace": "  ];",
       "fails": "run"
     }
   ],

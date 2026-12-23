@@ -71,6 +71,7 @@ const cases: ReadonlyArray<{
   { name: "flowchart-curated-arc-auto", source: FLOWCHART, options: { theme: "arc", mode: "auto" } },
   { name: "ingest-cobalt-light-dots", source: example("ingest-pipeline"), options: { theme: "cobalt", mode: "light", dots: true } },
   { name: "order-states-amber-dark", source: example("order-states"), options: { theme: "amber", mode: "dark" } },
+  { name: "ticket-states-cobalt-light", source: example("ticket-states"), options: { theme: "cobalt", mode: "light" } },
   { name: "states-curated-arc-auto", source: STATES, options: { theme: "arc", mode: "auto" } },
 ];
 

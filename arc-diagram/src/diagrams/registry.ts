@@ -133,9 +133,15 @@ const flowRenderer = (
         eyebrow: req.eyebrow,
         forced: req.forced,
       });
-      const layout = yield* layoutFlowchart(model, {
-        showLegend: req.showLegend ?? req.prepared.annotations.legend,
-      });
+      const warnings = [...model.warnings];
+      const options = { showLegend: req.showLegend ?? req.prepared.annotations.legend };
+      const layout = yield* layoutFlowchart(model, options).pipe(
+        Effect.catch((cause) => {
+          if (model.bands === undefined) return Effect.fail(cause);
+          warnings.push(`drew the diagram without its bands: ${cause.reason}`);
+          return layoutFlowchart({ ...model, bands: undefined }, options);
+        }),
+      );
       const view = flowchartCuratedView({
         model,
         layout,
@@ -172,7 +178,7 @@ const flowRenderer = (
         svg,
         mxFileXml,
         html,
-        warnings: model.warnings,
+        warnings,
       };
     }),
 });

@@ -93,6 +93,14 @@ export interface FlowRegion {
   readonly cluster: string;
 }
 
+/** A shaded strip across a state diagram that sets some of its states apart from the main row. */
+export interface FlowBand {
+  readonly title: string;
+  readonly side: "above" | "below";
+  /** Ids of its states, and of the notes and markers that go with them. */
+  readonly nodes: ReadonlyArray<string>;
+}
+
 export interface FlowchartModel {
   /** What the source is. A state diagram's subgraphs are its composite states. */
   readonly kind: "flowchart" | "state";
@@ -105,6 +113,8 @@ export interface FlowchartModel {
   /** Parents before children. */
   readonly clusters: ReadonlyArray<FlowCluster>;
   readonly regions?: ReadonlyArray<FlowRegion> | undefined;
+  /** Top to bottom on each side of the main row. */
+  readonly bands?: ReadonlyArray<FlowBand> | undefined;
   /** Things the renderer dropped, such as styles under `--engine curated` or extra focal accents. */
   readonly warnings: ReadonlyArray<string>;
 }

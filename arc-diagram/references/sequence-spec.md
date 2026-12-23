@@ -42,7 +42,6 @@ Command line flags (`--theme`, `--mode`, `--title`, `--eyebrow`, `--dots`, `--no
 
 ## Layout and accent limits
 
-- Keep at most two focal actors and two focal messages per diagram.
 - When no `%% @arc focal-message` comment is present, the normalizer highlights at most one primary success return (`200`, `201`, `OK`, or `SUCCESS`) outside an `else` branch.
 - Keep sequence diagrams to at most five or six lifelines and twelve messages. Split larger flows into an overview diagram and a detail diagram.
 

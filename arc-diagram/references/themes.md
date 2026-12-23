@@ -26,20 +26,17 @@ Each actor role maps to a fill, stroke, and default badge from the active theme 
 | `optional` | `ink @ 0.02` | `ink @ 0.26` dashed `4,3` | `ASY` |
 | `security` | `accent @ 0.05` | `accent @ 0.55` dashed `4,4` | `AUTH` |
 
-Use `focal` on at most two actors in one diagram.
-
 ## Color modes
 
 | Flag | Behavior |
 |---|---|
-| `--mode light` | Writes concrete light colors on every SVG element, HTML page, drawio.svg, and PNG. |
-| `--mode dark` | Writes concrete dark colors on every SVG element, HTML page, drawio.svg, and PNG. |
+| `--mode light` or `dark` | Writes that mode's concrete colors on every SVG element, HTML page, drawio.svg, and PNG. |
 | `--mode auto` | Writes concrete light colors as static fallbacks and adds a `@media (prefers-color-scheme: dark)` style block inside SVG and HTML so browsers switch to the dark palette automatically. |
 | `--mode both` | Writes both `<name>-light.*` and `<name>-dark.*` files in one run for GitHub `<picture>` embeds or dual slide decks. |
 
 ## Contrast contract
 
-Every text token (`ink`, `muted`, `soft`, `accent`, `link`, and `ink` composited over `accentTint`) must reach a 4.5:1 contrast ratio against `paper` in both `light` and `dark` polarity, and so must `muted` on the tint behind a flowchart's start and end shapes. Run `npm run check:contrast` after editing any palette value.
+Every text token (`ink`, `muted`, `soft`, `accent`, `link`, and `ink` composited over `accentTint`) must reach a 4.5:1 contrast ratio against `paper` in both `light` and `dark` polarity, and so must `muted` on the tint behind a flowchart's start and end shapes.
 
 ## Typography
 

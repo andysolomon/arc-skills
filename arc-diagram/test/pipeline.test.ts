@@ -164,6 +164,31 @@ describe("end-to-end rendering pipeline", () => {
     assert.match(out.svg, /Goes back/);
   });
 
+  it("draws the bands of a state diagram, and exports each to draw.io with its states in it", async () => {
+    const source = readFileSync(join(rootDir, "examples", "ticket-states.mmd"), "utf8");
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg", "drawio.svg"] }));
+    assert.equal(out.engine, "curated-state");
+    assert.deepEqual(out.warnings, []);
+    assert.deepEqual([...out.svg.matchAll(/data-band-title.*?<text[^>]*>([^<]*)</gs)].map((m) => m[1]), ["WAITING ON OTHERS", "CLOSED"]);
+    const cells = drawioCells(decodeXml(out.drawioSvg!.match(/content="([^"]*)"/)![1]!));
+    assert.deepEqual(["NeedsInfo", "Escalated", "Closed", "Resolved"].map((id) => cells.get(`n-${id}`)!.parent), ["b-0", "b-0", "b-1", "1"]);
+  });
+
+  it("draws a state diagram without its bands when they leave a label no room, and says so", async () => {
+    const source = `stateDiagram-v2
+      direction LR
+      %% @arc band above "Waiting": OnHold
+      Active --> Scheduled
+      Scheduled --> Done : reopen
+      OnHold --> Done : reopen
+      Scheduled --> Retry : ok
+      Done --> Scheduled`;
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    assert.equal(out.engine, "curated-state");
+    assert.deepEqual(out.warnings, ["drew the diagram without its bands: the label of edge 1 has no room beside its line"]);
+    assert.doesNotMatch(out.svg, /data-band/);
+  });
+
   it("supports --mode auto on curated state diagrams", async () => {
     const source = `stateDiagram-v2
       [*] --> Idle

@@ -231,4 +231,77 @@ describe("state diagram normalizer", () => {
     assert.equal(model.direction, "LR");
     assert.equal(model.clusters.length, 1);
   });
+
+  /** Each band as its title and what it holds, with markers by their shape and notes by their text. */
+  const bandsOf = (model: FlowchartModel) =>
+    (model.bands ?? []).map((b) => [
+      b.title,
+      b.nodes.map((id) => node(model, id)).map((n) => (n.shape === "start" || n.shape === "end" ? n.shape : n.shape === "note" ? n.label : n.id)),
+    ]);
+
+  it("puts the states a band names in it, with their notes and the markers only they join", async () => {
+    const model = await normalize(`stateDiagram-v2
+      direction LR
+      %% @arc band above "Waiting": Held, Asked
+      %% @arc band below "Over": Failed
+      [*] --> Draft
+      Draft --> Held
+      Held --> Draft
+      Draft --> Asked
+      Asked --> Failed
+      Failed --> [*]
+      note right of Held : For a day
+      note left of Draft : Not in a band`);
+    assert.deepEqual(bandsOf(model), [["Waiting", ["Held", "Asked", "For a day"]], ["Over", ["Failed", "end"]]]);
+    assert.deepEqual(model.bands!.map((b) => b.side), ["above", "below"]);
+    assert.deepEqual(model.warnings, []);
+  });
+
+  it("keeps a marker that joins the main row or two bands out of them", async () => {
+    const model = await normalize(`stateDiagram-v2
+      direction RL
+      %% @arc band above "Waiting": Held
+      %% @arc band below "Over": Failed
+      [*] --> Held
+      [*] --> Draft
+      Draft --> Failed
+      Held --> [*]
+      Failed --> [*]`);
+    assert.deepEqual(bandsOf(model), [["Waiting", ["Held"]], ["Over", ["Failed"]]]);
+  });
+
+  it("leaves out of a band what it can't hold, with a warning for each", async () => {
+    const model = await normalize(`stateDiagram-v2
+      direction LR
+      %% @arc band above "Waiting": Held, Nobody, Busy, Working, [*]
+      %% @arc band below "Over": Held, Failed
+      %% @arc band below "Empty": Nobody
+      Draft --> Held
+      Held --> Busy
+      Busy --> Failed
+      state Busy {
+        Working --> Checking
+      }`);
+    assert.deepEqual(bandsOf(model), [["Waiting", ["Held"]], ["Over", ["Failed"]]]);
+    assert.deepEqual(model.warnings, [
+      'left "Nobody" out of band "Waiting": it is not a state of the diagram',
+      'left "Busy" out of band "Waiting": it is a composite state',
+      'left "Working" out of band "Waiting": it is inside composite state "Busy"',
+      'left "[*]" out of band "Waiting": it is a marker, which goes in a band only when the states it joins all do',
+      'left "Held" out of band "Over": it is already in another band',
+      'left "Nobody" out of band "Empty": it is not a state of the diagram',
+    ]);
+  });
+
+  it("draws no bands where it can't, and says why", async () => {
+    const down = await normalize('stateDiagram-v2\n  %% @arc band above "Waiting": A\n  A --> B');
+    assert.equal(down.bands, undefined);
+    assert.deepEqual(down.warnings, ['bands need "direction LR" or "direction RL", so none are drawn']);
+    const mistyped = await normalize('stateDiagram-v2\n  direction LR\n  %% @arc band abvoe "Waiting": A\n  A --> B');
+    assert.equal(mistyped.bands, undefined);
+    assert.deepEqual(mistyped.warnings, ['can\'t read "band abvoe "Waiting": A"; write it as: band above "Title": State, State']);
+    const into = await normalize('stateDiagram-v2\n  direction LR\n  %% @arc band above "Waiting": A\n  A --> B\n  state C {\n    B --> D\n  }');
+    assert.equal(into.bands, undefined);
+    assert.deepEqual(into.warnings, ['no bands are drawn, because "A --> B" goes into or out of a composite state; end it on the composite']);
+  });
 });

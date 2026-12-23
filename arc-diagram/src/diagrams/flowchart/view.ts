@@ -3,6 +3,7 @@ import { actorTreatment, rgba, terminalTreatment, type ActorRole, type ResolvedT
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import {
   ARROWHEAD,
+  CLUSTER_TITLE,
   EDGE_LABEL,
   NODE_LABEL,
   NODE_SUB,
@@ -16,6 +17,7 @@ import {
   type FlowLegendItem,
   type FlowchartLayout,
   type Point,
+  type PositionedFlowBand,
   type PositionedFlowCluster,
   type PositionedFlowEdge,
   type PositionedFlowNode,
@@ -214,13 +216,17 @@ export const roundedPath = (points: ReadonlyArray<Point>): string => {
   return parts.join(" ");
 };
 
+/** How a group that no edge ends on is outlined: a flowchart's subgraph, or a band. */
+export const groupStroke = (theme: ResolvedTheme): string => rgba(theme.tokens.inkRgb, 0.16);
+export const GROUP_RADIUS = 8;
+
 /** The stroke of a subgraph's frame. A composite state's is as strong as a line, for edges end on it. */
 export const clusterStroke = (model: FlowchartModel, theme: ResolvedTheme): string =>
-  model.kind === "state" ? theme.tokens.muted : rgba(theme.tokens.inkRgb, 0.16);
+  model.kind === "state" ? theme.tokens.muted : groupStroke(theme);
 
 /** Corner radius of a subgraph's frame. A composite state's matches the other states'. */
 export const clusterRadius = (model: FlowchartModel): number =>
-  model.kind === "state" ? shapeCornerRadius("round", 0, 0) : 8;
+  model.kind === "state" ? shapeCornerRadius("round", 0, 0) : GROUP_RADIUS;
 
 const renderCluster = <M>(h: Html.H<M>, c: PositionedFlowCluster, model: FlowchartModel, theme: ResolvedTheme) => {
   const t = theme.tokens;
@@ -262,6 +268,36 @@ const renderClusterTitle = <M>(h: Html.H<M>, c: PositionedFlowCluster, model: Fl
   );
 };
 
+const renderBand = <M>(h: Html.H<M>, b: PositionedFlowBand, theme: ResolvedTheme) =>
+  h.rect.attrs({
+    class: "arc-cluster-frame",
+    "data-band": b.band.title,
+    x: String(b.x),
+    y: String(b.y),
+    width: String(b.width),
+    height: String(b.height),
+    rx: String(GROUP_RADIUS),
+    fill: rgba(theme.tokens.inkRgb, CLUSTER_ALPHA(theme)),
+    stroke: groupStroke(theme),
+    "stroke-width": "1",
+  });
+
+const renderBandTitle = <M>(h: Html.H<M>, b: PositionedFlowBand, theme: ResolvedTheme) =>
+  h.g.attrs({ "data-band-title": b.band.title }).children(
+    ...backing(h, { ...b.titleBox, x: b.titleBox.x - 4, width: b.titleBox.width + 8 }, 1, theme),
+    h.svgText
+      .attrs({
+        class: "arc-cluster-title",
+        x: String(b.titleBox.x),
+        y: String(b.titleBox.y + 11),
+        fill: theme.tokens.soft,
+        "font-size": String(CLUSTER_TITLE.size),
+        "font-family": theme.fonts.mono,
+        "letter-spacing": `${CLUSTER_TITLE.spacing}em`,
+      })
+      .children(b.titleText),
+  );
+
 const renderDivider = <M>(h: Html.H<M>, d: RegionDivider, theme: ResolvedTheme) =>
   h.line.attrs({
     class: "arc-region-divider",
@@ -297,7 +333,7 @@ const clusterDepthAt = (layout: FlowchartLayout, r: Rect): number => {
   const cy = r.y + r.height / 2;
   return Math.min(
     2,
-    layout.clusters.filter((c) => cx >= c.x && cx <= c.x + c.width && cy >= c.y && cy <= c.y + c.height).length,
+    [...layout.clusters, ...(layout.bands ?? [])].filter((c) => cx >= c.x && cx <= c.x + c.width && cy >= c.y && cy <= c.y + c.height).length,
   );
 };
 
@@ -613,10 +649,12 @@ export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps
       h.defs(...(dots ? [renderDotPatternDef(h, theme)] : []), ...renderMarkers(h, theme)),
       h.rect.attrs({ class: "arc-bg", width: String(layout.width), height: String(layout.height), fill: t.paper }),
       ...(dots ? [renderDotOverlay(h, layout.width, layout.height)] : []),
+      ...(layout.bands ?? []).map((b) => renderBand(h, b, theme)),
       ...layout.clusters.map((c) => renderCluster(h, c, model, theme)),
       ...(layout.dividers ?? []).map((d) => renderDivider(h, d, theme)),
       ...visible.map((e) => renderEdge(h, e, theme)),
       ...visible.filter((e) => e.label !== undefined).map((e) => renderEdgeLabel(h, e, layout, theme)),
+      ...(layout.bands ?? []).map((b) => renderBandTitle(h, b, theme)),
       ...layout.clusters.map((c) => renderClusterTitle(h, c, model, theme)),
       ...layout.nodes.map((n) => renderNode(h, n, theme)),
       ...(layout.legend !== undefined

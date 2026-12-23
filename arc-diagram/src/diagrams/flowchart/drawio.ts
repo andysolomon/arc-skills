@@ -1,6 +1,7 @@
 import { solidOver as solid } from "../../contrast.ts";
 import { rgba, type ResolvedTheme } from "../../themes.ts";
 import {
+  CLUSTER_TITLE,
   EDGE_LABEL,
   NODE_LABEL,
   NODE_SUB,
@@ -11,7 +12,6 @@ import {
   shapeCornerRadius,
   type FlowchartLayout,
   type Point,
-  type PositionedFlowCluster,
   type PositionedFlowEdge,
   type PositionedFlowNode,
   type Rect,
@@ -20,11 +20,13 @@ import type { FlowHead, FlowchartModel } from "./model.ts";
 import { escapeXml, midpoint, MONO, mxFile, mxPoint, num, SANS } from "../shared/drawio.ts";
 import {
   CLUSTER_ALPHA,
+  GROUP_RADIUS,
   clusterRadius,
   clusterStroke,
   edgeTone,
   edgeDash,
   edgeWidth,
+  groupStroke,
   lookOf,
   toneColor,
   treatmentFor,
@@ -99,7 +101,8 @@ const ARROWS: Record<FlowHead, readonly [arrow: string, fill: 0 | 1]> = {
  * Generates an editable draw.io `<mxfile>` of a laid-out flowchart: a shape per node, a
  * container per subgraph holding its members, and a connector per visible edge, attached to
  * its nodes where the drawing attaches it. Moving a node in draw.io takes its edges along.
- * A state diagram's composite states are containers too, and edges attach to them as well.
+ * A state diagram's bands are containers too, and so are its composite states, which edges
+ * attach to as well.
  */
 export const buildFlowchartMxFile = (
   model: FlowchartModel,
@@ -116,14 +119,31 @@ export const buildFlowchartMxFile = (
   const nodeId = (id: string) => `n-${escapeXml(id)}`;
   const clusterId = (id: string) => `c-${escapeXml(id)}`;
 
+  const bandOf = new Map((layout.bands ?? []).flatMap((b, i) => b.band.nodes.map((id) => [id, { cell: `b-${i}`, box: b }] as const)));
+  const containerOf = (n: PositionedFlowNode) => (n.node.cluster !== undefined ? holderOf(n.node.cluster) : bandOf.get(n.node.id));
+  const holderOf = (cluster: string) => ({ cell: clusterId(cluster), box: clusterById.get(cluster)! });
+
   /** draw.io places a container's members relative to its corner. */
-  const placed = (r: { x: number; y: number; width: number; height: number }, parent: string | undefined) => {
-    const p: PositionedFlowCluster | undefined = parent !== undefined ? clusterById.get(parent) : undefined;
+  const placed = (r: Rect, holder: { readonly cell: string; readonly box: Rect } | undefined) => {
+    const p = holder?.box;
     return {
-      parent: p !== undefined ? clusterId(p.cluster.id) : "1",
+      parent: holder?.cell ?? "1",
       geometry: `<mxGeometry x="${num(r.x - (p?.x ?? 0))}" y="${num(r.y - (p?.y ?? 0))}" width="${num(r.width)}" height="${num(r.height)}" as="geometry"/>`,
     };
   };
+
+  for (const [i, b] of (layout.bands ?? []).entries()) {
+    const fill = solid(rgba(t.inkRgb, CLUSTER_ALPHA(theme)), t.paper);
+    const style =
+      `rounded=1;absoluteArcSize=1;arcSize=${2 * GROUP_RADIUS};html=1;container=1;collapsible=0;recursiveResize=0;` +
+      `align=left;verticalAlign=top;spacing=0;spacingLeft=${num(b.titleBox.x - b.x)};spacingTop=${num(b.titleBox.y - b.y)};` +
+      `fillColor=${fill};strokeColor=${solid(groupStroke(theme), t.paper)};fontColor=${solid(t.soft, fill)};` +
+      `fontSize=${CLUSTER_TITLE.size};fontFamily=${MONO};`;
+    const at = placed(b, undefined);
+    cells.push(
+      `<mxCell id="b-${i}" value="${escapeXml(escapeXml(b.titleText))}" style="${style}" vertex="1" parent="${at.parent}">${at.geometry}</mxCell>`,
+    );
+  }
 
   // Outermost first, so a container always comes before what it holds.
   const tint = new Map<string, string>();
@@ -136,7 +156,7 @@ export const buildFlowchartMxFile = (
       `align=left;verticalAlign=top;spacing=0;spacingLeft=${num(c.titleBox.x - c.x)};spacingTop=${num(c.titleBox.y - c.y)};` +
       `fillColor=${fill};strokeColor=${solid(clusterStroke(model, theme), under)};fontColor=${solid(state ? t.ink : t.soft, fill)};` +
       `fontSize=${titleType.size};fontFamily=${state ? `${SANS};fontStyle=1` : MONO};`;
-    const at = placed(c, c.cluster.parent);
+    const at = placed(c, c.cluster.parent !== undefined ? holderOf(c.cluster.parent) : undefined);
     cells.push(
       `<mxCell id="${clusterId(c.cluster.id)}" value="${escapeXml(escapeXml(c.titleText))}" style="${style}" vertex="1" parent="${at.parent}">${at.geometry}</mxCell>`,
     );
@@ -155,7 +175,7 @@ export const buildFlowchartMxFile = (
   for (const n of layout.nodes) {
     const mark = markStyle(n, theme);
     if (mark !== undefined) {
-      const at = placed(n, n.node.cluster);
+      const at = placed(n, containerOf(n));
       cells.push(
         `<mxCell id="${nodeId(n.node.id)}" value="${escapeXml(n.labelLines.map(escapeXml).join("<br>"))}" style="${shapeStyle(n)}${mark}" vertex="1" parent="${at.parent}">${at.geometry}</mxCell>`,
       );
@@ -169,7 +189,7 @@ export const buildFlowchartMxFile = (
       `strokeWidth=${n.node.role === "focal" ? "1.4" : "1"};` +
       (look.strokeDasharray !== undefined ? `dashed=1;dashPattern=${look.strokeDasharray.replaceAll(",", " ")};` : "") +
       `fontColor=${solid(t.ink, t.paper)};fontSize=${NODE_LABEL.size};fontFamily=${SANS};`;
-    const at = placed(n, n.node.cluster);
+    const at = placed(n, containerOf(n));
     const value = escapeXml(nodeHtml(n, theme, solid(look.tagFill, t.paper)));
     const id = nodeId(n.node.id);
     const { link, tooltip } = n.node;

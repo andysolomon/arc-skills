@@ -3,7 +3,9 @@ import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
 import {
   MAX_CURATED_NODES,
+  type FlowBand,
   type FlowCluster,
+  type FlowDirection,
   type FlowEdge,
   type FlowNode,
   type FlowRegion,
@@ -61,6 +63,69 @@ const unsupported = (reason: string) =>
 const given = (text: string | undefined): string | undefined => {
   const trimmed = text?.trim() ?? "";
   return trimmed.length > 0 ? trimmed : undefined;
+};
+
+interface BandedChart {
+  readonly direction: FlowDirection;
+  readonly nodes: ReadonlyArray<FlowNode>;
+  readonly edges: ReadonlyArray<FlowEdge>;
+  readonly clusters: ReadonlyArray<FlowCluster>;
+}
+
+/**
+ * The bands the `band` comments ask for, with the names they can't hold left out and warned
+ * about. A marker joined only to states of one band goes in it, and so does a state's note.
+ */
+const bandsFrom = (annotations: ArcAnnotations, chart: BandedChart, warnings: Array<string>): ReadonlyArray<FlowBand> => {
+  for (const written of annotations.unreadBands) {
+    warnings.push(`can't read "${written}"; write it as: band above "Title": State, State`);
+  }
+  if (annotations.bands.length === 0) return [];
+  if (chart.direction === "TB" || chart.direction === "BT") {
+    warnings.push(`bands need "direction LR" or "direction RL", so none are drawn`);
+    return [];
+  }
+  const nodeById = new Map(chart.nodes.map((n) => [n.id, n]));
+  const parents = new Map(chart.clusters.map((c) => [c.id, c.parent]));
+  const outermost = (id: string): string | undefined => {
+    const up = nodeById.get(id)?.cluster ?? parents.get(id);
+    return up === undefined ? undefined : (outermost(up) ?? up);
+  };
+  const intoComposite = chart.edges.find((e) => outermost(e.from) !== outermost(e.to));
+  if (intoComposite !== undefined) {
+    warnings.push(
+      `no bands are drawn, because "${intoComposite.from} --> ${intoComposite.to}" goes into or out of a composite state; end it on the composite`,
+    );
+    return [];
+  }
+  const bandOf = new Map<string, number>();
+  for (const [i, { title, states }] of annotations.bands.entries()) {
+    for (const id of states) {
+      const node = nodeById.get(id);
+      const problem =
+        parents.has(id) ? "is a composite state"
+        : id === "[*]" ? "is a marker, which goes in a band only when the states it joins all do"
+        : node === undefined ? "is not a state of the diagram"
+        : node.cluster !== undefined ? `is inside composite state "${node.cluster}"`
+        : bandOf.has(id) ? "is already in another band"
+        : undefined;
+      if (problem === undefined) bandOf.set(id, i);
+      else warnings.push(`left "${id}" out of band "${title}": it ${problem}`);
+    }
+  }
+  const transitions = chart.edges.filter((e) => e.note === undefined);
+  for (const marker of chart.nodes.filter((n) => (n.shape === "start" || n.shape === "end") && n.cluster === undefined)) {
+    const joined = new Set(transitions.flatMap((e) => (e.from === marker.id ? [bandOf.get(e.to)] : e.to === marker.id ? [bandOf.get(e.from)] : [])));
+    const [only] = joined;
+    if (joined.size === 1 && only !== undefined) bandOf.set(marker.id, only);
+  }
+  for (const e of chart.edges) {
+    const band = bandOf.get(e.from);
+    if (e.note !== undefined && band !== undefined) bandOf.set(e.to, band);
+  }
+  return annotations.bands
+    .map(({ title, side }, i) => ({ title, side, nodes: chart.nodes.flatMap((n) => (bandOf.get(n.id) === i ? [n.id] : [])) }))
+    .filter((b) => b.nodes.length > 0);
 };
 
 /**
@@ -264,16 +329,20 @@ export const normalizeStateModel = (
       given(raw.accDescr) ??
       `State diagram of ${count} state${count === 1 ? "" : "s"} and ${transitions.length} transition${transitions.length === 1 ? "" : "s"}.`;
 
+    const allNodes = [...drawn, ...noteNodes];
+    const bands = bandsFrom(annotations, { direction, nodes: allNodes, edges, clusters }, warnings);
+
     return {
       kind: "state",
       title,
       eyebrow: options.eyebrow ?? annotations.eyebrow ?? "State diagram · Arc Diagram",
       description,
       direction,
-      nodes: [...drawn, ...noteNodes],
+      nodes: allNodes,
       edges,
       clusters,
       ...(regions.length > 0 ? { regions } : {}),
+      ...(bands.length > 0 ? { bands } : {}),
       warnings,
     };
   });

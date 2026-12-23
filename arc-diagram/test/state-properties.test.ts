@@ -22,6 +22,7 @@ import {
   contains,
   describeRect,
   drawn,
+  framesOf,
   isHorizontal,
   isVertical,
   labelsHidingLines,
@@ -74,6 +75,7 @@ interface Diagram {
   readonly transitions: ReadonlyArray<{ readonly a: number; readonly b: number; readonly label: string | undefined }>;
   readonly notes: ReadonlyArray<{ readonly on: number; readonly side: "left" | "right"; readonly lines: ReadonlyArray<string> }>;
   readonly focal: ReadonlyArray<number>;
+  readonly bands?: ReadonlyArray<{ readonly side: "above" | "below"; readonly title: string; readonly states: ReadonlyArray<number> }>;
 }
 
 const diagram: fc.Arbitrary<Diagram> = fc
@@ -138,8 +140,31 @@ const endsOf = (d: Diagram): ReadonlyArray<{ readonly id: string; readonly place
 const placesAround = (d: Diagram, place: number): ReadonlyArray<number> =>
   place < 0 ? [] : [place, ...placesAround(d, d.places[place]!.parent)];
 
+/** Whether two places are in the same outermost composite, or both in none. */
+const together = (d: Diagram, a: number, b: number): boolean => placesAround(d, a).at(-1) === placesAround(d, b).at(-1);
+
+/** The same diagrams running across, with some of the states outside every composite put in bands. */
+const banded: fc.Arbitrary<Diagram> = fc
+  .record({
+    d: diagram,
+    dir: fc.constantFrom("LR", "RL"),
+    bands: fc.array(fc.record({ side: fc.constantFrom("above", "below"), title: text(3) }), { minLength: 1, maxLength: 3 }),
+    bandOf: fc.array(fc.constantFrom(-1, -1, -1, 0, 0, 1, 2), { minLength: 10, maxLength: 10 }),
+  })
+  .map(({ d, dir, bands, bandOf }) => {
+    const inBand = d.states.map((_, i) => (i === 0 ? 0 : bandOf[i]! < bands.length ? bandOf[i]! : -1));
+    const placed = { ...d, dir, states: d.states.map((s, i) => (inBand[i]! >= 0 ? { ...s, place: -1 } : s)) };
+    const ends = endsOf(placed);
+    return {
+      ...placed,
+      transitions: d.transitions.filter((t) => together(placed, ends[t.a]!.place, ends[t.b]!.place)),
+      bands: bands.map((b, k) => ({ ...b, states: d.states.flatMap((_, i) => (inBand[i] === k ? [i] : [])) })).filter((b) => b.states.length > 0),
+    };
+  }) as fc.Arbitrary<Diagram>;
+
 const toMermaid = (d: Diagram): string => {
   const out: Array<string> = ["stateDiagram-v2", `  direction ${d.dir}`];
+  for (const b of d.bands ?? []) out.push(`  %% @arc band ${b.side} "${b.title}": ${b.states.map((i) => `s${i}`).join(", ")}`);
   for (const i of d.focal) out.push(`  %% @arc focal-node: s${i}`);
   d.states.forEach((s, i) => {
     if (s.tag !== undefined) out.push(`  %% @arc node s${i} tag=${s.tag}`);
@@ -214,9 +239,9 @@ const render = (source: string): Promise<Rendered> => {
 };
 
 /** Runs a check on every generated diagram the layout accepts; the decline test counts the rest. */
-const always = (check: (l: FlowchartLayout, m: FlowchartModel) => void) => async () => {
+const onEach = (from: fc.Arbitrary<Diagram>) => (check: (l: FlowchartLayout, m: FlowchartModel) => void) => async () => {
   await fc.assert(
-    fc.asyncProperty(diagram, async (d) => {
+    fc.asyncProperty(from, async (d) => {
       const source = toMermaid(d);
       const { model, layout } = await render(source);
       fc.pre(layout !== undefined);
@@ -251,16 +276,19 @@ const endOf = (l: FlowchartLayout, id: string): PositionedFlowNode => {
 
 // ---------------------------------------------------------------- properties
 
-describe("state diagram layout properties (fast-check)", () => {
+/** @param hiding The most diagrams in 1,000 where a label may cover part of a line. */
+const layoutRules = (from: fc.Arbitrary<Diagram>, hiding: number) => (): void => {
+  const always = onEach(from);
+
   it("draws nothing off the canvas", always((l) => {
     const off = drawn(l).filter(({ r }) => r.x < 0 || r.y < 0 || r.x + r.width > l.width || r.y + r.height > l.height);
     assert.deepEqual(off.map(({ what, r }) => `${what} spans ${describeRect(r)} on ${l.width}x${l.height}`), []);
   }));
 
-  it("keeps states, notes, labels and composite titles from overlapping", always((l) => {
+  it("keeps states, notes, labels and titles from overlapping", always((l) => {
     const boxes: ReadonlyArray<readonly [string, Rect]> = [
       ...l.nodes.map((n) => [n.node.id, n] as const),
-      ...l.clusters.map((c) => [`title of ${c.cluster.id}`, c.titleBox] as const),
+      ...framesOf(l).map((f) => [`title of ${f.name}`, f.titleBox] as const),
       ...l.edges.flatMap((e) => (e.label !== undefined ? [[`label of ${e.edge.index}`, e.label] as const] : [])),
     ];
     const clashes = boxes.flatMap(([a, r], i) => boxes.slice(i + 1).flatMap(([b, s]) => (overlaps(r, s) ? [`${a} and ${b}`] : [])));
@@ -385,14 +413,14 @@ describe("state diagram layout properties (fast-check)", () => {
 
   // The layout widens a composite to get its title clear, and keeps the drawing it has when that
   // can't be done: the line breaks behind the title. One in about 20,000 diagrams came to that.
-  it("runs an edge behind a composite's title in at most one diagram in 1,000", async () => {
+  it("runs an edge behind a title in at most one diagram in 1,000", async () => {
     const behind: Array<string> = [];
     await fc.assert(
-      fc.asyncProperty(diagram, async (d) => {
+      fc.asyncProperty(from, async (d) => {
         const source = toMermaid(d);
         const { layout: l } = await render(source);
-        const crossed = l?.clusters.find((c) => l.edges.some((e) => segmentsOf(e).some((s) => segmentCrosses(s, c.titleBox, 0.5))));
-        if (crossed !== undefined) behind.push(`the title of ${crossed.cluster.id}\n${source}`);
+        const crossed = l && framesOf(l).find((f) => l.edges.some((e) => segmentsOf(e).some((s) => segmentCrosses(s, f.titleBox, 0.5))));
+        if (crossed !== undefined) behind.push(`the title of ${crossed.name}\n${source}`);
       }),
       params,
     );
@@ -428,22 +456,22 @@ describe("state diagram layout properties (fast-check)", () => {
         for (const s of segmentsOf(e)) assert.ok(!segmentCrosses(s, label, 0.5), `edge ${e.edge.index} runs through the label of ${edge.index}`);
       }
       if (label.width > 200) continue;
-      for (const c of l.clusters) assert.ok(!overlaps(label, c) || contains(c, label), `the label of ${edge.index} is on the frame of ${c.cluster.id}`);
+      for (const { name, r } of framesOf(l)) assert.ok(!overlaps(label, r) || contains(r, label), `the label of ${edge.index} is on the frame of ${name}`);
     }
   }));
 
-  it("hides part of a line behind an edge label in at most one diagram in 1,000", async () => {
-    const hiding: Array<string> = [];
+  it(`hides part of a line behind an edge label in at most ${hiding} in 1,000 diagrams`, async () => {
+    const hidden: Array<string> = [];
     await fc.assert(
-      fc.asyncProperty(diagram, async (d) => {
+      fc.asyncProperty(from, async (d) => {
         const source = toMermaid(d);
         const { layout: l } = await render(source);
         const [first] = l === undefined ? [] : labelsHidingLines(l);
-        if (first !== undefined) hiding.push(`${first}\n${source}`);
+        if (first !== undefined) hidden.push(`${first}\n${source}`);
       }),
       params,
     );
-    assert.ok(hiding.length <= Math.ceil(RUNS / 1000), `${hiding.length} of ${RUNS}:\n${hiding.slice(0, 3).join("\n")}`);
+    assert.ok(hidden.length <= Math.ceil((RUNS * hiding) / 1000), `${hidden.length} of ${RUNS}:\n${hidden.slice(0, 3).join("\n")}`);
   });
 
   it("keeps every edge label off every arrowhead", always((l) => {
@@ -514,7 +542,11 @@ describe("state diagram layout properties (fast-check)", () => {
       const up = c.parent === "1" ? { x: 0, y: 0 } : at(c.parent);
       return { x: up.x + c.x, y: up.y + c.y };
     };
-    const boxes = [...l.nodes.map((n) => [`n-${n.node.id}`, n] as const), ...l.clusters.map((c) => [`c-${c.cluster.id}`, c] as const)];
+    const boxes: ReadonlyArray<readonly [string, Rect]> = [
+      ...l.nodes.map((n) => [`n-${n.node.id}`, n] as const),
+      ...l.clusters.map((c) => [`c-${c.cluster.id}`, c] as const),
+      ...(l.bands ?? []).map((b, i) => [`b-${i}`, b] as const),
+    ];
     const count = (kind: string) => [...cells.values()].filter((c) => c.kind === kind).length;
     assert.equal(count("vertex"), boxes.length);
     assert.equal(count("edge"), m.edges.length + (l.dividers ?? []).length);
@@ -533,7 +565,7 @@ describe("state diagram layout properties (fast-check)", () => {
   it("declines rarely: under 1% of generated state diagrams fall back for layout", async () => {
     const reasons: Array<string> = [];
     await fc.assert(
-      fc.asyncProperty(diagram, async (d) => {
+      fc.asyncProperty(from, async (d) => {
         const source = toMermaid(d);
         const { declined } = await render(source);
         if (declined !== undefined) reasons.push(`${declined}\n${source}`);
@@ -546,12 +578,69 @@ describe("state diagram layout properties (fast-check)", () => {
 
   it("gives the same layout for the same source", async () => {
     await fc.assert(
-      fc.asyncProperty(diagram, async (d) => {
+      fc.asyncProperty(from, async (d) => {
         assert.deepEqual(await renderFresh(toMermaid(d)), await render(toMermaid(d)));
       }),
       { ...params, numRuns: Math.max(1, Math.floor(RUNS / 10)) },
     );
   });
+};
+
+describe("state diagram layout properties (fast-check)", layoutRules(diagram, 1));
+// Three or more transitions can share one side of a small choice, too close for a label between them.
+describe("state diagram layout properties, with bands (fast-check)", layoutRules(banded, 5));
+
+describe("state diagram band properties (fast-check)", () => {
+  const always = onEach(banded);
+
+  /** How far out from the main row the band around a state is, negative above. The main row is 0. */
+  const laneOf = (m: FlowchartModel, id: string): number => {
+    const band = m.bands!.find((b) => b.nodes.includes(id));
+    if (band === undefined) return 0;
+    const beside = m.bands!.filter((b) => b.side === band.side);
+    return band.side === "above" ? beside.indexOf(band) - beside.length : beside.indexOf(band) + 1;
+  };
+
+  it("holds each band's states and their notes, and nothing else", always((l, m) => {
+    for (const { band, ...r } of l.bands!) {
+      for (const n of l.nodes) {
+        if (band.nodes.includes(n.node.id)) assert.ok(contains(r, n), `${n.node.id} leaves band "${band.title}"`);
+        else assert.ok(!overlaps(r, n), `${n.node.id} is on band "${band.title}"`);
+      }
+      for (const c of l.clusters) assert.ok(!overlaps(r, c), `${c.cluster.id} is on band "${band.title}"`);
+    }
+    for (const e of m.edges) if (e.note !== undefined) assert.equal(laneOf(m, e.from), laneOf(m, e.to));
+  }));
+
+  it("stacks the bands from one side of the chart to the other, in the order written, around the main row", always((l, m) => {
+    const written = (side: string) => m.bands!.filter((b) => b.side === side);
+    assert.deepEqual(l.bands!.map((b) => b.band), [...written("above"), ...written("below")]);
+    const main = [...l.nodes.filter((n) => laneOf(m, n.node.id) === 0), ...l.clusters];
+    const rows = [
+      ...l.bands!.filter((b) => b.band.side === "above"),
+      ...(main.length === 0 ? [] : [{ y: Math.min(...main.map((r) => r.y)), height: Math.max(...main.map((r) => r.y + r.height)) - Math.min(...main.map((r) => r.y)) }]),
+      ...l.bands!.filter((b) => b.band.side === "below"),
+    ];
+    rows.slice(1).forEach((r, i) => assert.ok(r.y >= rows[i]!.y + rows[i]!.height + 23.99, `rows ${i} and ${i + 1} are too close`));
+    const rest = drawn({ ...l, bands: [], legend: undefined }).filter(({ what }) => !what.startsWith("label"));
+    for (const b of l.bands!) {
+      assert.equal(b.x, l.bands![0]!.x);
+      assert.equal(b.width, l.bands![0]!.width);
+      for (const { what, r } of rest) assert.ok(r.x >= b.x && r.x + r.width <= b.x + b.width, `${what} is past the end of band "${b.band.title}"`);
+    }
+  }));
+
+  it("runs no transition through a band further out than the states it joins", always((l, m) => {
+    for (const e of l.edges) {
+      const ends = [laneOf(m, e.edge.from), laneOf(m, e.edge.to)];
+      const [out, down] = [Math.min(0, ...ends), Math.max(0, ...ends)];
+      for (const { band, ...r } of l.bands!) {
+        const lane = laneOf(m, band.nodes[0]!);
+        if (lane >= out && lane <= down) continue;
+        for (const s of segmentsOf(e)) assert.ok(!segmentCrosses(s, r, 0.5), `edge ${e.edge.index} runs through band "${band.title}"`);
+      }
+    }
+  }));
 });
 
 // ---------------------------------------------------------------- shrunk failures and choices kept
@@ -811,5 +900,195 @@ describe("state diagram layout, by example", () => {
     const { l: across } = await laidOut(notes("LR"));
     assert.ok(at(across, "note:1").cy < at(across, "A").y && at(across, "note:2").y > at(across, "A").cy);
     assert.equal(at(across, "note:1").cx, at(across, "A").cx);
+  });
+
+  const banded = (dir: string) => `
+      direction ${dir}
+      %% @arc band above "Waiting": Asked, Escalated
+      %% @arc band below "Closed": Duplicate, Closed
+      [*] --> New
+      New --> Assigned : assign
+      Assigned --> Working : start
+      Working --> Resolved : fix
+      Resolved --> Closed : confirmed
+      New --> Duplicate : same as another
+      Assigned --> Asked : question
+      Asked --> Assigned : answered
+      Working --> Escalated : needs the vendor
+      Escalated --> Working : patched`;
+
+  it("keeps the main row between bands on one line, and joins it to them by its tops and bottoms", async () => {
+    for (const dir of ["LR", "RL"]) {
+      const { l } = await laidOut(banded(dir));
+      const from = (a: string, b: string) => l.edges.find((e) => e.edge.from === a && e.edge.to === b)!.points;
+      const main = ["New", "Assigned", "Working", "Resolved"];
+      assert.equal(new Set(main.map((id) => at(l, id).cy)).size, 1);
+      main.slice(1).forEach((id, i) => assert.equal(from(main[i]!, id).length, 2));
+      assert.equal(from("Assigned", "Asked")[0]!.y, at(l, "Assigned").y);
+      assert.equal(from("Asked", "Assigned").at(-1)!.y, at(l, "Assigned").y);
+      assert.equal(from("New", "Duplicate")[0]!.y, at(l, "New").y + at(l, "New").height);
+      const beside = [from("Assigned", "Asked").at(-1)!, from("Asked", "Assigned")[0]!].map((p) => p.y - at(l, "Asked").cy);
+      assert.ok(beside[0]! < 0 && beside[0] === -beside[1]!, `Asked's ends are ${beside.join(" and ")} from its middle`);
+    }
+  });
+
+  it("draws a chart with bands the same from right to left as from left to right", async () => {
+    const [{ l: right }, { l: left }] = [await laidOut(banded("LR")), await laidOut(banded("RL"))];
+    assert.deepEqual([left.width, left.height], [right.width, right.height]);
+    for (const n of right.nodes) {
+      const mirrored = at(left, n.node.id);
+      assert.deepEqual([mirrored.cx, mirrored.cy], [right.width - n.cx, n.cy]);
+    }
+  });
+
+  it("keeps a long chart with bands in one row", async () => {
+    const { l } = await laidOut(ticket("LR").replace("[*] --> New", '%% @arc band above "Paused": Waiting\n      [*] --> New'));
+    const main = names.filter((id) => id !== "Waiting").map((id) => at(l, id));
+    assert.equal(new Set(main.map((n) => n.cy)).size, 1);
+    assert.ok(at(l, "Waiting").cy < main[0]!.y);
+  });
+
+  it("crosses no transitions of a chart with bands that it can keep apart", async () => {
+    const past = `
+      direction RL
+      %% @arc band below "Ended": OnHold
+      Done --> Shipped
+      Shipped --> Draft : cancel
+      Done --> OnHold : assign owner`;
+    const up = `
+      direction LR
+      %% @arc band above "Waiting": Rejected, Retry
+      Done --> Queued : timeout
+      Queued --> Paid : escalate
+      Done --> Rejected : cancel
+      Queued --> Retry : escalate`;
+    for (const body of [past, up]) {
+      const { l } = await laidOut(body);
+      const [upright, level] = [isVertical, isHorizontal].map((along) => l.edges.flatMap(segmentsOf).filter(along));
+      for (const s of upright!) {
+        for (const t of level!) {
+          const [x, y] = [s.a.x, t.a.y];
+          const met = [[s.a.y, s.b.y, y], [t.a.x, t.b.x, x]].every(([a, b, c]) => Math.min(a!, b!) < c! - 0.5 && Math.max(a!, b!) > c! + 0.5);
+          assert.ok(!met, `two transitions cross at ${x},${y}`);
+        }
+      }
+    }
+  });
+
+  it("writes a label over its own line where lines run side by side above the main row", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Waiting": Held
+      %% @arc band below "Closed": Void
+      Draft --> Review
+      Review --> Approved
+      Approved --> Published
+      Published --> Held
+      Published --> Void
+      Draft --> Held
+      Draft --> Published : fast track
+      Approved --> Draft : start over`);
+    for (const e of l.edges.filter((k) => k.label !== undefined)) {
+      const middle = e.label!.x + e.label!.width / 2;
+      const along = segmentsOf(e).filter((s) => isHorizontal(s) && Math.min(s.a.x, s.b.x) < middle && middle < Math.max(s.a.x, s.b.x));
+      assert.ok(along.some((s) => s.a.y >= e.label!.y + e.label!.height), e.label!.text);
+    }
+  });
+
+  it("keeps a label of a chart with bands from reading as the label of a line under it", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Paused": Held, Lost
+      Work --> Held
+      Held --> Work : assign owner
+      Work --> Lost : no reply`);
+    const over = (id: string) => l.edges.find((e) => e.edge.to === id && e.label !== undefined)!;
+    const [assign, reply] = [over("Work").label!, over("Lost").label!];
+    const line = segmentsOf(over("Lost")).filter(isHorizontal).at(-1)!.a.y;
+    assert.ok(reply.y + reply.height <= line, "over its own line");
+    assert.ok(assign.y + assign.height <= reply.y, "clear of the other line's label");
+  });
+
+  it("leaves a label over the middle of its own line when another line runs close under that", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band below "Side": Lost, Held
+      Open --> Work
+      Work --> Done
+      Work --> Held : rejected by reviewer
+      Held --> Work : ok
+      Open --> Lost
+      Lost --> [*]
+      Done --> [*]`);
+    const ok = l.edges.find((e) => e.edge.from === "Held" && e.edge.to === "Work")!;
+    const length = (s: Segment): number => Math.abs(s.a.x - s.b.x) + Math.abs(s.a.y - s.b.y);
+    const longest = [...segmentsOf(ok)].sort((s, t) => length(t) - length(s))[0]!;
+    assert.ok(isHorizontal(longest));
+    assert.equal(ok.label!.x + ok.label!.width / 2, (longest.a.x + longest.b.x) / 2);
+    assert.ok(ok.label!.y + ok.label!.height < longest.a.y);
+  });
+
+  it("draws no bands where transitions between two markers would lie on top of each other", async () => {
+    const { declined } = await render(`stateDiagram-v2
+      direction LR
+      %% @arc band above "One": In0, In1, In2, In3, Out0
+      %% @arc band above "Two": In4, Out1
+      ${[0, 1, 2, 3, 4].map((i) => `[*] --> In${i}`).join("\n      ")}
+      Out0 --> [*]
+      Out1 --> [*]`);
+    assert.equal(declined, "two transitions would lie on top of each other");
+  });
+
+  it("keeps transitions into a state in a band 8px from its transitions to itself", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Paused": Held
+      Held --> [*]
+      Work --> [*]
+      ${"Held --> Held\n      ".repeat(6)}
+      ${"Work --> Held\n      ".repeat(4)}
+      note left of Held : Once a day`);
+    const loops = l.edges.filter((e) => e.edge.from === "Held" && e.edge.to === "Held").flatMap((e) => [e.points[0]!, e.points.at(-1)!]);
+    const into = l.edges.filter((e) => e.edge.from === "Work" && e.edge.to === "Held").map((e) => e.points.at(-1)!);
+    for (const p of into) for (const q of loops) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 8);
+  });
+
+  it("makes room between columns for the labels of a chart with bands, whichever way it runs", async () => {
+    const right = `
+      direction LR
+      %% @arc band below "Ended": Cancelled, Expired
+      Submitted --> Running : timeout
+      Running --> InReview : error
+      Running --> Retry : retry
+      Expired --> InReview : cancel
+      InReview --> Running : after 7 days
+      Submitted --> InReview : error`;
+    const left = `
+      direction RL
+      %% @arc band below "Ended": OnHold
+      Active --> Delivered : resume
+      Active --> OnHold : assign owner
+      Delivered --> Active : assign owner
+      note right of Active : Checked once a day`;
+    for (const body of [right, left]) assert.deepEqual(labelsHidingLines((await laidOut(body)).l), []);
+  });
+
+  it("leaves a transition that turns up into a small choice room to turn", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band below "Running": s0
+      %% @arc node s2 tag=db
+      %% @arc node s3 tag=db
+      [*] --> s0
+      s0 --> [*]
+      s2 : running
+      s2 : retry ${"認証".repeat(14)} idle
+      s2 : queued ${"x".repeat(35)}
+      s2 --> [*]
+      [*] --> s3
+      state s6 <<choice>>
+      [*] --> s6
+      s2 --> s6`);
+    for (const s of l.edges.flatMap(segmentsOf)) assert.ok(isVertical(s) || isHorizontal(s));
   });
 });

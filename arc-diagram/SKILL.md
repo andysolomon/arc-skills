@@ -40,6 +40,6 @@ Write every diagram in valid Mermaid syntax. Render it through the Effect TS and
 ## Rules
 
 - **Edit Mermaid, not output files.** Change the `.mmd` source and re-render instead of hand-editing generated SVG or HTML.
-- **Keep the Mermaid fallback intact.** Every generated `.svg`, `.drawio.svg`, and `.html` file embeds the original Mermaid source, and unsupported diagram types fall back to themed `mermaid.render()`.
+- **Keep the Mermaid fallback intact.** Every generated `.svg`, `.drawio.svg`, and `.html` file embeds the original Mermaid source.
 - **Write TypeScript with Effect only.** Keep all code inside `<skill-dir>` in `.ts` files built on `effect`, `effect/cli`, `effect/ui`, `effect/ui/html`, and `@effect/platform-node`. Never add `.js`, `.cjs`, or `.mjs` files.
 - **Keep focal accents scarce.** Use at most two focal actors or nodes and two focal messages or edges per diagram. Run `node <skill-dir>/src/cli.ts check-contrast` after any theme change.
