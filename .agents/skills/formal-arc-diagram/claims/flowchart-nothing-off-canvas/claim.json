@@ -48,6 +48,7 @@
     "arc-diagram/src/diagrams/shared",
     "arc-diagram/src/parser",
     "arc-diagram/test/flowchart-properties.test.ts",
+    "arc-diagram/test/flow-geometry.ts",
     "arc-diagram/package-lock.json",
     ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
   ],

@@ -29,6 +29,33 @@ const FLOWCHART = `flowchart LR
   B -. no .-> D([Reject])
   C ==> E((Done))`;
 
+/** Every kind of state, regions, and notes on a state and a composite. */
+const STATES = `stateDiagram-v2
+  direction LR
+  state split <<fork>>
+  state merge <<join>>
+  state pick <<choice>>
+  [*] --> Placed
+  Placed --> Placed : retry
+  Placed --> split : pay
+  Placed : Placed
+  Placed : waiting for payment
+  split --> Packing
+  split --> Invoicing
+  Packing --> merge
+  Invoicing --> merge
+  merge --> pick
+  pick --> Live : in stock
+  pick --> [*] : cancelled
+  state "Live order" as Live {
+    [*] --> Moving
+    --
+    [*] --> Tracked
+  }
+  Live --> [*]
+  note right of Placed : Expires after 30 minutes
+  note left of Live : Both parts run at once`;
+
 const cases: ReadonlyArray<{
   readonly name: string;
   readonly source: string;
@@ -43,6 +70,8 @@ const cases: ReadonlyArray<{
   { name: "flowchart-curated-amber-dark", source: FLOWCHART, options: { theme: "amber", mode: "dark" } },
   { name: "flowchart-curated-arc-auto", source: FLOWCHART, options: { theme: "arc", mode: "auto" } },
   { name: "ingest-cobalt-light-dots", source: example("ingest-pipeline"), options: { theme: "cobalt", mode: "light", dots: true } },
+  { name: "order-states-amber-dark", source: example("order-states"), options: { theme: "amber", mode: "dark" } },
+  { name: "states-curated-arc-auto", source: STATES, options: { theme: "arc", mode: "auto" } },
 ];
 
 const compare = (file: string, actual: string): void => {

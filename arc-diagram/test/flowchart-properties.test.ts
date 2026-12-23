@@ -14,22 +14,26 @@ import { describe, it } from "node:test";
 import { Effect } from "effect";
 import fc from "fast-check";
 import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
-import {
-  layoutFlowchart,
-  shapeCornerRadius,
-  shapePolygon,
-  type FlowchartLayout,
-  type Point,
-  type PositionedFlowEdge,
-  type PositionedFlowNode,
-  type Rect,
-} from "../src/diagrams/flowchart/layout.ts";
+import { layoutFlowchart, type FlowchartLayout } from "../src/diagrams/flowchart/layout.ts";
 import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
 import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts";
-import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
+import {
+  ancestors,
+  arrowheads,
+  contains,
+  describeRect,
+  drawn,
+  isHorizontal,
+  isVertical,
+  outlineDistance,
+  overlaps,
+  segmentCrosses,
+  segmentsOf,
+  sharedStretch,
+} from "./flow-geometry.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
@@ -154,14 +158,28 @@ const toMermaid = (d: Diagram): string => {
   return out.join("\n");
 };
 
-/** The layout, or the reason it declined (the pipeline then falls back to Mermaid). */
-const render = async (
-  d: Diagram,
-): Promise<{ readonly model: FlowchartModel; readonly layout?: FlowchartLayout; readonly declined?: string }> => {
+interface Rendered {
+  readonly model: FlowchartModel;
+  readonly layout?: FlowchartLayout;
+  readonly declined?: string;
+}
+
+const renderFresh = async (d: Diagram): Promise<Rendered> => {
   const prepared = await Effect.runPromise(prepareMermaid(toMermaid(d)));
   const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
   const result = await Effect.runPromise(layoutFlowchart(model).pipe(Effect.result));
   return result._tag === "Success" ? { model, layout: result.success } : { model, declined: result.failure.reason };
+};
+
+// Every property generates the same charts from the same seed, so each is laid out once.
+const rendered = new Map<string, Promise<Rendered>>();
+
+/** The layout, or the reason it declined (the pipeline then falls back to Mermaid). */
+const render = (d: Diagram): Promise<Rendered> => {
+  const source = toMermaid(d);
+  const known = rendered.get(source) ?? renderFresh(d);
+  rendered.set(source, known);
+  return known;
 };
 
 /** The layout of `d`; a declined layout skips the run, and the decline test bounds how often. */
@@ -174,123 +192,6 @@ const laidOut = async (d: Diagram): Promise<FlowchartLayout> => {
 // ---------------------------------------------------------------- draw.io
 
 const THEME = await Effect.runPromise(resolveTheme("arc", "light"));
-
-// ---------------------------------------------------------------- geometry
-
-const overlaps = (a: Rect, b: Rect): boolean =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-
-const contains = (outer: Rect, inner: Rect, slack = 0.01): boolean =>
-  inner.x >= outer.x - slack &&
-  inner.y >= outer.y - slack &&
-  inner.x + inner.width <= outer.x + outer.width + slack &&
-  inner.y + inner.height <= outer.y + outer.height + slack;
-
-const describeRect = (r: Rect): string => `x ${r.x}..${r.x + r.width}, y ${r.y}..${r.y + r.height}`;
-
-/** Every rectangle and point the view draws from the layout. */
-const drawn = (l: FlowchartLayout): ReadonlyArray<{ readonly what: string; readonly r: Rect }> => [
-  ...l.nodes.map((n) => ({ what: `node ${n.node.id}`, r: n })),
-  ...l.clusters.map((c) => ({ what: `subgraph ${c.cluster.id}`, r: c })),
-  ...l.clusters.map((c) => ({ what: `title of ${c.cluster.id}`, r: c.titleBox })),
-  ...l.edges.flatMap((e) => (e.label !== undefined ? [{ what: `label of edge ${e.edge.index}`, r: e.label }] : [])),
-  ...l.edges.flatMap((e) =>
-    e.points.map((p, i) => ({ what: `point ${i} of edge ${e.edge.index}`, r: { x: p.x, y: p.y, width: 0, height: 0 } })),
-  ),
-  ...(l.legend?.items ?? []).map((item) => ({
-    what: `legend "${item.label}"`,
-    r: { x: item.x, y: item.y - 8, width: 44 + estimateTextWidth(item.label, 9, 0.62), height: 16 },
-  })),
-];
-
-const ancestors = (l: FlowchartLayout, clusterId: string | undefined): ReadonlyArray<string> => {
-  const out: Array<string> = [];
-  let c = clusterId;
-  while (c !== undefined) {
-    out.push(c);
-    c = l.clusters.find((k) => k.cluster.id === c)?.cluster.parent;
-  }
-  return out;
-};
-
-/** How far `p` is from the outline `n` is drawn with; 0 on the line. */
-const outlineDistance = (n: PositionedFlowNode, p: Point): number => {
-  const polygon = shapePolygon(n.node.shape, n);
-  if (polygon !== undefined) {
-    let best = Infinity;
-    for (let i = 0; i < polygon.length; i += 1) {
-      const a = polygon[i]!;
-      const b = polygon[(i + 1) % polygon.length]!;
-      const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
-      best = Math.min(best, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
-    }
-    return best;
-  }
-  if (n.node.shape === "cylinder") {
-    // Half-ellipse caps on top and bottom joined by straight sides, as the view draws it:
-    // measured against a finely sampled copy of that outline.
-    const ry = Math.min(8, n.height / 6);
-    const rx = n.width / 2;
-    const outline: Array<Point> = [];
-    for (let i = 0; i <= 256; i += 1) {
-      const t = Math.PI + (Math.PI * i) / 256;
-      outline.push({ x: n.cx + rx * Math.cos(t), y: n.y + ry + ry * Math.sin(t) });
-    }
-    for (let i = 0; i <= 256; i += 1) {
-      const t = (Math.PI * i) / 256;
-      outline.push({ x: n.cx + rx * Math.cos(t), y: n.y + n.height - ry + ry * Math.sin(t) });
-    }
-    let best = Infinity;
-    for (let i = 0; i < outline.length; i += 1) {
-      const a = outline[i]!;
-      const b = outline[(i + 1) % outline.length]!;
-      const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1e-12;
-      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
-      best = Math.min(best, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
-    }
-    return best;
-  }
-  // A rounded box: distance to the rectangle shrunk by the radius, minus the radius.
-  const r = Math.min(shapeCornerRadius(n.node.shape, n.width, n.height), n.width / 2, n.height / 2);
-  const qx = Math.abs(p.x - n.cx) - (n.width / 2 - r);
-  const qy = Math.abs(p.y - n.cy) - (n.height / 2 - r);
-  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
-  const inside = Math.min(Math.max(qx, qy), 0);
-  return Math.abs(outside + inside - r);
-};
-
-
-interface Segment {
-  readonly a: Point;
-  readonly b: Point;
-}
-
-const segmentsOf = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
-  e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b }));
-
-const isVertical = (s: Segment): boolean => Math.abs(s.a.x - s.b.x) < 0.01;
-const isHorizontal = (s: Segment): boolean => Math.abs(s.a.y - s.b.y) < 0.01;
-
-/** Whether an axis-aligned segment passes through the inside of `r` shrunk by `inset`. */
-const segmentCrosses = (s: Segment, r: Rect, inset: number): boolean => {
-  const x0 = Math.min(s.a.x, s.b.x);
-  const x1 = Math.max(s.a.x, s.b.x);
-  const y0 = Math.min(s.a.y, s.b.y);
-  const y1 = Math.max(s.a.y, s.b.y);
-  return x1 > r.x + inset && x0 < r.x + r.width - inset && y1 > r.y + inset && y0 < r.y + r.height - inset;
-};
-
-/** Length two segments share when they lie on the same line (within 1px), else 0. */
-const sharedStretch = (s: Segment, t: Segment): number => {
-  if (isVertical(s) && isVertical(t) && Math.abs(s.a.x - t.a.x) < 1) {
-    return Math.min(Math.max(s.a.y, s.b.y), Math.max(t.a.y, t.b.y)) - Math.max(Math.min(s.a.y, s.b.y), Math.min(t.a.y, t.b.y));
-  }
-  if (isHorizontal(s) && isHorizontal(t) && Math.abs(s.a.y - t.a.y) < 1) {
-    return Math.min(Math.max(s.a.x, s.b.x), Math.max(t.a.x, t.b.x)) - Math.max(Math.min(s.a.x, s.b.x), Math.min(t.a.x, t.b.x));
-  }
-  return 0;
-};
 
 // ---------------------------------------------------------------- properties
 
@@ -490,14 +391,28 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
-  // A long label can run out of clear spots, and is then drawn over a border: nine labels in 30,000
-  // generated charts, the shortest 196px wide.
-  it("keeps every edge label of up to 160px off every subgraph's border", async () => {
+  it("keeps every edge label off every arrowhead", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        const heads = l.edges.flatMap((e) => arrowheads(e).map((r) => ({ index: e.edge.index, r })));
+        for (const { edge, label } of l.edges) {
+          const on = heads.find(({ r }) => label !== undefined && overlaps(r, label));
+          assert.ok(on === undefined, `the label of edge ${edge.index} is on the head of edge ${on?.index}\n${toMermaid(d)}`);
+        }
+      }),
+      params,
+    );
+  });
+
+  // A long label can run out of clear spots, and is then drawn over a border: three labels in 15,000
+  // generated charts, the shortest 472px wide.
+  it("keeps every edge label of up to 200px off every subgraph's border", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
         const l = await laidOut(d);
         for (const e of l.edges) {
-          if (e.label === undefined || e.label.width > 160) continue;
+          if (e.label === undefined || e.label.width > 200) continue;
           for (const c of l.clusters) {
             assert.ok(
               !overlaps(e.label, c) || contains(c, e.label),
@@ -585,7 +500,7 @@ describe("flowchart layout properties (fast-check)", () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
         const a = await render(d);
-        const b = await render(d);
+        const b = await renderFresh(d);
         assert.deepEqual(a, b);
       }),
       { ...params, numRuns: Math.max(1, Math.floor(RUNS / 10)) },

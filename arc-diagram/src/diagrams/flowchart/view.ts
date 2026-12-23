@@ -2,11 +2,13 @@ import type { Html } from "effect/ui/html";
 import { actorTreatment, rgba, terminalTreatment, type ActorRole, type ResolvedTheme } from "../../themes.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import {
-  CLUSTER_TITLE,
+  ARROWHEAD,
   EDGE_LABEL,
   NODE_LABEL,
   NODE_SUB,
   NODE_TAG,
+  NOTE_TEXT,
+  clusterTitleType,
   cylinderCap,
   shapeCornerRadius,
   shapePolygon,
@@ -17,6 +19,7 @@ import {
   type PositionedFlowEdge,
   type PositionedFlowNode,
   type Rect,
+  type RegionDivider,
 } from "./layout.ts";
 import type { FlowEdge, FlowHead, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
 
@@ -126,6 +129,19 @@ ${toneRules}
 }`;
 };
 
+/** The rules for what only state diagrams draw, on top of the flowchart ones. */
+export const buildStateDarkCss = (darkTheme: ResolvedTheme): string => {
+  const t = darkTheme.tokens;
+  return `${buildFlowchartDarkCss(darkTheme)}
+@media (prefers-color-scheme: dark) {
+  .arc-composite-frame { fill: ${rgba(t.inkRgb, CLUSTER_ALPHA(darkTheme))}; stroke: ${t.muted}; }
+  .arc-composite-title, .arc-state-mark, .arc-note-text { fill: ${t.ink}; }
+  .arc-state-ring { fill: ${t.paper}; stroke: ${t.ink}; }
+  .arc-region-divider { stroke: ${t.muted}; }
+  .arc-note-bg { fill: ${t.paper2}; stroke: ${t.ruleSolid}; }
+}`;
+};
+
 // ---------------------------------------------------------------- markers
 
 const markerId = (head: Exclude<FlowHead, "none">, tone: Tone, atStart: boolean): string =>
@@ -136,13 +152,16 @@ const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
   TONES.flatMap((tone) => {
     const c = toneColor(tone, theme);
     const base = { markerUnits: "userSpaceOnUse", orient: "auto" } as const;
+    const { length, width } = ARROWHEAD;
+    const size = { markerWidth: String(length), markerHeight: String(width) };
+    const refY = String(width / 2);
     return [
       h.marker
-        .attrs({ ...base, id: markerId("arrow", tone, false), markerWidth: "10", markerHeight: "8", refX: "10", refY: "4" })
-        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: "0 0, 10 4, 0 8", fill: c })),
+        .attrs({ ...base, id: markerId("arrow", tone, false), ...size, refX: String(length), refY })
+        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: `0 0, ${length} ${width / 2}, 0 ${width}`, fill: c })),
       h.marker
-        .attrs({ ...base, id: markerId("arrow", tone, true), markerWidth: "10", markerHeight: "8", refX: "0", refY: "4" })
-        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: "10 0, 0 4, 10 8", fill: c })),
+        .attrs({ ...base, id: markerId("arrow", tone, true), ...size, refX: "0", refY })
+        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: `${length} 0, 0 ${width / 2}, ${length} ${width}`, fill: c })),
       h.marker
         .attrs({ ...base, id: markerId("circle", tone, false), markerWidth: "10", markerHeight: "10", refX: "9", refY: "5" })
         .children(
@@ -198,42 +217,66 @@ export const roundedPath = (points: ReadonlyArray<Point>, radius = 8): string =>
   return parts.join(" ");
 };
 
-const renderCluster = <M>(h: Html.H<M>, c: PositionedFlowCluster, theme: ResolvedTheme) => {
+/** The stroke of a subgraph's frame. A composite state's is as strong as a line, for edges end on it. */
+export const clusterStroke = (model: FlowchartModel, theme: ResolvedTheme): string =>
+  model.kind === "state" ? theme.tokens.muted : rgba(theme.tokens.inkRgb, 0.16);
+
+/** Corner radius of a subgraph's frame. A composite state's matches the other states'. */
+export const clusterRadius = (model: FlowchartModel): number =>
+  model.kind === "state" ? shapeCornerRadius("round", 0, 0) : 8;
+
+const renderCluster = <M>(h: Html.H<M>, c: PositionedFlowCluster, model: FlowchartModel, theme: ResolvedTheme) => {
   const t = theme.tokens;
   return h.g.attrs({ "data-cluster-id": c.cluster.id }).children(
     h.rect.attrs({
-      class: "arc-cluster-frame",
+      class: model.kind === "state" ? "arc-composite-frame" : "arc-cluster-frame",
       x: String(c.x),
       y: String(c.y),
       width: String(c.width),
       height: String(c.height),
-      rx: "8",
+      rx: String(clusterRadius(model)),
       fill: rgba(t.inkRgb, CLUSTER_ALPHA(theme)),
-      stroke: rgba(t.inkRgb, 0.16),
+      stroke: clusterStroke(model, theme),
       "stroke-width": "1",
     }),
   );
 };
 
 /** A subgraph's title, drawn over the edges that cross its band, on a backing that hides them. */
-const renderClusterTitle = <M>(h: Html.H<M>, c: PositionedFlowCluster, theme: ResolvedTheme) => {
+const renderClusterTitle = <M>(h: Html.H<M>, c: PositionedFlowCluster, model: FlowchartModel, theme: ResolvedTheme) => {
   const t = theme.tokens;
+  const type = clusterTitleType(model);
+  const state = model.kind === "state";
   const pad = { x: c.titleBox.x - 4, y: c.titleBox.y, width: c.titleBox.width + 8, height: c.titleBox.height };
   return h.g.attrs({ "data-cluster-title": c.cluster.id }).children(
     ...backing(h, pad, c.cluster.depth, theme),
     h.svgText
       .attrs({
-        class: "arc-cluster-title",
+        class: state ? "arc-composite-title" : "arc-cluster-title",
         x: String(c.titleBox.x),
-        y: String(c.titleBox.y + 11),
-        fill: t.soft,
-        "font-size": String(CLUSTER_TITLE.size),
-        "font-family": theme.fonts.mono,
-        "letter-spacing": `${CLUSTER_TITLE.spacing}em`,
+        y: String(c.titleBox.y + (state ? 12 : 11)),
+        fill: state ? t.ink : t.soft,
+        "font-size": String(type.size),
+        ...(state
+          ? { "font-weight": "600", "font-family": theme.fonts.sans }
+          : { "font-family": theme.fonts.mono, "letter-spacing": `${type.spacing}em` }),
       })
       .children(c.titleText),
   );
 };
+
+const renderDivider = <M>(h: Html.H<M>, d: RegionDivider, theme: ResolvedTheme) =>
+  h.line.attrs({
+    class: "arc-region-divider",
+    "data-region-divider": d.cluster,
+    x1: String(d.from.x),
+    y1: String(d.from.y),
+    x2: String(d.to.x),
+    y2: String(d.to.y),
+    stroke: theme.tokens.muted,
+    "stroke-width": "1",
+    "stroke-dasharray": "6,5",
+  });
 
 const renderEdge = <M>(h: Html.H<M>, e: PositionedFlowEdge, theme: ResolvedTheme) => {
   const tone = edgeTone(e.edge);
@@ -245,7 +288,8 @@ const renderEdge = <M>(h: Html.H<M>, e: PositionedFlowEdge, theme: ResolvedTheme
     "stroke-width": String(edgeWidth(e.edge)),
     "stroke-linejoin": "round",
   };
-  if (e.edge.stroke === "dotted") attrs["stroke-dasharray"] = "4,4";
+  if (e.edge.note !== undefined) attrs["stroke-dasharray"] = "2,3";
+  else if (e.edge.stroke === "dotted") attrs["stroke-dasharray"] = "4,4";
   if (e.edge.headEnd !== "none") attrs["marker-end"] = `url(#${markerId(e.edge.headEnd, tone, false)})`;
   if (e.edge.headStart !== "none") attrs["marker-start"] = `url(#${markerId(e.edge.headStart, tone, true)})`;
   return h.path.attrs({ ...attrs, "data-edge-index": String(e.edge.index) });
@@ -342,8 +386,51 @@ const shapeDetails = <M>(h: Html.H<M>, n: PositionedFlowNode, cls: string, strok
   }
 };
 
+/** The shapes only a state diagram has: its markers, fork and join bars, and note boxes. */
+const stateMark = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme) => {
+  const t = theme.tokens;
+  const center = { cx: String(n.cx), cy: String(n.cy) };
+  const box = { x: String(n.x), y: String(n.y), width: String(n.width), height: String(n.height) };
+  const rx = String(shapeCornerRadius(n.node.shape, n.width, n.height));
+  const mark = "arc-state-mark";
+  switch (n.node.shape) {
+    case "start":
+      return [h.circle.attrs({ class: mark, ...center, r: String(n.width / 2), fill: t.ink })];
+    case "end":
+      return [
+        h.circle.attrs({ class: "arc-state-ring", ...center, r: String(n.width / 2), fill: t.paper, stroke: t.ink, "stroke-width": "1.2" }),
+        h.circle.attrs({ class: mark, ...center, r: String(n.width / 2 - 4), fill: t.ink }),
+      ];
+    case "bar":
+      return [h.rect.attrs({ class: mark, ...box, rx, fill: t.ink })];
+    case "note":
+      return [h.rect.attrs({ class: "arc-note-bg", ...box, rx, fill: t.paper2, stroke: t.ruleSolid, "stroke-width": "0.9" })];
+    default:
+      return undefined;
+  }
+};
+
 const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme) => {
   const t = theme.tokens;
+  const mark = stateMark(h, n, theme);
+  if (mark !== undefined) {
+    return h.g.attrs({ "data-node-id": n.node.id, "data-node-shape": n.node.shape }).children(
+      ...mark,
+      ...n.labelLines.map((line, i) =>
+        h.svgText
+          .attrs({
+            class: "arc-note-text",
+            x: String(n.cx),
+            y: String(n.textBox.y + 10 + i * NOTE_TEXT.lineHeight),
+            fill: t.ink,
+            "font-size": String(NOTE_TEXT.size),
+            "font-family": theme.fonts.sans,
+            "text-anchor": "middle",
+          })
+          .children(line),
+      ),
+    );
+  }
   const role = n.node.role;
   const look = lookOf(n.node);
   const tr = treatmentFor(theme, look);
@@ -472,6 +559,15 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
       node, x, y, width: 24, height: 14, cx: x + 12, cy: y + 7,
       textBox: { x, y, width: 0, height: 0 }, labelLines: [], sublabelLines: [],
     };
+    const small = shape === "start" ? 10 : 14;
+    const mark = stateMark(
+      h,
+      shape === "bar" ? { ...g, height: 4, y: g.cy - 2 }
+      : shape === "note" ? g
+      : { ...g, width: small, height: small, x: g.cx - small / 2, y: g.cy - small / 2 },
+      theme,
+    );
+    if (mark !== undefined) return mark;
     const look = lookOf(node);
     const tr = treatmentFor(theme, look);
     return [
@@ -497,7 +593,7 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
   }
 };
 
-/** Draws a laid-out flowchart as one `<svg>`: subgraphs, then edges, labels, nodes and legend. */
+/** Draws a laid-out flowchart or state diagram as one `<svg>`: subgraphs, then edges, labels, nodes and legend. */
 export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps) => {
   const { layout, model, theme, adaptiveDarkTheme, dots } = props;
   const t = theme.tokens;
@@ -510,7 +606,7 @@ export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps
       height: String(layout.height),
       role: "img",
       "aria-label": model.title,
-      "data-arc-diagram": "flowchart",
+      "data-arc-diagram": model.kind,
       "data-arc-theme": theme.name,
       "data-arc-mode": adaptiveDarkTheme !== undefined ? "auto" : theme.mode,
     })
@@ -518,10 +614,11 @@ export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps
       h.defs(...(dots ? [renderDotPatternDef(h, theme)] : []), ...renderMarkers(h, theme)),
       h.rect.attrs({ class: "arc-bg", width: String(layout.width), height: String(layout.height), fill: t.paper }),
       ...(dots ? [renderDotOverlay(h, layout.width, layout.height)] : []),
-      ...layout.clusters.map((c) => renderCluster(h, c, theme)),
+      ...layout.clusters.map((c) => renderCluster(h, c, model, theme)),
+      ...(layout.dividers ?? []).map((d) => renderDivider(h, d, theme)),
       ...visible.map((e) => renderEdge(h, e, theme)),
       ...visible.filter((e) => e.label !== undefined).map((e) => renderEdgeLabel(h, e, layout, theme)),
-      ...layout.clusters.map((c) => renderClusterTitle(h, c, theme)),
+      ...layout.clusters.map((c) => renderClusterTitle(h, c, model, theme)),
       ...layout.nodes.map((n) => renderNode(h, n, theme)),
       ...(layout.legend !== undefined
         ? [
@@ -553,9 +650,9 @@ export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps
     );
 };
 
-/** The flowchart as a `CuratedView`, for the SVG and HTML exporters. */
+/** The flowchart or state diagram as a `CuratedView`, for the SVG and HTML exporters. */
 export const flowchartCuratedView = (props: FlowchartSvgProps): CuratedView => ({
-  componentName: "ArcFlowchartSvg",
+  componentName: props.model.kind === "state" ? "ArcStateSvg" : "ArcFlowchartSvg",
   render: (h) => renderFlowchartSvgView(h, props),
-  darkCss: buildFlowchartDarkCss,
+  darkCss: props.model.kind === "state" ? buildStateDarkCss : buildFlowchartDarkCss,
 });

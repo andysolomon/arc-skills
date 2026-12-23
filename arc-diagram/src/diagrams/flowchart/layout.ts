@@ -47,6 +47,13 @@ export interface PositionedFlowCluster extends Rect {
   readonly titleText: string;
 }
 
+/** The dashed line between two neighbouring regions of a composite state. */
+export interface RegionDivider {
+  readonly cluster: string;
+  readonly from: Point;
+  readonly to: Point;
+}
+
 export interface FlowLegendItem {
   readonly kind: "shape" | "focal-node" | "store" | "link" | "dotted" | "thick" | "focal-edge";
   /** For a `shape` item, the shape its glyph is drawn as. */
@@ -69,6 +76,7 @@ export interface FlowchartLayout {
   readonly edges: ReadonlyArray<PositionedFlowEdge>;
   /** Parents before children, so drawing in order puts inner clusters on top. */
   readonly clusters: ReadonlyArray<PositionedFlowCluster>;
+  readonly dividers?: ReadonlyArray<RegionDivider> | undefined;
   readonly legend?: FlowLegend | undefined;
 }
 
@@ -84,6 +92,9 @@ export const NODE_TAG = { size: 7, advance: 0.65, spacing: 0.08, height: 12, gap
 /** Latin edge labels are uppercase mono; others keep their case in a larger sans. */
 export const EDGE_LABEL = { size: 8.5, sizeNonLatin: 10, advance: 0.62, spacing: 0.08, height: 16 } as const;
 export const CLUSTER_TITLE = { size: 8.5, advance: 0.62, spacing: 0.12, height: 16 } as const;
+/** A composite state is a state, so its title is a name, not a group's caption. */
+export const COMPOSITE_TITLE = { size: 11, advance: 0.62, spacing: 0, height: 16 } as const;
+export const NOTE_TEXT = { size: 10, advance: 0.6, lineHeight: 14 } as const;
 
 const MARGIN = 48;
 const LEGEND_MIN_ROW = 560;
@@ -110,6 +121,8 @@ const widest = (lines: ReadonlyArray<string>, size: number, advance: number): nu
 const tagWidthFor = (tag: string): number =>
   Math.max(28, snap4(estimateTextWidth(tag, NODE_TAG.size, NODE_TAG.advance, NODE_TAG.spacing) + 12));
 
+const NO_CONTENT = { contentWidth: 0, contentHeight: 0, contentDy: 0, labelLines: [], sublabelLines: [] } as const;
+
 interface SizedNode {
   readonly node: FlowNode;
   readonly width: number;
@@ -123,8 +136,29 @@ interface SizedNode {
   readonly tagWidth?: number | undefined;
 }
 
+/** Sizes of the shapes a state diagram draws without text. */
+const START_SIZE = 16;
+const END_SIZE = 20;
+const CHOICE_SIZE = 28;
+const BAR = { thickness: 8, minLength: 72, perEdge: 32 } as const;
+
 /** Sizes a node so its text fits inside the shape's outline, not just its bounding box. */
-const sizeNode = (node: FlowNode): SizedNode => {
+const sizeNode = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<number>): SizedNode => {
+  if (node.label === "") return { node, ...textlessSize(node, model, backward), ...NO_CONTENT };
+  if (node.shape === "note") {
+    const labelLines = node.label.split("\n").flatMap((line) => wrapWords(line, 34));
+    const contentWidth = widest(labelLines, NOTE_TEXT.size, NOTE_TEXT.advance);
+    const contentHeight = labelLines.length * NOTE_TEXT.lineHeight;
+    return {
+      ...NO_CONTENT,
+      node,
+      width: snap4(contentWidth + 24),
+      height: snap4(contentHeight + 16),
+      contentWidth,
+      contentHeight,
+      labelLines,
+    };
+  }
   const labelLines = node.label.split("\n").flatMap((line) => wrapWords(line, 28));
   const sublabelLines = (node.sublabel ?? "")
     .split("\n")
@@ -149,6 +183,10 @@ const sizeNode = (node: FlowNode): SizedNode => {
   switch (node.shape) {
     case "rect":
     case "round":
+    // The state markers and bars have no text, so they were sized above.
+    case "start":
+    case "end":
+    case "bar":
       width = Math.max(96, cw + 32);
       height = Math.max(40, ch + 24);
       break;
@@ -184,6 +222,14 @@ const sizeNode = (node: FlowNode): SizedNode => {
       break;
     }
   }
+  // States often have several transitions a side, both ways between two of them, so a state is
+  // as long as it takes to keep those apart.
+  if (model.kind === "state") {
+    const length = STATE_EDGE_STEP * (edgesOnBusierSide(node, model, backward) + 1);
+    const forLoops = lengthForLoops(node, model);
+    height = Math.max(height, flowsAcross(model) ? length : forLoops);
+    width = Math.max(width, flowsAcross(model) ? forLoops : length);
+  }
   return {
     node,
     width: snap4(width),
@@ -196,6 +242,54 @@ const sizeNode = (node: FlowNode): SizedNode => {
     ...(tagWidth !== undefined ? { tagWidth } : {}),
   };
 };
+
+/** A marker, a choice, or a fork or join bar, which lies across the flow with room for its edges. */
+const textlessSize = (
+  node: FlowNode,
+  model: FlowchartModel,
+  backward: ReadonlySet<number>,
+): { readonly width: number; readonly height: number } => {
+  const square = (size: number) => ({ width: size, height: size });
+  if (node.shape === "start") return square(START_SIZE);
+  if (node.shape === "end") return square(END_SIZE);
+  if (node.shape !== "bar") {
+    // One exit leaves from the corner ahead. The rest share the side corners that no note or
+    // transition to itself is on (see `decisionPorts`), or with none free, go ahead too.
+    const exits = model.edges.filter((e) => e.from === node.id && e.to !== node.id && e.note === undefined).length;
+    const loops = model.edges.filter((e) => e.from === node.id && e.to === node.id).length;
+    const free = 2 - sidesWithNotes(model, node.id).size - loops;
+    const along = edgesOnBusierSide(node, model, backward);
+    const busiest = free > 0 && exits > 1 ? Math.max(along - (exits - 1), Math.ceil((exits - 1) / free)) : along;
+    return square(Math.max(CHOICE_SIZE, snap4(CHOICE_EDGE_STEP * (busiest + 1)), snap4(lengthForLoops(node, model))));
+  }
+  const into = model.edges.filter((e) => e.to === node.id).length;
+  const outOf = model.edges.filter((e) => e.from === node.id && e.note === undefined).length;
+  const length = Math.max(BAR.minLength, BAR.perEdge * Math.max(into, outOf));
+  return flowsAcross(model) ? { width: BAR.thickness, height: length } : { width: length, height: BAR.thickness };
+};
+
+/** Room along a state's side for each transition that ends on it. */
+const STATE_EDGE_STEP = 14;
+
+const CHOICE_EDGE_STEP = 12;
+
+/** The shortest side that holds a state's transitions to itself apart, on the sides free of notes. */
+const lengthForLoops = (node: FlowNode, model: FlowchartModel): number => {
+  const loops = model.edges.filter((e) => e.from === node.id && e.to === node.id).length;
+  if (loops === 0) return 0;
+  const deepest = Math.ceil(loops / Math.max(1, 2 - sidesWithNotes(model, node.id).size)) - 1;
+  return 2 * (loopSpread(deepest) + 4);
+};
+
+/** How many transitions end on the side of a state facing along the flow, or against it if more do. */
+const edgesOnBusierSide = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<number>): number => {
+  const own = model.edges.filter((e) => e.note === undefined && e.from !== e.to && (e.from === node.id || e.to === node.id));
+  const ahead = own.filter((e) => (e.from === node.id) !== backward.has(e.index)).length;
+  return Math.max(ahead, own.length - ahead);
+};
+
+/** Whether the chart runs left to right or right to left. */
+const flowsAcross = (model: FlowchartModel): boolean => model.direction === "LR" || model.direction === "RL";
 
 const edgeLabelText = (text: string) => {
   const nonLatin = hasNonLatinScript(text);
@@ -211,11 +305,16 @@ const edgeLabelSize = (lbl: { readonly text: string; readonly uppercase: boolean
   height: EDGE_LABEL.height,
 });
 
-const clusterTitleText = (title: string): string =>
-  hasNonLatinScript(title) ? title : title.toUpperCase();
+const clusterTitleText = (title: string, model: FlowchartModel): string =>
+  model.kind === "state" || hasNonLatinScript(title) ? title : title.toUpperCase();
 
-const clusterTitleWidth = (text: string): number =>
-  snap4(estimateTextWidth(text, CLUSTER_TITLE.size, CLUSTER_TITLE.advance, CLUSTER_TITLE.spacing));
+/** The type a chart's subgraph titles are set in. */
+export const clusterTitleType = (model: FlowchartModel) => (model.kind === "state" ? COMPOSITE_TITLE : CLUSTER_TITLE);
+
+const clusterTitleWidth = (text: string, model: FlowchartModel): number => {
+  const { size, advance, spacing } = clusterTitleType(model);
+  return snap4(estimateTextWidth(text, size, advance, spacing));
+};
 
 // ---------------------------------------------------------------- outlines
 
@@ -298,7 +397,11 @@ export const shapeCornerRadius = (shape: FlowShape, w: number, h: number): numbe
       return h / 2;
     case "circle":
     case "doublecircle":
+    case "start":
+    case "end":
       return Math.min(w, h) / 2;
+    case "bar":
+      return 2;
     default:
       return 4;
   }
@@ -375,8 +478,7 @@ const ElkConstructor = ((ElkBundle as unknown as { readonly default?: unknown })
 /** One ELK instance for every layout: it keeps no state between calls. */
 const elk = new ElkConstructor();
 
-const engineFailure = (reason: string) =>
-  new CuratedRenderUnsupportedError({ diagramType: "flowchart-v2", reason });
+const DIAGRAM_TYPE = { flowchart: "flowchart-v2", state: "stateDiagram" } as const;
 
 /**
  * Lays out a curated flowchart with ELK's layered algorithm and orthogonal edge routing: every
@@ -386,13 +488,20 @@ const engineFailure = (reason: string) =>
  * moved from ELK's bounding boxes onto the outlines the view draws, and the canvas is sized to
  * hold everything. Fails with `CuratedRenderUnsupportedError` if ELK fails or hands back a
  * subgraph that doesn't hold its members; the pipeline then falls back to Mermaid.
+ *
+ * State diagrams are laid out here too. Their composite states are subgraphs that edges may
+ * end on, a composite's parallel regions are ELK compounds of their own inside it, and notes sit
+ * beside their state. Their states are handed over in flow order (see `flowOrder`).
  */
 export const layoutFlowchart = (
   model: FlowchartModel,
   options: FlowchartLayoutOptions = {},
 ): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> => {
-  const sized = new Map(model.nodes.map((n) => [n.id, sizeNode(n)]));
-  const titleTexts = new Map(model.clusters.map((c) => [c.id, clusterTitleText(c.title)]));
+  const engineFailure = failureIn(model);
+  const order = model.kind === "state" ? flowOrder(model) : undefined;
+  const backward: ReadonlySet<number> = order?.backward ?? new Set();
+  const sized = new Map(model.nodes.map((n) => [n.id, sizeNode(n, model, backward)]));
+  const titleTexts = new Map(model.clusters.map((c) => [c.id, clusterTitleText(c.title, model)]));
   const direction = ELK_DIRECTION[model.direction];
   const labels = new Map<number, ReturnType<typeof edgeLabelText>>();
   for (const e of model.edges) {
@@ -408,8 +517,12 @@ export const layoutFlowchart = (
     }
   }
 
-  const main = mainExits(model);
+  const main = mainExits(model, backward);
   const sidePorts = decisionPorts(model, main, direction, loops);
+  const notes = notesBeside(model);
+  // ELK doesn't hand a container's spacing down, so the same steps inside a composite state and
+  // out have to be asked for at every level.
+  const layerGap = model.kind === "state" ? "40" : undefined;
 
   const attempt = (
     ports: ReturnType<typeof decisionPorts>,
@@ -417,73 +530,109 @@ export const layoutFlowchart = (
     // A side exit to a dead end puts that node beside the decision, on its row, and the layout
     // places it there itself: ELK puts every edge's target in a later layer, so it only keeps
     // the room free, as it does for self-loops.
-    const beside = besideNodes(model, main, ports, labels);
+    const beside = new Map([...notes, ...besideNodes(model, main, ports, labels)]);
     const besideEdges = new Set([...beside.values()].map((b) => b.edge));
 
     // Subgraph titles are not ELK labels: a top-left label takes a whole left column as well as
     // the top band, and a centered one doesn't widen its subgraph. The band is top padding, and a
     // subgraph narrower than its title gets the shortfall as right padding on a second pass.
-    const childrenOf = (parent: string | undefined, extra: ReadonlyMap<string, number>): Array<ElkNode> => [
-      ...model.clusters
-        .filter((c) => c.parent === parent)
-        .map(
-          (c): ElkNode => ({
-            id: c.id,
-            // ELK sizes a subgraph from its members; an empty one is sized here.
-            ...(model.nodes.some((n) => n.cluster === c.id) || model.clusters.some((k) => k.parent === c.id)
-              ? {}
-              : { width: clusterTitleWidth(titleTexts.get(c.id)!) + 24, height: TITLE_BAND + CLUSTER_PAD }),
-            layoutOptions: {
-              "elk.direction": direction,
-              "elk.padding": `[top=${TITLE_BAND},left=${CLUSTER_PAD},bottom=${CLUSTER_PAD},right=${CLUSTER_PAD + (extra.get(c.id) ?? 0)}]`,
-            },
-            children: childrenOf(c.id, extra),
+    const roomBeside = (id: string): Array<ElkLabel> => {
+      const m = loops.get(id)?.margins;
+      // ELK computes node margins itself, from labels, so the room for a loop or a node
+      // beside this one is reserved as a label outside the node on that side; nothing else
+      // is routed through it.
+      const room: Array<ElkLabel> = [];
+      const reserve = (size: number, placement: string, w: number, h: number) => {
+        if (size > 0) room.push({ text: "room", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
+      };
+      if (m !== undefined) {
+        reserve(m.east.depth, "[H_RIGHT, V_CENTER, OUTSIDE]", m.east.depth, m.east.breadth);
+        reserve(m.west.depth, "[H_LEFT, V_CENTER, OUTSIDE]", m.west.depth, m.west.breadth);
+        reserve(m.south.depth, "[H_CENTER, V_BOTTOM, OUTSIDE]", m.south.breadth, m.south.depth);
+        reserve(m.north.depth, "[H_CENTER, V_TOP, OUTSIDE]", m.north.breadth, m.north.depth);
+      }
+      for (const [other, b] of beside) {
+        if (b.anchor !== id) continue;
+        const leaf = sized.get(other)!;
+        if (b.side === "EAST") reserve(1, "[H_RIGHT, V_CENTER, OUTSIDE]", b.gap + leaf.width, leaf.height);
+        if (b.side === "WEST") reserve(1, "[H_LEFT, V_CENTER, OUTSIDE]", b.gap + leaf.width, leaf.height);
+        if (b.side === "SOUTH") reserve(1, "[H_CENTER, V_BOTTOM, OUTSIDE]", leaf.width, b.gap + leaf.height);
+        if (b.side === "NORTH") reserve(1, "[H_CENTER, V_TOP, OUTSIDE]", leaf.width, b.gap + leaf.height);
+      }
+      return room;
+    };
+
+    /** What a container (a subgraph, a region, or the chart itself) holds directly. */
+    const childrenOf = (container: string | undefined, extra: ReadonlyMap<string, number>): Array<ElkNode> => {
+      const children = [
+        ...model.clusters
+          .filter((c) => (c.region ?? c.parent) === container)
+          .map((c): ElkNode => {
+            const room = roomBeside(c.id);
+            return {
+              id: c.id,
+              // ELK sizes a subgraph from its members; an empty one is sized here.
+              ...(model.nodes.some((n) => n.cluster === c.id) || model.clusters.some((k) => k.parent === c.id)
+                ? {}
+                : { width: clusterTitleWidth(titleTexts.get(c.id)!, model) + 24, height: TITLE_BAND + CLUSTER_PAD }),
+              ...(room.length > 0 ? { labels: room } : {}),
+              layoutOptions: {
+                "elk.direction": direction,
+                "elk.padding": `[top=${TITLE_BAND},left=${CLUSTER_PAD},bottom=${CLUSTER_PAD},right=${CLUSTER_PAD + (extra.get(c.id) ?? 0)}]`,
+                ...(room.length > 0 ? { "elk.spacing.labelNode": "0" } : {}),
+                ...(layerGap !== undefined ? { "elk.layered.spacing.nodeNodeBetweenLayers": layerGap } : {}),
+                // Keeps the regions in order, by their positions. That only holds when ELK arranges
+                // the composite on its own (-1), not in one sweep with what is around it.
+                ...((model.regions ?? []).some((r) => r.cluster === c.id)
+                  ? {
+                      "elk.layered.crossingMinimization.semiInteractive": "true",
+                      "elk.layered.crossingMinimization.hierarchicalSweepiness": "-1",
+                    }
+                  : {}),
+              },
+              children: childrenOf(c.id, extra),
+            };
           }),
-        ),
-      ...model.nodes
-        .filter((n) => n.cluster === parent && !beside.has(n.id))
-        .map((n): ElkNode => {
-          const s = sized.get(n.id)!;
-          const m = loops.get(n.id)?.margins;
-          // ELK computes node margins itself, from labels, so the room for a loop or a node
-          // beside this one is reserved as a label outside the node on that side; nothing else
-          // is routed through it.
-          const room: Array<ElkLabel> = [];
-          const reserve = (size: number, placement: string, w: number, h: number) => {
-            if (size > 0) room.push({ text: "room", width: w, height: h, layoutOptions: { "elk.nodeLabels.placement": placement } });
-          };
-          if (m !== undefined) {
-            reserve(m.east.depth, "[H_RIGHT, V_CENTER, OUTSIDE]", m.east.depth, m.east.breadth);
-            reserve(m.west.depth, "[H_LEFT, V_CENTER, OUTSIDE]", m.west.depth, m.west.breadth);
-            reserve(m.south.depth, "[H_CENTER, V_BOTTOM, OUTSIDE]", m.south.breadth, m.south.depth);
-            reserve(m.north.depth, "[H_CENTER, V_TOP, OUTSIDE]", m.north.breadth, m.north.depth);
-          }
-          for (const [id, b] of beside) {
-            if (b.decision !== n.id) continue;
-            const leaf = sized.get(id)!;
-            if (b.side === "EAST") reserve(1, "[H_RIGHT, V_CENTER, OUTSIDE]", b.gap + leaf.width, leaf.height);
-            if (b.side === "WEST") reserve(1, "[H_LEFT, V_CENTER, OUTSIDE]", b.gap + leaf.width, leaf.height);
-            if (b.side === "SOUTH") reserve(1, "[H_CENTER, V_BOTTOM, OUTSIDE]", leaf.width, b.gap + leaf.height);
-            if (b.side === "NORTH") reserve(1, "[H_CENTER, V_TOP, OUTSIDE]", leaf.width, b.gap + leaf.height);
-          }
-          const own = ports.get(n.id)?.filter((pt) => !besideEdges.has(pt.edge));
-          return {
-            id: n.id,
-            width: s.width,
-            height: s.height,
-            ...(room.length > 0 ? { labels: room } : {}),
-            ...(own !== undefined
-              ? {
-                  ports: own.map((pt) => ({ id: pt.id, width: 0, height: 0, layoutOptions: { "elk.port.side": pt.side } })),
-                }
-              : {}),
-            layoutOptions: {
-              ...(room.length > 0 ? { "elk.spacing.labelNode": "0" } : {}),
-              ...(own !== undefined ? { "elk.portConstraints": "FIXED_SIDE", "elk.portAlignment.default": "CENTER" } : {}),
-            },
-          };
-        }),
-    ];
+        ...(model.regions ?? [])
+          .filter((r) => r.cluster === container)
+          .map(
+            (r, i): ElkNode => ({
+              id: r.id,
+              layoutOptions: {
+                // Only the order counts, along whichever axis ELK compares.
+                "elk.position": `(${i}, ${i})`,
+                "elk.direction": direction,
+                "elk.padding": "[top=0,left=0,bottom=0,right=0]",
+                ...(layerGap !== undefined ? { "elk.layered.spacing.nodeNodeBetweenLayers": layerGap } : {}),
+              },
+              children: childrenOf(r.id, extra),
+            }),
+          ),
+        ...model.nodes
+          .filter((n) => (n.region ?? n.cluster) === container && !beside.has(n.id))
+          .map((n): ElkNode => {
+            const s = sized.get(n.id)!;
+            const room = roomBeside(n.id);
+            const own = ports.get(n.id)?.filter((pt) => !besideEdges.has(pt.edge));
+            return {
+              id: n.id,
+              width: s.width,
+              height: s.height,
+              ...(room.length > 0 ? { labels: room } : {}),
+              ...(own !== undefined
+                ? {
+                    ports: own.map((pt) => ({ id: pt.id, width: 0, height: 0, layoutOptions: { "elk.port.side": pt.side } })),
+                  }
+                : {}),
+              layoutOptions: {
+                ...(room.length > 0 ? { "elk.spacing.labelNode": "0" } : {}),
+                ...(own !== undefined ? { "elk.portConstraints": "FIXED_SIDE", "elk.portAlignment.default": "CENTER" } : {}),
+              },
+            };
+          }),
+      ];
+      return order === undefined ? children : children.sort((a, b) => order.rank.get(a.id)! - order.rank.get(b.id)!);
+    };
 
     const graphFor = (extra: ReadonlyMap<string, number>): ElkNode => ({
       id: "\u0000root",
@@ -493,7 +642,7 @@ export const layoutFlowchart = (
         "elk.edgeRouting": "ORTHOGONAL",
         "elk.hierarchyHandling": "INCLUDE_CHILDREN",
         "elk.spacing.nodeNode": "40",
-        "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+        "elk.layered.spacing.nodeNodeBetweenLayers": layerGap ?? "56",
         "elk.spacing.edgeNode": "20",
         "elk.layered.spacing.edgeNodeBetweenLayers": "20",
         "elk.spacing.edgeEdge": "12",
@@ -510,10 +659,12 @@ export const layoutFlowchart = (
         (e): ElkExtendedEdge => {
           const lbl = labels.get(e.index);
           const port = ports.get(e.from)?.find((pt) => pt.edge === e.index);
+          const from = port?.id ?? e.from;
+          const back = backward.has(e.index);
           return {
             id: `e${e.index}`,
-            sources: [port?.id ?? e.from],
-            targets: [e.to],
+            sources: [back ? e.to : from],
+            targets: [back ? from : e.to],
             ...(lbl !== undefined ? { labels: [{ text: lbl.text, ...edgeLabelSize(lbl) }] } : {}),
             // The main path is kept in one straight line wherever ELK can manage it.
             ...(main.has(e.index) ? { layoutOptions: { "elk.layered.priority.straightness": "10" } } : {}),
@@ -544,7 +695,7 @@ export const layoutFlowchart = (
           const next = new Map(extra);
           let short = false;
           for (const c of model.clusters) {
-            const need = clusterTitleWidth(titleTexts.get(c.id)!) + 24 - widths.get(c.id)!;
+            const need = clusterTitleWidth(titleTexts.get(c.id)!, model) + 24 - widths.get(c.id)!;
             if (need > 0.01) {
               next.set(c.id, (next.get(c.id) ?? 0) + snap4(need));
               short = true;
@@ -561,7 +712,7 @@ export const layoutFlowchart = (
     const settle = (extra: ReadonlyMap<string, number>, pass: number): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
       run(extra, 1).pipe(
         Effect.flatMap((r) =>
-          placeLayout(model, sized, titleTexts, labels, loops, beside, r.laid, options).pipe(
+          placeLayout(model, sized, titleTexts, labels, loops, beside, backward, r.laid, options).pipe(
             Effect.flatMap(({ layout, crowded }) => {
               if (crowded.size === 0 || pass >= 4) return Effect.succeed(layout);
               const next = new Map(r.extra);
@@ -581,6 +732,9 @@ export const layoutFlowchart = (
     : attempt(sidePorts).pipe(Effect.catch(() => attempt(new Map())));
 };
 
+const failureIn = (model: FlowchartModel) => (reason: string) =>
+  new CuratedRenderUnsupportedError({ diagramType: DIAGRAM_TYPE[model.kind], reason });
+
 const placeLayout = (
   model: FlowchartModel,
   sized: ReadonlyMap<string, SizedNode>,
@@ -588,12 +742,14 @@ const placeLayout = (
   labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
   loops: ReadonlyMap<string, SelfLoopPlan>,
   beside: ReadonlyMap<string, BesideNode>,
+  backward: ReadonlySet<number>,
   laid: ElkNode,
   options: FlowchartLayoutOptions,
 ): Effect.Effect<
   { readonly layout: FlowchartLayout; readonly crowded: ReadonlyMap<string, number> },
   CuratedRenderUnsupportedError
 > => {
+  const engineFailure = failureIn(model);
   // ---- absolute positions: ELK places each child relative to its parent's corner
   const origin = new Map<string, Point>([[laid.id, { x: 0, y: 0 }]]);
   const boxes = new Map<string, Rect>();
@@ -606,17 +762,17 @@ const placeLayout = (
       boxes.set(c.id, { x, y, width: c.width ?? 0, height: c.height ?? 0 });
       const title = titleTexts.get(c.id);
       if (title !== undefined) {
-        titleBoxes.set(c.id, { x: x + 12, y: y + TITLE_TOP, width: clusterTitleWidth(title), height: CLUSTER_TITLE.height });
+        titleBoxes.set(c.id, { x: x + 12, y: y + TITLE_TOP, width: clusterTitleWidth(title, model), height: CLUSTER_TITLE.height });
       }
       walk(c, x, y);
     }
   };
   walk(laid, 0, 0);
 
-  // ---- nodes beside a decision sit on its row (or column), `gap` past the vertex
+  // ---- nodes beside another (a decision's dead end, a state's note) sit on its row (or column)
   const besideRoutes = new Map<number, Array<Point>>();
   for (const [id, b] of beside) {
-    const d = boxes.get(b.decision)!;
+    const d = boxes.get(b.anchor)!;
     const leaf = sized.get(id)!;
     const cx = d.x + d.width / 2;
     const cy = d.y + d.height / 2;
@@ -641,10 +797,8 @@ const placeLayout = (
     if (box === undefined) return Effect.fail(engineFailure(`the layout engine did not place node "${n.id}"`));
     for (let c = n.cluster; c !== undefined; c = model.clusters.find((k) => k.id === c)?.parent) {
       const outer = boxes.get(c)!;
-      const holds =
-        box.x >= outer.x - 0.01 && box.y >= outer.y - 0.01 &&
-        box.x + box.width <= outer.x + outer.width + 0.01 && box.y + box.height <= outer.y + outer.height + 0.01;
-      if (!holds) return Effect.fail(engineFailure(`the layout could not keep node "${n.id}" inside subgraph "${c}"`));
+      const slack = { x: outer.x - 0.01, y: outer.y - 0.01, width: outer.width + 0.02, height: outer.height + 0.02 };
+      if (!holds(slack, box)) return Effect.fail(engineFailure(`the layout could not keep node "${n.id}" inside subgraph "${c}"`));
     }
   }
 
@@ -673,6 +827,20 @@ const placeLayout = (
     });
   }
   const nodeById = new Map(nodes.map((n) => [n.node.id, n]));
+  // An edge can end on a composite state's frame, which has the outline of a rounded box.
+  const ends = new Map(nodeById);
+  for (const c of model.clusters) {
+    const b = boxes.get(c.id)!;
+    ends.set(c.id, {
+      ...b,
+      node: { id: c.id, label: c.title, shape: "round", role: "backend" },
+      cx: b.x + b.width / 2,
+      cy: b.y + b.height / 2,
+      textBox: titleBoxes.get(c.id)!,
+      labelLines: [],
+      sublabelLines: [],
+    });
+  }
 
   const untitled: Array<PositionedFlowCluster> = [...model.clusters]
     .sort((a, b) => a.depth - b.depth)
@@ -680,7 +848,7 @@ const placeLayout = (
 
   const loopRoutes = new Map<number, { readonly points: ReadonlyArray<Point>; readonly label?: Rect | undefined }>();
   for (const [id, plan] of loops) {
-    for (const route of drawSelfLoops(nodeById.get(id)!, plan)) loopRoutes.set(route.index, route);
+    for (const route of drawSelfLoops(ends.get(id)!, plan)) loopRoutes.set(route.index, route);
   }
 
   // ELK's routes, in absolute coordinates, with small jogs next to a node taken out.
@@ -703,11 +871,11 @@ const placeLayout = (
         if (last === undefined || Math.abs(last.x - q.x) > 1e-6 || Math.abs(last.y - q.y) > 1e-6) raw.push(q);
       }
     }
-    rawRoutes.set(e.index, raw);
+    rawRoutes.set(e.index, backward.has(e.index) ? raw.reverse() : raw);
   }
   // Edge labels are placed after straightening, so only self-loop labels are in the way here.
   const loopLabels = [...loopRoutes.values()].flatMap((r) => (r.label !== undefined ? [r.label] : []));
-  straightenEndJogs(model, rawRoutes, nodeById, loopLabels);
+  straightenEndJogs(model, rawRoutes, ends, nodes, loopLabels);
 
   const routed: Array<PositionedFlowEdge> = model.edges.map((e) => {
     if (e.stroke === "invisible") return { edge: e, points: [] };
@@ -722,7 +890,7 @@ const placeLayout = (
     }
     const laidEdge = elkEdges.get(`e${e.index}`);
     const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
-    const points = clipToOutlines(rawRoutes.get(e.index) ?? [], nodeById.get(e.from)!, nodeById.get(e.to)!);
+    const points = clipToOutlines(rawRoutes.get(e.index) ?? [], ends.get(e.from)!, ends.get(e.to)!);
     const lbl = labels.get(e.index);
     // placeEdgeLabels moves every label beside its own line; this is only where it starts.
     const label =
@@ -731,8 +899,10 @@ const placeLayout = (
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
+  const dividers = regionDividers(model, boxes);
+  if (dividers === undefined) return Effect.fail(engineFailure("the layout could not set a composite state's regions apart"));
   const { clusters, crowded } = placeTitles(untitled, routed);
-  const placed = placeEdgeLabels(routed, nodes, clusters);
+  const placed = placeEdgeLabels(routed, nodes, clusters, dividers);
   if (placed.unplaced !== undefined) {
     return Effect.fail(engineFailure(`the label of edge ${placed.unplaced} has no room beside its line`));
   }
@@ -794,8 +964,147 @@ const placeLayout = (
     legend = { separatorY, eyebrowY, items };
   }
 
-  const layout = { width, height, nodes: finalNodes, edges: finalEdges, clusters: finalClusters, legend };
+  const layout = {
+    width,
+    height,
+    nodes: finalNodes,
+    edges: finalEdges,
+    clusters: finalClusters,
+    ...(dividers.length > 0
+      ? { dividers: dividers.map((d) => ({ ...d, from: shiftPoint(d.from), to: shiftPoint(d.to) })) }
+      : {}),
+    legend,
+  };
   return Effect.succeed({ layout, crowded });
+};
+
+// ---------------------------------------------------------------- state diagrams
+
+interface FlowOrder {
+  /** Where each state, composite and region comes among the ones around it: as the flow meets them. */
+  readonly rank: ReadonlyMap<string, number>;
+  /** The transitions that close a cycle, by going back to a state on the way to the one they leave. */
+  readonly backward: ReadonlySet<number>;
+}
+
+/**
+ * Follows the transitions from the initial marker, depth first, so a cycle is entered where the
+ * machine enters it. Left to itself ELK can break a cycle anywhere, and put the initial state
+ * at the bottom, so it is handed the backward transitions turned round, which leaves it no
+ * cycle to break.
+ */
+const flowOrder = (model: FlowchartModel): FlowOrder => {
+  const holder = new Map<string, string | undefined>([
+    ...model.nodes.map((n) => [n.id, n.region ?? n.cluster] as const),
+    ...model.clusters.map((c) => [c.id, c.region ?? c.parent] as const),
+    ...(model.regions ?? []).map((r) => [r.id, r.cluster] as const),
+  ]);
+  const pathTo = (id: string): ReadonlyArray<string> => {
+    const up = holder.get(id);
+    return up === undefined ? [id] : [...pathTo(up), id];
+  };
+  // A transition counts between the two things it joins inside the innermost container that holds both.
+  const steps = model.edges.flatMap((e) => {
+    if (e.note !== undefined || e.from === e.to) return [];
+    const from = pathTo(e.from);
+    const to = pathTo(e.to);
+    const split = from.findIndex((id, i) => id !== to[i]);
+    return [{ edge: e.index, from: from[split]!, to: to[split]! }];
+  });
+  const next = new Map<string, Array<string>>();
+  for (const s of steps) next.set(s.from, [...(next.get(s.from) ?? []), s.to]);
+  const entered = new Set(steps.map((s) => s.to));
+  const starts = new Set(model.nodes.filter((n) => n.shape === "start").map((n) => n.id));
+  const all = [...holder.keys()];
+  const met = new Map<string, number>();
+  const left = new Map<string, number>();
+  const visit = (id: string): void => {
+    if (met.has(id)) return;
+    met.set(id, met.size);
+    for (const to of next.get(id) ?? []) visit(to);
+    left.set(id, left.size);
+  };
+  for (const id of all) if (starts.has(id)) visit(id);
+  for (const id of all) if (!entered.has(id)) visit(id);
+  for (const id of all) visit(id);
+  // Only a state still being followed is left after the ones it led to.
+  const backward = steps.filter((s) => left.get(s.from)! < left.get(s.to)!).map((s) => s.edge);
+  return { rank: met, backward: new Set(backward) };
+};
+
+/** The line from a state to a note beside it. */
+const NOTE_GAP = 28;
+
+/**
+ * Notes, each beside its state on the side it was asked for. In a chart that runs across,
+ * where edges take the left and right sides, a right note goes below and a left one above.
+ */
+const notesBeside = (model: FlowchartModel): ReadonlyMap<string, BesideNode> =>
+  new Map(
+    model.edges
+      .filter((e) => e.note !== undefined)
+      .map((e) => [e.to, { anchor: e.from, edge: e.index, side: noteSide(model, e), gap: NOTE_GAP }]),
+  );
+
+const noteSide = (model: FlowchartModel, e: FlowEdge): BesideNode["side"] =>
+  flowsAcross(model) ? (e.note === "left" ? "NORTH" : "SOUTH") : e.note === "left" ? "WEST" : "EAST";
+
+/** The sides of a node its notes are on. */
+const sidesWithNotes = (model: FlowchartModel, id: string): ReadonlySet<BesideNode["side"]> =>
+  new Set(model.edges.filter((e) => e.note !== undefined && e.from === id).map((e) => noteSide(model, e)));
+
+/**
+ * Space between a region and the line after it. Regions are twice this apart, or further when
+ * a labelled transition runs from one to the other, and then its label has the rest of the gap.
+ */
+const REGION_CLEAR = 20;
+
+/**
+ * The lines that part each composite's regions: one across the whole body where every region is
+ * on one side of it or the other, then more within each part. A transition from one region to
+ * another can put one below the other, so a line may run either way. Undefined if some regions
+ * can't be parted.
+ */
+const regionDividers = (
+  model: FlowchartModel,
+  boxes: ReadonlyMap<string, Rect>,
+): ReadonlyArray<RegionDivider> | undefined => {
+  const out: Array<RegionDivider> = [];
+  const part = (cluster: string, own: ReadonlyArray<Rect>, body: Rect): boolean => {
+    if (own.length < 2) return true;
+    const right = body.x + body.width;
+    const foot = body.y + body.height;
+    const byX = [...own].sort((a, b) => a.x - b.x);
+    for (let i = 1; i < byX.length; i += 1) {
+      const end = Math.max(...byX.slice(0, i).map((r) => r.x + r.width));
+      if (end > byX[i]!.x) continue;
+      const x = end + Math.min(REGION_CLEAR, (byX[i]!.x - end) / 2);
+      out.push({ cluster, from: { x, y: body.y }, to: { x, y: foot } });
+      return (
+        part(cluster, byX.slice(0, i), { ...body, width: x - body.x }) &&
+        part(cluster, byX.slice(i), { ...body, x, width: right - x })
+      );
+    }
+    const byY = [...own].sort((a, b) => a.y - b.y);
+    for (let i = 1; i < byY.length; i += 1) {
+      const end = Math.max(...byY.slice(0, i).map((r) => r.y + r.height));
+      if (end > byY[i]!.y) continue;
+      const y = end + Math.min(REGION_CLEAR, (byY[i]!.y - end) / 2);
+      out.push({ cluster, from: { x: body.x, y }, to: { x: right, y } });
+      return (
+        part(cluster, byY.slice(0, i), { ...body, height: y - body.y }) &&
+        part(cluster, byY.slice(i), { ...body, y, height: foot - y })
+      );
+    }
+    return false;
+  };
+  for (const c of model.clusters) {
+    const own = (model.regions ?? []).flatMap((r) => (r.cluster === c.id ? (boxes.get(r.id) ?? []) : []));
+    const b = boxes.get(c.id)!;
+    const top = TITLE_BAND - 4;
+    if (!part(c.id, own, { ...b, y: b.y + top, height: b.height - top })) return undefined;
+  }
+  return out;
 };
 
 // ---------------------------------------------------------------- main path
@@ -803,15 +1112,19 @@ const placeLayout = (
 /**
  * Each node's main exit: the one edge out of it that the chart's main line follows. That is
  * a focal edge, else an edge on the way to a focal node or edge, else the edge that starts the
- * longest chain downstream, else the first in the source.
+ * longest chain downstream, else the first in the source that doesn't end a state diagram. A
+ * transition that goes back is never the main exit.
  */
 const compareScores = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number => {
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i]! - b[i]!;
   return 0;
 };
 
-const mainExits = (model: FlowchartModel): ReadonlySet<number> => {
-  const forward = model.edges.filter((e) => e.stroke !== "invisible" && e.from !== e.to);
+const mainExits = (model: FlowchartModel, backward: ReadonlySet<number>): ReadonlySet<number> => {
+  const forward = model.edges.filter(
+    (e) => e.stroke !== "invisible" && e.from !== e.to && e.note === undefined && !backward.has(e.index),
+  );
+  const finals = new Set(model.nodes.filter((n) => n.shape === "end").map((n) => n.id));
   const out = new Map<string, Array<FlowEdge>>();
   for (const e of forward) out.set(e.from, [...(out.get(e.from) ?? []), e]);
   const focalNodes = new Set(model.nodes.filter((n) => n.role === "focal").map((n) => n.id));
@@ -845,7 +1158,7 @@ const mainExits = (model: FlowchartModel): ReadonlySet<number> => {
     let best: FlowEdge | undefined;
     let bestScore: ReadonlyArray<number> = [];
     for (const e of edges) {
-      const score = [e.focal ? 1 : 0, focalNodes.has(e.to) || reachesFocal(e.to, new Set()) ? 1 : 0, depth(e.to, new Set())];
+      const score = [e.focal ? 1 : 0, focalNodes.has(e.to) || reachesFocal(e.to, new Set()) ? 1 : 0, depth(e.to, new Set()), finals.has(e.to) ? 0 : 1];
       // Highest score wins; a tie keeps the edge written first.
       if (best === undefined || compareScores(score, bestScore) > 0) {
         best = e;
@@ -879,10 +1192,15 @@ const decisionPorts = (
   const result = new Map<string, ReadonlyArray<DecisionPort>>();
   for (const n of model.nodes) {
     if (n.shape !== "diamond") continue;
-    const exits = model.edges.filter((e) => e.from === n.id && e.to !== n.id && e.stroke !== "invisible");
+    const exits = model.edges.filter(
+      (e) => e.from === n.id && e.to !== n.id && e.stroke !== "invisible" && e.note === undefined,
+    );
     if (exits.length < 2) continue;
-    // A side that holds the node's self-loops is theirs; with both taken, ELK picks the ports.
-    const taken = new Set((loops.get(n.id)?.loops ?? []).map((l) => l.side.toUpperCase()));
+    // A side that holds the node's self-loops or a note is theirs; with both taken, ELK picks the ports.
+    const taken = new Set<string>([
+      ...(loops.get(n.id)?.loops ?? []).map((l) => l.side.toUpperCase()),
+      ...sidesWithNotes(model, n.id),
+    ]);
     const free = sides.filter((side) => !taken.has(side));
     if (free.length === 0) continue;
     let k = 0;
@@ -899,10 +1217,11 @@ const decisionPorts = (
 };
 
 interface BesideNode {
-  readonly decision: string;
+  /** What it sits beside: a decision, or the state (or composite state) a note is about. */
+  readonly anchor: string;
   readonly edge: number;
   readonly side: DecisionPort["side"];
-  /** Length of the straight edge from the decision's vertex to the node. */
+  /** Length of the straight edge between the two. */
   readonly gap: number;
 }
 
@@ -924,17 +1243,19 @@ const besideNodes = (
       if (main.has(pt.edge) || own.some((other) => other !== pt && other.side === pt.side)) continue;
       const e = model.edges.find((k) => k.index === pt.edge)!;
       const across = pt.side === "EAST" || pt.side === "WEST";
-      const to = model.nodes.find((n) => n.id === e.to)!;
+      const to = model.nodes.find((n) => n.id === e.to);
+      // An edge to a composite state ends on a subgraph, which stays where ELK puts it.
+      if (to === undefined) continue;
       const deadEnd =
         e.stroke !== "invisible" &&
         to.shape !== "diamond" &&
         to.cluster === from.cluster &&
-        !model.clusters.some((c) => c.id === to.id) &&
+        to.region === from.region &&
         model.edges.every((k) => k.index === e.index || (k.from !== to.id && k.to !== to.id));
       if (!deadEnd || result.has(to.id)) continue;
       const lbl = labels.get(e.index);
       const room = lbl === undefined ? 0 : across ? edgeLabelSize(lbl).width : EDGE_LABEL.height;
-      result.set(to.id, { decision, edge: e.index, side: pt.side, gap: Math.max(BESIDE_GAP, snap4(room + 32)) });
+      result.set(to.id, { anchor: decision, edge: e.index, side: pt.side, gap: Math.max(BESIDE_GAP, snap4(room + 32)) });
     }
   }
   return result;
@@ -1002,6 +1323,22 @@ const LABEL_GAP = 2;
 /** Space kept between an edge label's backing and a subgraph's border. */
 const BORDER_CLEAR = 2;
 
+export const ARROWHEAD = { length: 10, width: 8 };
+
+const arrowheadBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
+  const box = (tip: Point, before: Point): Rect => {
+    const { length, width } = ARROWHEAD;
+    return vertical(tip, before)
+      ? { x: tip.x - width / 2, y: before.y < tip.y ? tip.y - length : tip.y, width, height: length }
+      : { x: before.x < tip.x ? tip.x - length : tip.x, y: tip.y - width / 2, width: length, height: width };
+  };
+  if (e.points.length < 2) return [];
+  return [
+    ...(e.edge.headEnd !== "none" ? [box(e.points.at(-1)!, e.points.at(-2)!)] : []),
+    ...(e.edge.headStart !== "none" ? [box(e.points[0]!, e.points[1]!)] : []),
+  ];
+};
+
 const holds = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x && inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -1015,20 +1352,31 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
  * segment), to the right of a vertical
  * run or above a horizontal one before the other side. A spot must keep off every node,
  * subgraph title, label already placed and line, and off every subgraph's border unless no
- * such spot is left. Names the first edge whose label has no spot at all, if any.
+ * such spot is left. The lines between a composite state's regions count as lines too. A label
+ * left without a good spot by the ones before it is placed first on another try. Names the first
+ * edge whose label has no spot at all, if any.
  */
 const placeEdgeLabels = (
   edges: ReadonlyArray<PositionedFlowEdge>,
   nodes: ReadonlyArray<PositionedFlowNode>,
   clusters: ReadonlyArray<PositionedFlowCluster>,
+  dividers: ReadonlyArray<RegionDivider>,
 ): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number } => {
   const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
-  const blocked: Array<Rect> = [...nodes, ...clusters.map((c) => c.titleBox)];
+  const isLoop = (e: PositionedFlowEdge): boolean => e.edge.from === e.edge.to;
   // Self-loop labels were placed with their loops.
-  for (const e of edges) if (e.label !== undefined && e.edge.from === e.edge.to) blocked.push(e.label);
+  const fixed: ReadonlyArray<Rect> = [
+    ...nodes,
+    ...edges.flatMap(arrowheadBoxes),
+    ...clusters.map((c) => c.titleBox),
+    ...edges.flatMap((e) => (e.label !== undefined && isLoop(e) ? [e.label] : [])),
+  ];
 
-  const fits = (r: Rect): boolean =>
-    !blocked.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, r));
+  const fits = (r: Rect, placed: ReadonlyArray<Rect>): boolean =>
+    !fixed.some((b) => rectsMeet(r, b)) &&
+    !placed.some((b) => rectsMeet(r, b)) &&
+    !segments.some((sg) => crossesRect(sg.a, sg.b, r)) &&
+    !dividers.some((d) => crossesRect(d.from, d.to, r));
 
   // A label's backing would blank out a border it sat on, or run right up to one.
   const offBorders = (r: Rect): boolean => {
@@ -1036,7 +1384,8 @@ const placeEdgeLabels = (
     return clusters.every((c) => !rectsMeet(clear, c) || holds(c, clear));
   };
 
-  const spotFor = (e: PositionedFlowEdge, w: number, h: number, accept: (r: Rect) => boolean): Rect | undefined => {
+  const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
+    const { width: w, height: h } = e.label!;
     const own = e.points
       .slice(1)
       .map((b, i) => ({ a: e.points[i]!, b }))
@@ -1060,27 +1409,55 @@ const placeEdgeLabels = (
                 { x: c - w / 2, y: a.y - LABEL_GAP - h, width: w, height: h },
                 { x: c - w / 2, y: a.y + LABEL_GAP, width: w, height: h },
               ];
-          for (const spot of spots) if (accept(spot) && fits(spot)) return spot;
+          for (const spot of spots) if (accept(spot)) return spot;
         }
       }
     }
     return undefined;
   };
 
-  const out: Array<PositionedFlowEdge> = [];
-  for (const e of edges) {
-    if (e.label === undefined || e.edge.from === e.edge.to) {
-      out.push(e);
-      continue;
-    }
-    const { width, height } = e.label;
-    const spot = spotFor(e, width, height, offBorders) ?? spotFor(e, width, height, () => true);
-    if (spot === undefined) return { edges, unplaced: e.edge.index };
-    const label = { ...e.label, x: spot.x, y: spot.y };
-    blocked.push(label);
-    out.push({ ...e, label });
+  interface Try {
+    readonly spots: ReadonlyMap<number, Rect>;
+    /** The first label with no spot off every border, and the first with no spot. */
+    readonly squeezed?: number;
+    readonly unplaced?: number;
   }
-  return { edges: out };
+  const labelled = edges.filter((e) => e.label !== undefined && !isLoop(e));
+  const place = (order: ReadonlyArray<PositionedFlowEdge>): Try => {
+    const spots = new Map<number, Rect>();
+    let squeezed: number | undefined;
+    for (const e of order) {
+      const placed = [...spots.values()];
+      let spot = spotFor(e, (r) => offBorders(r) && fits(r, placed));
+      if (spot === undefined) {
+        squeezed ??= e.edge.index;
+        spot = spotFor(e, (r) => fits(r, placed));
+      }
+      if (spot === undefined) return { spots, squeezed: squeezed!, unplaced: e.edge.index };
+      spots.set(e.edge.index, spot);
+    }
+    return { spots, ...(squeezed !== undefined ? { squeezed } : {}) };
+  };
+
+  let best = place(labelled);
+  const first: Array<number> = [];
+  // A label with no spot at all is the one to help, over one that only sits on a border. Each
+  // label is helped once, so this ends.
+  const toHelp = (tried: Try): number | undefined => tried.unplaced ?? tried.squeezed;
+  for (let stuck = toHelp(best); stuck !== undefined && !first.includes(stuck); ) {
+    first.unshift(stuck);
+    const rank = (e: PositionedFlowEdge): number => (first.includes(e.edge.index) ? first.indexOf(e.edge.index) : first.length);
+    const next = place([...labelled].sort((a, b) => rank(a) - rank(b)));
+    if (toHelp(next) === undefined || (best.unplaced !== undefined && next.unplaced === undefined)) best = next;
+    stuck = toHelp(next);
+  }
+  if (best.unplaced !== undefined) return { edges, unplaced: best.unplaced };
+  return {
+    edges: edges.map((e) => {
+      const spot = best.spots.get(e.edge.index);
+      return spot === undefined ? e : { ...e, label: { ...e.label!, x: spot.x, y: spot.y } };
+    }),
+  };
 };
 
 // ---------------------------------------------------------------- jog straightening
@@ -1119,7 +1496,8 @@ const runsAlongside = (a: Point, b: Point, c: Point, d: Point, gap: number): boo
 const straightenEndJogs = (
   model: FlowchartModel,
   routes: Map<number, Array<Point>>,
-  nodeById: ReadonlyMap<string, PositionedFlowNode>,
+  ends: ReadonlyMap<string, PositionedFlowNode>,
+  nodes: ReadonlyArray<PositionedFlowNode>,
   labelRects: ReadonlyArray<Rect>,
 ): void => {
   const tryStart = (index: number, pts: ReadonlyArray<Point>, n: PositionedFlowNode, other: string): ReadonlyArray<Point> | undefined => {
@@ -1144,7 +1522,7 @@ const straightenEndJogs = (
       }
     }
     // The straightened line keeps off other nodes, labels and edges.
-    for (const m of nodeById.values()) {
+    for (const m of nodes) {
       if (m.node.id !== n.node.id && m.node.id !== other && crossesRect(moved, p3, m)) return undefined;
     }
     if (labelRects.some((r) => crossesRect(moved, p3, r))) return undefined;
@@ -1158,8 +1536,8 @@ const straightenEndJogs = (
   for (const e of model.edges) {
     const pts = routes.get(e.index);
     if (pts === undefined) continue;
-    const from = nodeById.get(e.from)!;
-    const to = nodeById.get(e.to)!;
+    const from = ends.get(e.from)!;
+    const to = ends.get(e.to)!;
     const start = tryStart(e.index, pts, from, e.to);
     if (start !== undefined) routes.set(e.index, [...start]);
     const current = routes.get(e.index)!;
@@ -1194,6 +1572,8 @@ interface SelfLoopPlan {
 /** Half the gap between a loop's two legs, and how far it reaches out from the node, by level. */
 const loopSpread = (level: number): number => 8 + 8 * level;
 const loopReach = (level: number): number => 24 + 12 * level;
+/** A composite state is at least this big: a title band and one marker in its padding. */
+const SMALLEST_COMPOSITE = { width: CLUSTER_PAD * 2 + START_SIZE, height: TITLE_BAND + START_SIZE + CLUSTER_PAD } as const;
 const LOOP_LABEL_GAP = 6;
 const LOOP_LABEL_STEP = EDGE_LABEL.height + 4;
 
@@ -1207,19 +1587,23 @@ const planSelfLoops = (
   sized: ReadonlyMap<string, SizedNode>,
   labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
 ): ReadonlyMap<string, SelfLoopPlan> => {
-  const across = model.direction === "LR" || model.direction === "RL";
-  const sides: readonly [LoopSide, LoopSide] = across ? ["south", "north"] : ["east", "west"];
+  const across = flowsAcross(model);
   const plans = new Map<string, SelfLoopPlan>();
-  for (const n of model.nodes) {
+  for (const n of [...model.nodes, ...model.clusters]) {
     const own = model.edges.filter((e) => e.from === n.id && e.to === n.id && e.stroke !== "invisible");
     if (own.length === 0) continue;
-    const s = sized.get(n.id)!;
+    // A side with a note on it is taken; the normalizer turns down a node with none left.
+    const noted = sidesWithNotes(model, n.id);
+    const sides = (across ? (["south", "north"] as const) : (["east", "west"] as const)).filter(
+      (side) => !noted.has(side.toUpperCase() as BesideNode["side"]),
+    );
+    const s = sized.get(n.id) ?? SMALLEST_COMPOSITE;
     const planned: Array<PlannedLoop> = own.map((e, i) => {
       const lbl = labels.get(e.index);
       return {
         index: e.index,
-        side: sides[i % 2]!,
-        level: Math.floor(i / 2),
+        side: sides[i % sides.length]!,
+        level: Math.floor(i / sides.length),
         ...(lbl !== undefined ? { label: edgeLabelSize(lbl) } : {}),
       };
     });
@@ -1358,19 +1742,31 @@ const SHAPE_KINDS: ReadonlyArray<{ readonly label: string; readonly glyph: FlowS
   { label: "Preparation", glyph: "hexagon", shapes: ["hexagon"] },
 ];
 
+/** The same for a state diagram. */
+const STATE_KINDS: typeof SHAPE_KINDS = [
+  { label: "Initial", glyph: "start", shapes: ["start"] },
+  { label: "Final", glyph: "end", shapes: ["end"] },
+  // A state's corners would make a pill of a glyph this small.
+  { label: "State", glyph: "rect", shapes: ["round"] },
+  { label: "Choice", glyph: "diamond", shapes: ["diamond"] },
+  { label: "Fork / join", glyph: "bar", shapes: ["bar"] },
+  { label: "Note", glyph: "note", shapes: ["note"] },
+];
+
 const legendItemsFor = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {
-  const visible = model.edges.filter((e) => e.stroke !== "invisible");
+  const state = model.kind === "state";
+  const visible = model.edges.filter((e) => e.stroke !== "invisible" && e.note === undefined);
   const items: Array<Omit<FlowLegendItem, "x" | "y">> = [];
   // The shape tells the reader what kind of step it is, so the legend names each kind used;
   // with only one kind there is nothing to tell apart.
-  const kinds = SHAPE_KINDS.filter((k) => model.nodes.some((n) => k.shapes.includes(n.shape)));
+  const kinds = (state ? STATE_KINDS : SHAPE_KINDS).filter((k) => model.nodes.some((n) => k.shapes.includes(n.shape)));
   if (kinds.length > 1) for (const k of kinds) items.push({ kind: "shape", shape: k.glyph, label: k.label });
   const storesNamed = kinds.some((k) => k.glyph === "cylinder") && model.nodes.every((n) => n.role !== "store" || n.shape === "cylinder");
-  if (model.nodes.some((n) => n.role === "focal")) items.push({ kind: "focal-node", label: "Focal step" });
+  if (model.nodes.some((n) => n.role === "focal")) items.push({ kind: "focal-node", label: state ? "Focal state" : "Focal step" });
   if (!storesNamed && model.nodes.some((n) => n.role === "store")) items.push({ kind: "store", label: "Data store" });
   const special = visible.some((e) => e.stroke !== "normal" || e.focal);
   if (special && visible.some((e) => e.stroke === "normal" && !e.focal)) {
-    items.push({ kind: "link", label: "Flow" });
+    items.push({ kind: "link", label: state ? "Transition" : "Flow" });
   }
   if (visible.some((e) => e.stroke === "dotted" && !e.focal)) items.push({ kind: "dotted", label: "Dotted link" });
   if (visible.some((e) => e.stroke === "thick" && !e.focal)) items.push({ kind: "thick", label: "Thick link" });

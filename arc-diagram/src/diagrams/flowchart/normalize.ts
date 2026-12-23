@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
-import type { ArcAnnotations } from "../../parser/annotations.ts";
+import type { ArcAnnotations, FocalEdgeAnnotation } from "../../parser/annotations.ts";
 import type { ActorRole } from "../../themes.ts";
 import { decodeEntities } from "../shared/text.ts";
 import {
@@ -75,7 +75,7 @@ const SHAPES: Readonly<Record<string, FlowShape>> = {
   hexagon: "hexagon",
 };
 
-const DIRECTIONS: Readonly<Record<string, FlowDirection>> = {
+export const DIRECTIONS: Readonly<Record<string, FlowDirection>> = {
   TB: "TB",
   TD: "TB",
   BT: "BT",
@@ -125,6 +125,39 @@ const splitLabel = (raw: string, fallback: string, shape: FlowShape) => {
 
 const defaultRole = (shape: FlowShape): ActorRole => (shape === "cylinder" ? "store" : "backend");
 const defaultTag = (shape: FlowShape): string | undefined => (shape === "cylinder" ? "DB" : undefined);
+
+/** The focal edges asked for, MAX_FOCAL at most. */
+export const focalEdgesFrom = (
+  annotations: ArcAnnotations,
+  warnings: Array<string>,
+): ReadonlyArray<FocalEdgeAnnotation> => {
+  for (const e of annotations.focalEdges.slice(MAX_FOCAL)) {
+    warnings.push(`only ${MAX_FOCAL} focal edges are drawn; ignored ${e.from}->${e.to}`);
+  }
+  return annotations.focalEdges.slice(0, MAX_FOCAL);
+};
+
+/** Gives the focal role to nodes with a `role=focal` hint, then to `focal-node:` ones, MAX_FOCAL at most. */
+export const withFocalNodes = (
+  nodes: ReadonlyArray<FlowNode>,
+  annotations: ArcAnnotations,
+  warnings: Array<string>,
+): ReadonlyArray<FlowNode> => {
+  const focalIds: Array<string> = [];
+  const wanted = [...nodes.filter((n) => n.role === "focal").map((n) => n.id), ...annotations.focalNodes];
+  for (const id of wanted) {
+    if (focalIds.includes(id) || !nodes.some((n) => n.id === id)) continue;
+    if (focalIds.length >= MAX_FOCAL) {
+      warnings.push(`only ${MAX_FOCAL} focal nodes are drawn; ignored ${id}`);
+      continue;
+    }
+    focalIds.push(id);
+  }
+  return nodes.map((n): FlowNode => {
+    if (focalIds.includes(n.id)) return n.role === "focal" ? n : { ...n, role: "focal" };
+    return n.role === "focal" ? { ...n, role: defaultRole(n.shape) } : n;
+  });
+};
 
 export interface NormalizeFlowchartOptions {
   readonly title?: string | undefined;
@@ -263,14 +296,7 @@ export const normalizeFlowchartModel = (
 
     // ---- edges
     const nodeIds = new Set(nodes.map((n) => n.id));
-    const focalEdgeKeys = new Set<string>();
-    for (const e of annotations.focalEdges) {
-      if (focalEdgeKeys.size >= MAX_FOCAL) {
-        warnings.push(`only ${MAX_FOCAL} focal edges are drawn; ignored ${e.from}->${e.to}`);
-        continue;
-      }
-      focalEdgeKeys.add(`${e.from}\u0000${e.to}`);
-    }
+    const focalEdges = focalEdgesFrom(annotations, warnings);
 
     const edges: Array<FlowEdge> = [];
     for (const [index, e] of (raw.edges ?? []).entries()) {
@@ -302,7 +328,7 @@ export const normalizeFlowchartModel = (
         headEnd: heads.end,
         stroke,
         minlen: Math.max(1, Math.floor(e.length ?? 1)),
-        focal: stroke !== "invisible" && focalEdgeKeys.has(`${e.start}\u0000${e.end}`),
+        focal: stroke !== "invisible" && focalEdges.some((f) => f.from === e.start && f.to === e.end),
       });
     }
 
@@ -316,24 +342,7 @@ export const normalizeFlowchartModel = (
       warnings.push(`dropped the source's own styles: ${what}`);
     }
 
-    // ---- focal nodes: `role=focal` hints and `focal-node:` together, two at most
-    const focalIds: Array<string> = [];
-    const wantFocal = [
-      ...nodes.filter((n) => n.role === "focal").map((n) => n.id),
-      ...annotations.focalNodes,
-    ];
-    for (const id of wantFocal) {
-      if (focalIds.includes(id) || !nodeIds.has(id)) continue;
-      if (focalIds.length >= MAX_FOCAL) {
-        warnings.push(`only ${MAX_FOCAL} focal nodes are drawn; ignored ${id}`);
-        continue;
-      }
-      focalIds.push(id);
-    }
-    const finalNodes = nodes.map((n): FlowNode => {
-      if (focalIds.includes(n.id)) return n.role === "focal" ? n : { ...n, role: "focal" };
-      return n.role === "focal" ? { ...n, role: defaultRole(n.shape) } : n;
-    });
+    const finalNodes = withFocalNodes(nodes, annotations, warnings);
 
     const title =
       options.title ??
@@ -349,6 +358,7 @@ export const normalizeFlowchartModel = (
         : `Flowchart of ${finalNodes.length} node${finalNodes.length === 1 ? "" : "s"} and ${visibleEdges} edge${visibleEdges === 1 ? "" : "s"}${clusters.length > 0 ? ` in ${clusters.length} group${clusters.length === 1 ? "" : "s"}` : ""}.`;
 
     return {
+      kind: "flowchart",
       title,
       eyebrow,
       description,

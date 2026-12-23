@@ -1,0 +1,141 @@
+/** Geometry the flowchart and state diagram layout properties check with. */
+import {
+  shapeCornerRadius,
+  shapePolygon,
+  type FlowchartLayout,
+  type Point,
+  type PositionedFlowEdge,
+  type PositionedFlowNode,
+  type Rect,
+} from "../src/diagrams/flowchart/layout.ts";
+import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
+
+export const overlaps = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+export const contains = (outer: Rect, inner: Rect, slack = 0.01): boolean =>
+  inner.x >= outer.x - slack &&
+  inner.y >= outer.y - slack &&
+  inner.x + inner.width <= outer.x + outer.width + slack &&
+  inner.y + inner.height <= outer.y + outer.height + slack;
+
+export const describeRect = (r: Rect): string => `x ${r.x}..${r.x + r.width}, y ${r.y}..${r.y + r.height}`;
+
+/** Every rectangle and point the view draws from the layout. */
+export const drawn = (l: FlowchartLayout): ReadonlyArray<{ readonly what: string; readonly r: Rect }> => [
+  ...l.nodes.map((n) => ({ what: `node ${n.node.id}`, r: n })),
+  ...l.clusters.map((c) => ({ what: `subgraph ${c.cluster.id}`, r: c })),
+  ...l.clusters.map((c) => ({ what: `title of ${c.cluster.id}`, r: c.titleBox })),
+  ...l.edges.flatMap((e) => (e.label !== undefined ? [{ what: `label of edge ${e.edge.index}`, r: e.label }] : [])),
+  ...l.edges.flatMap((e) =>
+    e.points.map((p, i) => ({ what: `point ${i} of edge ${e.edge.index}`, r: { x: p.x, y: p.y, width: 0, height: 0 } })),
+  ),
+  ...(l.legend?.items ?? []).map((item) => ({
+    what: `legend "${item.label}"`,
+    r: { x: item.x, y: item.y - 8, width: 44 + estimateTextWidth(item.label, 9, 0.62), height: 16 },
+  })),
+];
+
+export const ancestors = (l: FlowchartLayout, clusterId: string | undefined): ReadonlyArray<string> => {
+  const out: Array<string> = [];
+  let c = clusterId;
+  while (c !== undefined) {
+    out.push(c);
+    c = l.clusters.find((k) => k.cluster.id === c)?.cluster.parent;
+  }
+  return out;
+};
+
+/** How far `p` is from the outline `n` is drawn with; 0 on the line. */
+export const outlineDistance = (n: PositionedFlowNode, p: Point): number => {
+  const polygon = shapePolygon(n.node.shape, n);
+  if (polygon !== undefined) {
+    let best = Infinity;
+    for (let i = 0; i < polygon.length; i += 1) {
+      const a = polygon[i]!;
+      const b = polygon[(i + 1) % polygon.length]!;
+      const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
+      best = Math.min(best, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
+    }
+    return best;
+  }
+  if (n.node.shape === "cylinder") {
+    // Half-ellipse caps on top and bottom joined by straight sides, as the view draws it:
+    // measured against a finely sampled copy of that outline.
+    const ry = Math.min(8, n.height / 6);
+    const rx = n.width / 2;
+    const outline: Array<Point> = [];
+    for (let i = 0; i <= 256; i += 1) {
+      const t = Math.PI + (Math.PI * i) / 256;
+      outline.push({ x: n.cx + rx * Math.cos(t), y: n.y + ry + ry * Math.sin(t) });
+    }
+    for (let i = 0; i <= 256; i += 1) {
+      const t = (Math.PI * i) / 256;
+      outline.push({ x: n.cx + rx * Math.cos(t), y: n.y + n.height - ry + ry * Math.sin(t) });
+    }
+    let best = Infinity;
+    for (let i = 0; i < outline.length; i += 1) {
+      const a = outline[i]!;
+      const b = outline[(i + 1) % outline.length]!;
+      const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1e-12;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
+      best = Math.min(best, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
+    }
+    return best;
+  }
+  // A rounded box: distance to the rectangle shrunk by the radius, minus the radius.
+  const r = Math.min(shapeCornerRadius(n.node.shape, n.width, n.height), n.width / 2, n.height / 2);
+  const qx = Math.abs(p.x - n.cx) - (n.width / 2 - r);
+  const qy = Math.abs(p.y - n.cy) - (n.height / 2 - r);
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+  const inside = Math.min(Math.max(qx, qy), 0);
+  return Math.abs(outside + inside - r);
+};
+
+export interface Segment {
+  readonly a: Point;
+  readonly b: Point;
+}
+
+export const segmentsOf = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
+  e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b }));
+
+export const isVertical = (s: Segment): boolean => Math.abs(s.a.x - s.b.x) < 0.01;
+export const isHorizontal = (s: Segment): boolean => Math.abs(s.a.y - s.b.y) < 0.01;
+
+export const arrowheads = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
+  const box = (tip: Point, before: Point): Rect => {
+    const long = Math.hypot(before.x - tip.x, before.y - tip.y);
+    const [ux, uy] = [(before.x - tip.x) / long, (before.y - tip.y) / long];
+    const xs = [tip.x - 4 * uy, tip.x + 4 * uy, tip.x + 10 * ux];
+    const ys = [tip.y - 4 * ux, tip.y + 4 * ux, tip.y + 10 * uy];
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  };
+  if (e.points.length < 2) return [];
+  return [
+    ...(e.edge.headEnd !== "none" ? [box(e.points.at(-1)!, e.points.at(-2)!)] : []),
+    ...(e.edge.headStart !== "none" ? [box(e.points[0]!, e.points[1]!)] : []),
+  ];
+};
+
+/** Whether an axis-aligned segment passes through the inside of `r` shrunk by `inset`. */
+export const segmentCrosses = (s: Segment, r: Rect, inset: number): boolean => {
+  const x0 = Math.min(s.a.x, s.b.x);
+  const x1 = Math.max(s.a.x, s.b.x);
+  const y0 = Math.min(s.a.y, s.b.y);
+  const y1 = Math.max(s.a.y, s.b.y);
+  return x1 > r.x + inset && x0 < r.x + r.width - inset && y1 > r.y + inset && y0 < r.y + r.height - inset;
+};
+
+/** Length two segments share when they lie on the same line (within 1px), else 0. */
+export const sharedStretch = (s: Segment, t: Segment): number => {
+  if (isVertical(s) && isVertical(t) && Math.abs(s.a.x - t.a.x) < 1) {
+    return Math.min(Math.max(s.a.y, s.b.y), Math.max(t.a.y, t.b.y)) - Math.max(Math.min(s.a.y, s.b.y), Math.min(t.a.y, t.b.y));
+  }
+  if (isHorizontal(s) && isHorizontal(t) && Math.abs(s.a.y - t.a.y) < 1) {
+    return Math.min(Math.max(s.a.x, s.b.x), Math.max(t.a.x, t.b.x)) - Math.max(Math.min(s.a.x, s.b.x), Math.min(t.a.x, t.b.x));
+  }
+  return 0;
+};

@@ -4,7 +4,11 @@ import type { ActorRole } from "../../themes.ts";
 export const FlowDirectionSchema = Schema.Literals(["TB", "BT", "LR", "RL"]);
 export type FlowDirection = typeof FlowDirectionSchema.Type;
 
-/** The node shapes the curated renderer draws. Every other Mermaid shape falls back. */
+/**
+ * The node shapes the curated renderer draws. Every other Mermaid shape falls back. The last
+ * four are only in state diagrams, which share this model, the layout and the exports: the
+ * initial and final markers, a fork or join bar, and a note.
+ */
 export const FlowShapeSchema = Schema.Literals([
   "rect",
   "round",
@@ -15,6 +19,10 @@ export const FlowShapeSchema = Schema.Literals([
   "cylinder",
   "subroutine",
   "hexagon",
+  "start",
+  "end",
+  "bar",
+  "note",
 ]);
 export type FlowShape = typeof FlowShapeSchema.Type;
 
@@ -28,7 +36,10 @@ export type FlowStroke = typeof FlowStrokeSchema.Type;
 
 export interface FlowNode {
   readonly id: string;
-  /** The name. A decision keeps every `<br/>` line here, joined with newlines. */
+  /**
+   * The name. A decision keeps every `<br/>` line here, joined with newlines. Empty for a
+   * shape drawn without text: a state diagram's markers, bars and choices.
+   */
   readonly label: string;
   /**
    * Lines after the first `<br/>`, joined with newlines, drawn smaller under the label. A
@@ -41,6 +52,8 @@ export interface FlowNode {
   readonly tag?: string | undefined;
   /** Id of the innermost subgraph that holds the node. */
   readonly cluster?: string | undefined;
+  /** Id of the parallel region of that subgraph the node is in, when it has any. */
+  readonly region?: string | undefined;
   /** URL from a Mermaid `click` statement. */
   readonly link?: string | undefined;
   readonly tooltip?: string | undefined;
@@ -58,6 +71,8 @@ export interface FlowEdge {
   /** Ranks the edge spans at least: Mermaid's link length (`--->` is 2). */
   readonly minlen: number;
   readonly focal: boolean;
+  /** Set on the line from a state to its note: the side of the state the note was asked for on. */
+  readonly note?: "left" | "right" | undefined;
 }
 
 export interface FlowCluster {
@@ -65,11 +80,22 @@ export interface FlowCluster {
   readonly title: string;
   /** Id of the subgraph that holds this one. */
   readonly parent?: string | undefined;
+  /** Id of the parallel region of its parent it is in, when that has any. */
+  readonly region?: string | undefined;
   /** 1 for a top-level subgraph, 2 for one inside it. */
   readonly depth: 1 | 2;
 }
 
+/** One of a composite state's parallel regions, set apart by dashed lines. */
+export interface FlowRegion {
+  readonly id: string;
+  /** Id of the composite state it is part of. */
+  readonly cluster: string;
+}
+
 export interface FlowchartModel {
+  /** What the source is. A state diagram's subgraphs are its composite states. */
+  readonly kind: "flowchart" | "state";
   readonly title: string;
   readonly eyebrow: string;
   readonly description: string;
@@ -78,6 +104,7 @@ export interface FlowchartModel {
   readonly edges: ReadonlyArray<FlowEdge>;
   /** Parents before children. */
   readonly clusters: ReadonlyArray<FlowCluster>;
+  readonly regions?: ReadonlyArray<FlowRegion> | undefined;
   /** Things the renderer dropped, such as styles under `--engine curated` or extra focal accents. */
   readonly warnings: ReadonlyArray<string>;
 }
@@ -85,5 +112,5 @@ export interface FlowchartModel {
 /** Most focal nodes and focal edges one flowchart may highlight. */
 export const MAX_FOCAL = 2;
 
-/** Above this many nodes a flowchart falls back to Mermaid: split it instead. */
+/** Above this many nodes (or states) a chart falls back to Mermaid: split it instead. */
 export const MAX_CURATED_NODES = 40;

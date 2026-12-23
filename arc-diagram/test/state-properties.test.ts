@@ -1,0 +1,613 @@
+/**
+ * Property tests for the curated state diagram layout: the rules flowcharts keep, on Mermaid
+ * source that fast-check generates, through the real parser, normalizer and ELK layout.
+ *
+ * These sample inputs; they prove nothing. A pass means no failure in the runs below.
+ * FC_SEED and FC_RUNS work as in flowchart-properties.test.ts.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { Effect } from "effect";
+import fc from "fast-check";
+import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
+import { layoutFlowchart, type FlowchartLayout, type PositionedFlowNode, type Rect } from "../src/diagrams/flowchart/layout.ts";
+import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
+import { normalizeStateModel } from "../src/diagrams/state/normalize.ts";
+import { prepareMermaid } from "../src/parser/mermaid.ts";
+import { resolveTheme } from "../src/themes.ts";
+import { drawioCells } from "./drawio-cells.ts";
+import {
+  ancestors,
+  arrowheads,
+  contains,
+  describeRect,
+  drawn,
+  isHorizontal,
+  isVertical,
+  outlineDistance,
+  overlaps,
+  segmentCrosses,
+  segmentsOf,
+  sharedStretch,
+} from "./flow-geometry.ts";
+
+const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
+const SEED = Number(process.env["FC_SEED"] ?? 20261223);
+const params = { numRuns: RUNS, seed: SEED, includeErrorInReport: true };
+const THEME = await Effect.runPromise(resolveTheme("arc", "light"));
+
+// ---------------------------------------------------------------- generators
+
+const word = fc.oneof(
+  { weight: 6, arbitrary: fc.constantFrom("idle", "queued", "running", "POST /v1/items", "200", "retry", "ok") },
+  { weight: 1, arbitrary: fc.integer({ min: 12, max: 60 }).map((n) => "x".repeat(n)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 14 }).map((n) => "認証".repeat(n)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 8 }).map((n) => "запрос".repeat(n)) },
+);
+const text = (max: number) => fc.array(word, { minLength: 1, maxLength: max }).map((ws) => ws.join(" "));
+
+/** Where a state can be: the chart itself, a composite, or one region of a composite. */
+interface Place {
+  readonly title: string;
+  /** Index of the place around this one, or -1. */
+  readonly parent: number;
+  /** For a region, the place of its composite. Undefined for a composite. */
+  readonly regionOf?: number | undefined;
+}
+
+interface Diagram {
+  readonly dir: string;
+  readonly places: ReadonlyArray<Place>;
+  readonly states: ReadonlyArray<{
+    readonly kind: "plain" | "fork" | "join" | "choice";
+    readonly descriptions: ReadonlyArray<string>;
+    readonly tag: string | undefined;
+    readonly place: number;
+    /** Whether the initial marker around it leads here, and whether it leads to the final one. */
+    readonly initial: boolean;
+    readonly final: boolean;
+  }>;
+  /** Transitions between states, or composites where an index is past the last state. */
+  readonly transitions: ReadonlyArray<{ readonly a: number; readonly b: number; readonly label: string | undefined }>;
+  readonly notes: ReadonlyArray<{ readonly on: number; readonly side: "left" | "right"; readonly lines: ReadonlyArray<string> }>;
+  readonly focal: ReadonlyArray<number>;
+}
+
+const diagram: fc.Arbitrary<Diagram> = fc
+  .record({
+    dir: fc.constantFrom("TB", "BT", "LR", "RL"),
+    outer: fc.array(
+      fc.record({
+        title: text(3),
+        regions: fc.constantFrom(0, 0, 0, 2, 3),
+        inner: fc.option(text(3), { nil: undefined }),
+      }),
+      { maxLength: 3 },
+    ),
+    count: fc.integer({ min: 1, max: 10 }),
+  })
+  .chain(({ dir, outer, count }) => {
+    const places: Array<Place> = [];
+    for (const o of outer) {
+      const own = places.length;
+      places.push({ title: o.title, parent: -1 });
+      for (let r = 0; r < o.regions; r += 1) places.push({ title: "", parent: own, regionOf: own });
+      // A composite inside goes into the last region, when there are any.
+      if (o.inner !== undefined) places.push({ title: o.inner, parent: places.length - 1 });
+    }
+    const composites = places.filter((p) => p.regionOf === undefined).length;
+    const state = fc.record({
+      kind: fc.constantFrom("plain", "plain", "plain", "plain", "plain", "fork", "join", "choice"),
+      descriptions: fc.array(text(5), { maxLength: 3 }),
+      tag: fc.option(fc.constantFrom("db", "api"), { nil: undefined, freq: 6 }),
+      place: fc.integer({ min: -1, max: places.length - 1 }),
+      initial: fc.boolean(),
+      final: fc.constantFrom(true, false, false),
+    });
+    const end = fc.integer({ min: 0, max: count + composites - 1 });
+    return fc.record({
+      dir: fc.constant(dir),
+      places: fc.constant(places),
+      states: fc.array(state, { minLength: count, maxLength: count }),
+      transitions: fc.array(fc.record({ a: end, b: end, label: fc.option(text(4), { nil: undefined, freq: 3 }) }), { maxLength: 14 }),
+      notes: fc.array(
+        fc.record({ on: end, side: fc.constantFrom("left", "right"), lines: fc.array(text(8), { minLength: 1, maxLength: 3 }) }),
+        { maxLength: 3 },
+      ),
+      focal: fc.array(fc.integer({ min: 0, max: count - 1 }), { maxLength: 2 }),
+    });
+  }) as fc.Arbitrary<Diagram>;
+
+/** Where a state goes when its place is a composite with regions, which holds states only in those. */
+const settle = (d: Diagram, place: number): number => {
+  const region = d.places.findIndex((p) => p.regionOf === place);
+  return place >= 0 && region >= 0 ? region : place;
+};
+
+/** The names transitions and notes can use, with the place each is in: states, then composites. */
+const endsOf = (d: Diagram): ReadonlyArray<{ readonly id: string; readonly place: number }> => [
+  ...d.states.map((s, i) => ({ id: `s${i}`, place: settle(d, s.place) })),
+  ...d.places.flatMap((p, i) => (p.regionOf === undefined ? [{ id: `C${i}`, place: p.parent }] : [])),
+];
+
+const placesAround = (d: Diagram, place: number): ReadonlyArray<number> =>
+  place < 0 ? [] : [place, ...placesAround(d, d.places[place]!.parent)];
+
+const toMermaid = (d: Diagram): string => {
+  const out: Array<string> = ["stateDiagram-v2", `  direction ${d.dir}`];
+  for (const i of d.focal) out.push(`  %% @arc focal-node: s${i}`);
+  d.states.forEach((s, i) => {
+    if (s.tag !== undefined) out.push(`  %% @arc node s${i} tag=${s.tag}`);
+  });
+  const emit = (place: number, ind: string): void => {
+    d.states.forEach((s, i) => {
+      if (settle(d, s.place) !== place) return;
+      if (s.kind === "plain") {
+        out.push(`${ind}s${i}`);
+        for (const line of s.descriptions) out.push(`${ind}s${i} : ${line}`);
+      } else out.push(`${ind}state s${i} <<${s.kind}>>`);
+      if (s.initial) out.push(`${ind}[*] --> s${i}`);
+      if (s.final) out.push(`${ind}s${i} --> [*]`);
+    });
+    let first = true;
+    d.places.forEach((p, j) => {
+      if (p.parent !== place) return;
+      if (p.regionOf !== undefined) {
+        if (!first) out.push(`${ind}--`);
+        first = false;
+        emit(j, ind);
+        return;
+      }
+      out.push(`${ind}state "${p.title}" as C${j} {`);
+      emit(j, `${ind}  `);
+      out.push(`${ind}}`);
+    });
+  };
+  emit(-1, "  ");
+  const ends = endsOf(d);
+  const placeIn = (end: { readonly id: string }) => (end.id.startsWith("C") ? Number(end.id.slice(1)) : -2);
+  for (const t of d.transitions) {
+    const [a, b] = [ends[t.a]!, ends[t.b]!];
+    // A transition between a composite and something in it falls back.
+    // So does one from a fork or join to itself, which means nothing.
+    if (t.a === t.b && ["fork", "join"].includes(d.states[t.a]?.kind ?? "")) continue;
+    if (placesAround(d, a.place).includes(placeIn(b)) || placesAround(d, b.place).includes(placeIn(a))) continue;
+    out.push(`  ${a.id} --> ${b.id}${t.label !== undefined ? ` : ${t.label}` : ""}`);
+  }
+  // As does a state with notes on both sides and a transition to itself.
+  const looped = new Set(d.transitions.filter((t) => t.a === t.b).map((t) => t.a));
+  const sides = new Map<number, string>();
+  for (const n of d.notes) {
+    const side = looped.has(n.on) ? (sides.get(n.on) ?? n.side) : n.side;
+    sides.set(n.on, side);
+    out.push(`  note ${side} of ${ends[n.on]!.id}`, ...n.lines.map((l) => `    ${l}`), "  end note");
+  }
+  return out.join("\n");
+};
+
+interface Rendered {
+  readonly model: FlowchartModel;
+  readonly layout?: FlowchartLayout;
+  readonly declined?: string;
+}
+
+const renderFresh = async (source: string): Promise<Rendered> => {
+  const prepared = await Effect.runPromise(prepareMermaid(source));
+  const model = await Effect.runPromise(normalizeStateModel(prepared.model, prepared.annotations));
+  const result = await Effect.runPromise(layoutFlowchart(model).pipe(Effect.result));
+  return result._tag === "Success" ? { model, layout: result.success } : { model, declined: result.failure.reason };
+};
+
+// Every property generates the same diagrams from the same seed, so each is laid out once.
+const rendered = new Map<string, Promise<Rendered>>();
+const render = (source: string): Promise<Rendered> => {
+  const known = rendered.get(source) ?? renderFresh(source);
+  rendered.set(source, known);
+  return known;
+};
+
+/** Runs a check on every generated diagram the layout accepts; the decline test counts the rest. */
+const always = (check: (l: FlowchartLayout, m: FlowchartModel) => void) => async () => {
+  await fc.assert(
+    fc.asyncProperty(diagram, async (d) => {
+      const source = toMermaid(d);
+      const { model, layout } = await render(source);
+      fc.pre(layout !== undefined);
+      try {
+        check(layout!, model);
+      } catch (e) {
+        throw new Error(`${(e as Error).message}\n${source}`);
+      }
+    }),
+    params,
+  );
+};
+
+/** The composites around a state or composite, and a composite itself. */
+const compositesOf = (l: FlowchartLayout, id: string): ReadonlyArray<string> =>
+  ancestors(l, l.clusters.some((c) => c.cluster.id === id) ? id : l.nodes.find((n) => n.node.id === id)!.node.cluster);
+
+/** The shape or frame an edge ends on. */
+const endOf = (l: FlowchartLayout, id: string): PositionedFlowNode => {
+  const n = l.nodes.find((k) => k.node.id === id);
+  if (n !== undefined) return n;
+  const c = l.clusters.find((k) => k.cluster.id === id)!;
+  const at = { x: c.x, y: c.y, width: c.width, height: c.height, cx: c.x + c.width / 2, cy: c.y + c.height / 2 };
+  return { ...at, node: { id, label: "", shape: "round", role: "backend" }, textBox: at, labelLines: [], sublabelLines: [] };
+};
+
+// ---------------------------------------------------------------- properties
+
+describe("state diagram layout properties (fast-check)", () => {
+  it("draws nothing off the canvas", always((l) => {
+    const off = drawn(l).filter(({ r }) => r.x < 0 || r.y < 0 || r.x + r.width > l.width || r.y + r.height > l.height);
+    assert.deepEqual(off.map(({ what, r }) => `${what} spans ${describeRect(r)} on ${l.width}x${l.height}`), []);
+  }));
+
+  it("keeps states, notes, labels and composite titles from overlapping", always((l) => {
+    const boxes: ReadonlyArray<readonly [string, Rect]> = [
+      ...l.nodes.map((n) => [n.node.id, n] as const),
+      ...l.clusters.map((c) => [`title of ${c.cluster.id}`, c.titleBox] as const),
+      ...l.edges.flatMap((e) => (e.label !== undefined ? [[`label of ${e.edge.index}`, e.label] as const] : [])),
+    ];
+    const clashes = boxes.flatMap(([a, r], i) => boxes.slice(i + 1).flatMap(([b, s]) => (overlaps(r, s) ? [`${a} and ${b}`] : [])));
+    assert.deepEqual(clashes, []);
+  }));
+
+  it("draws each state and note inside its composites, and other composites apart", always((l) => {
+    const byId = new Map(l.clusters.map((c) => [c.cluster.id, c]));
+    for (const n of l.nodes) {
+      const own = ancestors(l, n.node.cluster);
+      for (const c of l.clusters) {
+        if (own.includes(c.cluster.id)) assert.ok(contains(c, n), `${n.node.id} leaves ${c.cluster.id}`);
+        else assert.ok(!overlaps(c, n), `${n.node.id} is on ${c.cluster.id}`);
+      }
+    }
+    for (const c of l.clusters) {
+      assert.ok(contains(c, c.titleBox), `title of ${c.cluster.id} leaves it`);
+      if (c.cluster.parent !== undefined) assert.ok(contains(byId.get(c.cluster.parent)!, c), `${c.cluster.id} leaves its parent`);
+      for (const k of l.clusters) {
+        const related = ancestors(l, c.cluster.id).includes(k.cluster.id) || ancestors(l, k.cluster.id).includes(c.cluster.id);
+        if (!related) assert.ok(!overlaps(c, k), `${c.cluster.id} and ${k.cluster.id} overlap`);
+      }
+    }
+  }));
+
+  it("parts a composite's regions with a line that crosses none of its states", always((l, m) => {
+    for (const c of l.clusters) {
+      const regions = (m.regions ?? []).filter((r) => r.cluster === c.cluster.id).length;
+      const own = (l.dividers ?? []).filter((d) => d.cluster === c.cluster.id);
+      assert.equal(own.length, Math.max(0, regions - 1), `${c.cluster.id} has ${regions} regions`);
+      for (const d of own) {
+        const line = { a: d.from, b: d.to };
+        assert.ok(isVertical(line) || isHorizontal(line));
+        for (const n of l.nodes) assert.ok(!segmentCrosses(line, n, 0), `a divider of ${c.cluster.id} crosses ${n.node.id}`);
+        for (const k of l.clusters) {
+          if (ancestors(l, k.cluster.parent).includes(c.cluster.id)) assert.ok(!segmentCrosses(line, k, 0), `a divider crosses ${k.cluster.id}`);
+        }
+        for (const e of l.edges) if (e.label !== undefined) assert.ok(!segmentCrosses(line, e.label, 0.5), `a divider crosses label ${e.edge.index}`);
+      }
+      // Any two states of different regions have a divider between them.
+      const inside = l.nodes.filter((n) => n.node.cluster === c.cluster.id);
+      inside.forEach((n, i) => {
+        for (const k of inside.slice(i + 1)) {
+          const parted = own.some((d) =>
+            isVertical({ a: d.from, b: d.to })
+              ? n.cx > d.from.x !== k.cx > d.from.x && [n, k].some((s) => s.cy > d.from.y && s.cy < d.to.y)
+              : n.cy > d.from.y !== k.cy > d.from.y && [n, k].some((s) => s.cx > d.from.x && s.cx < d.to.x),
+          );
+          if (n.node.region !== k.node.region) assert.ok(parted, `no divider parts ${n.node.id} from ${k.node.id}`);
+        }
+      });
+    }
+  }));
+
+  it("keeps a composite's regions in source order, unless a transition joins two of them", always((l, m) => {
+    const placed = [
+      ...l.nodes.map((n) => ({ ...n.node, r: n as Rect })),
+      ...l.clusters.map((c) => ({ id: c.cluster.id, cluster: c.cluster.parent, region: c.cluster.region, r: c as Rect })),
+    ];
+    /** The region of a composite that holds a state or composite, however deep. */
+    const regionIn = (composite: string, id: string | undefined): string | undefined => {
+      const at = placed.find((p) => p.id === id);
+      return at === undefined || at.cluster === composite ? at?.region : regionIn(composite, at.cluster);
+    };
+    const across = m.direction === "LR" || m.direction === "RL";
+    for (const c of m.clusters) {
+      const joined = m.edges.some((e) => {
+        const [a, b] = [regionIn(c.id, e.from), regionIn(c.id, e.to)];
+        return a !== undefined && b !== undefined && a !== b;
+      });
+      if (joined) continue;
+      const spans = (m.regions ?? [])
+        .filter((r) => r.cluster === c.id)
+        .map((r) => {
+          const own = placed.filter((p) => p.region === r.id).map((p) => p.r);
+          return across
+            ? { from: Math.min(...own.map((o) => o.y)), to: Math.max(...own.map((o) => o.y + o.height)) }
+            : { from: Math.min(...own.map((o) => o.x)), to: Math.max(...own.map((o) => o.x + o.width)) };
+        });
+      spans.slice(1).forEach((s, i) => assert.ok(spans[i]!.to < s.from, `region ${i + 2} of ${c.id} comes before region ${i + 1}`));
+    }
+  }));
+
+  it("starts and ends each transition on the outline of a state or composite", always((l) => {
+    for (const e of l.edges) {
+      for (const [p, id] of [[e.points[0]!, e.edge.from], [e.points[e.points.length - 1]!, e.edge.to]] as const) {
+        const gap = outlineDistance(endOf(l, id), p);
+        assert.ok(gap <= 1, `edge ${e.edge.index} ends ${gap.toFixed(2)}px off ${id}`);
+      }
+    }
+  }));
+
+  it("keeps the ends of transitions on one state or bar 8px apart", always((l) => {
+    for (const n of l.nodes) {
+      if (n.node.shape !== "round" && n.node.shape !== "bar") continue;
+      const ends = l.edges
+        .filter((e) => e.edge.note === undefined)
+        .flatMap((e) => [
+          ...(e.edge.from === n.node.id ? [e.points[0]!] : []),
+          ...(e.edge.to === n.node.id ? [e.points.at(-1)!] : []),
+        ]);
+      ends.forEach((p, i) => {
+        for (const q of ends.slice(i + 1)) {
+          const gap = Math.hypot(p.x - q.x, p.y - q.y);
+          assert.ok(gap >= 7.99, `two transitions end ${gap.toFixed(1)}px apart on ${n.node.id}`);
+        }
+      });
+    }
+  }));
+
+  it("routes every edge in horizontal and vertical runs, behind no state", always((l) => {
+    for (const e of l.edges) {
+      for (const s of segmentsOf(e)) {
+        assert.ok(isVertical(s) || isHorizontal(s), `edge ${e.edge.index} runs diagonally`);
+        for (const n of l.nodes) {
+          if (n.node.id === e.edge.from || n.node.id === e.edge.to) continue;
+          assert.ok(!segmentCrosses(s, n, 1), `edge ${e.edge.index} runs behind ${n.node.id}`);
+        }
+      }
+    }
+  }));
+
+  // The layout widens a composite to get its title clear, and keeps the drawing it has when that
+  // can't be done: the line breaks behind the title. One in about 20,000 diagrams came to that.
+  it("runs an edge behind a composite's title in at most one diagram in 1,000", async () => {
+    const behind: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const source = toMermaid(d);
+        const { layout: l } = await render(source);
+        const crossed = l?.clusters.find((c) => l.edges.some((e) => segmentsOf(e).some((s) => segmentCrosses(s, c.titleBox, 0.5))));
+        if (crossed !== undefined) behind.push(`the title of ${crossed.cluster.id}\n${source}`);
+      }),
+      params,
+    );
+    assert.ok(behind.length <= Math.ceil(RUNS / 1000), `${behind.length} of ${RUNS}:\n${behind.slice(0, 3).join("\n")}`);
+  });
+
+  it("runs no edge through a composite it neither enters nor leaves", always((l) => {
+    for (const e of l.edges) {
+      const inside = new Set([...compositesOf(l, e.edge.from), ...compositesOf(l, e.edge.to)]);
+      for (const c of l.clusters) {
+        if (inside.has(c.cluster.id)) continue;
+        for (const s of segmentsOf(e)) assert.ok(!segmentCrosses(s, c, 1), `edge ${e.edge.index} runs through ${c.cluster.id}`);
+      }
+    }
+  }));
+
+  it("never lets two edges share a stretch of line", always((l) => {
+    l.edges.forEach((a, i) => {
+      for (const b of l.edges.slice(i + 1)) {
+        for (const s of segmentsOf(a)) {
+          for (const t of segmentsOf(b)) assert.ok(sharedStretch(s, t) <= 1, `edges ${a.edge.index} and ${b.edge.index} share a line`);
+        }
+      }
+    });
+  }));
+
+  // A longer label can run out of clear spots: eight in 15,000 generated diagrams were drawn over a
+  // frame, the shortest 248px wide.
+  it("keeps every edge label off every line, and up to 200px wide off every frame", always((l) => {
+    for (const { edge, label } of l.edges) {
+      if (label === undefined) continue;
+      for (const e of l.edges) {
+        for (const s of segmentsOf(e)) assert.ok(!segmentCrosses(s, label, 0.5), `edge ${e.edge.index} runs through the label of ${edge.index}`);
+      }
+      if (label.width > 200) continue;
+      for (const c of l.clusters) assert.ok(!overlaps(label, c) || contains(c, label), `the label of ${edge.index} is on the frame of ${c.cluster.id}`);
+    }
+  }));
+
+  it("keeps every edge label off every arrowhead", always((l) => {
+    for (const { edge, label } of l.edges) {
+      if (label === undefined) continue;
+      for (const e of l.edges) {
+        for (const head of arrowheads(e)) assert.ok(!overlaps(head, label), `the label of ${edge.index} is on the head of ${e.edge.index}`);
+      }
+    }
+  }));
+
+  it("puts each note beside its state, on the side it was asked for", always((l, m) => {
+    const across = m.direction === "LR" || m.direction === "RL";
+    for (const e of l.edges) {
+      if (e.edge.note === undefined) continue;
+      const state = endOf(l, e.edge.from);
+      const note = endOf(l, e.edge.to);
+      assert.equal(e.points.length, 2);
+      if (across) {
+        assert.ok(Math.abs(note.cx - state.cx) < 0.01);
+        assert.ok(e.edge.note === "left" ? note.y + note.height < state.y : note.y > state.y + state.height);
+      } else {
+        assert.ok(Math.abs(note.cy - state.cy) < 0.01);
+        assert.ok(e.edge.note === "left" ? note.x + note.width < state.x : note.x > state.x + state.width);
+      }
+    }
+  }));
+
+  it("draws an initial marker before the state it leads to", always((l, m) => {
+    const along = (n: PositionedFlowNode): number => ({ TB: n.cy, BT: -n.cy, LR: n.cx, RL: -n.cx })[m.direction];
+    for (const e of l.edges) {
+      const from = endOf(l, e.edge.from);
+      if (from.node.shape === "start") assert.ok(along(from) < along(endOf(l, e.edge.to)), `${e.edge.from} is past ${e.edge.to}`);
+    }
+  }));
+
+  it("exports every state, composite, note and transition to draw.io, in place and attached", always((l, m) => {
+    const cells = drawioCells(buildFlowchartMxFile(m, l, THEME));
+    const at = (id: string): { readonly x: number; readonly y: number } => {
+      const c = cells.get(id)!;
+      const up = c.parent === "1" ? { x: 0, y: 0 } : at(c.parent);
+      return { x: up.x + c.x, y: up.y + c.y };
+    };
+    const boxes = [...l.nodes.map((n) => [`n-${n.node.id}`, n] as const), ...l.clusters.map((c) => [`c-${c.cluster.id}`, c] as const)];
+    const count = (kind: string) => [...cells.values()].filter((c) => c.kind === kind).length;
+    assert.equal(count("vertex"), boxes.length);
+    assert.equal(count("edge"), m.edges.length + (l.dividers ?? []).length);
+    for (const [id, r] of boxes) {
+      const p = at(id);
+      assert.ok(Math.abs(p.x - r.x) < 0.01 && Math.abs(p.y - r.y) < 0.01, `${id} moved`);
+    }
+    for (const e of m.edges) {
+      const cell = cells.get(`e-${e.index}`)!;
+      for (const [end, id] of [[cell.source, e.from], [cell.target, e.to]] as const) {
+        assert.equal(end, `${m.clusters.some((c) => c.id === id) ? "c" : "n"}-${id}`);
+      }
+    }
+  }));
+
+  it("declines rarely: under 1% of generated state diagrams fall back for layout", async () => {
+    const reasons: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const source = toMermaid(d);
+        const { declined } = await render(source);
+        if (declined !== undefined) reasons.push(`${declined}\n${source}`);
+      }),
+      params,
+    );
+    if (process.env["FC_REPORT"] === "1") console.log(`declined ${reasons.length} of ${RUNS}`, reasons.map((r) => r.split("\n")[0]));
+    assert.ok(reasons.length <= RUNS / 100, `${reasons.length} of ${RUNS} declined:\n${reasons.slice(0, 5).join("\n")}`);
+  });
+
+  it("gives the same layout for the same source", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        assert.deepEqual(await renderFresh(toMermaid(d)), await render(toMermaid(d)));
+      }),
+      { ...params, numRuns: Math.max(1, Math.floor(RUNS / 10)) },
+    );
+  });
+});
+
+// ---------------------------------------------------------------- shrunk failures and choices kept
+
+describe("state diagram layout, by example", () => {
+  const laidOut = async (body: string): Promise<{ readonly l: FlowchartLayout; readonly m: FlowchartModel }> => {
+    const { model, layout, declined } = await render(`stateDiagram-v2\n${body}`);
+    assert.ok(layout !== undefined, declined);
+    return { l: layout, m: model };
+  };
+  const at = (l: FlowchartLayout, id: string): PositionedFlowNode => {
+    const n = l.nodes.find((k) => k.node.id === id);
+    assert.ok(n !== undefined, id);
+    return n;
+  };
+
+  it("puts a cycle's states in the order they follow the initial marker", async () => {
+    // Left to itself, ELK breaks a cycle where it likes, which can put the first state last.
+    const { l, m } = await laidOut(`
+      Failed --> Idle : reset
+      Busy --> Idle : done
+      [*] --> Idle
+      Idle --> Busy : start
+      Busy --> Failed : error`);
+    const start = m.nodes.find((n) => n.shape === "start")!.id;
+    const down = [start, "Idle", "Busy", "Failed"].map((id) => at(l, id).cy);
+    assert.deepEqual(down, [...down].sort((a, b) => a - b));
+    assert.equal(at(l, start).cx, at(l, "Idle").cx);
+  });
+
+  it("keeps parallel regions in the order they were written, one line between each two", async () => {
+    const regions = (dir: string) => `
+      direction ${dir}
+      state Active {
+        [*] --> A
+        --
+        [*] --> B
+        --
+        [*] --> C
+      }`;
+    const down = await laidOut(regions("TB"));
+    assert.ok(at(down.l, "A").cx < at(down.l, "B").cx && at(down.l, "B").cx < at(down.l, "C").cx);
+    const across = await laidOut(regions("LR"));
+    assert.ok(at(across.l, "A").cy < at(across.l, "B").cy && at(across.l, "B").cy < at(across.l, "C").cy);
+    for (const { l } of [down, across]) assert.equal(l.dividers?.length, 2);
+  });
+
+  it("draws no pocket and no line for a region with nothing in it", async () => {
+    const { l } = await laidOut(`
+      state Active {
+        A --> B
+        --
+        --
+        C --> D
+      }`);
+    assert.equal(l.dividers?.length, 1);
+  });
+
+  it("makes a choice big enough to keep its exits apart and square", async () => {
+    const { l } = await laidOut(`
+      state pick <<choice>>
+      Asked --> pick
+      ${["A", "B", "C", "D", "E", "F", "G"].map((s, i) => `pick --> ${s} : case ${i + 1}`).join("\n      ")}`);
+    const exits = l.edges.filter((e) => e.edge.from === "pick");
+    for (const s of exits.flatMap(segmentsOf)) assert.ok(isHorizontal(s) || isVertical(s));
+    for (const [i, a] of exits.entries()) {
+      for (const b of exits.slice(i + 1)) {
+        assert.ok(Math.hypot(a.points[0]!.x - b.points[0]!.x, a.points[0]!.y - b.points[0]!.y) >= 4, `${a.edge.to} and ${b.edge.to}`);
+      }
+    }
+  });
+
+  it("makes a state long enough for its transitions to itself, beside a note", async () => {
+    const { l } = await laidOut(`
+      Busy --> Busy : tick
+      Busy --> Busy : retry
+      Busy --> Busy : reload
+      note right of Busy : Runs once a minute`);
+    const busy = at(l, "Busy");
+    const ends = l.edges.filter((e) => e.edge.to === "Busy").flatMap((e) => [e.points[0]!, e.points.at(-1)!]);
+    assert.equal(ends.length, 6);
+    // The note has the right side, so all three are on the left.
+    for (const p of ends) assert.ok(p.x < busy.cx && outlineDistance(busy, p) <= 1);
+  });
+
+  it("sends a choice's main exit onward, not back up the flow", async () => {
+    const { l } = await laidOut(`
+      state pick <<choice>>
+      [*] --> Draft
+      Draft --> Review
+      Review --> pick
+      pick --> Draft : changes asked for
+      pick --> Merged : approved
+      Merged --> [*]`);
+    assert.equal(at(l, "Merged").cx, at(l, "pick").cx);
+    assert.equal(l.edges.find((e) => e.edge.to === "Merged")!.points.length, 2);
+  });
+
+  it("puts a note on its side when the chart runs down, and above or below when it runs across", async () => {
+    const notes = (dir: string) => `
+      direction ${dir}
+      [*] --> A
+      A --> [*]
+      note left of A : before
+      note right of A : after`;
+    const { l: down } = await laidOut(notes("TB"));
+    assert.ok(at(down, "note:1").cx < at(down, "A").x && at(down, "note:2").x > at(down, "A").cx);
+    assert.equal(at(down, "note:1").cy, at(down, "A").cy);
+    const { l: across } = await laidOut(notes("LR"));
+    assert.ok(at(across, "note:1").cy < at(across, "A").y && at(across, "note:2").y > at(across, "A").cy);
+    assert.equal(at(across, "note:1").cx, at(across, "A").cx);
+  });
+});
