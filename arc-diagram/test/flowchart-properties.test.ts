@@ -490,6 +490,26 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
+  // A long label can run out of clear spots, and is then drawn over a border: nine labels in 30,000
+  // generated charts, the shortest 196px wide.
+  it("keeps every edge label of up to 160px off every subgraph's border", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        for (const e of l.edges) {
+          if (e.label === undefined || e.label.width > 160) continue;
+          for (const c of l.clusters) {
+            assert.ok(
+              !overlaps(e.label, c) || contains(c, e.label),
+              `the label of edge ${e.edge.index} is on the border of ${c.cluster.id}\n${toMermaid(d)}`,
+            );
+          }
+        }
+      }),
+      params,
+    );
+  });
+
   it("exports each node, subgraph and visible edge to draw.io, in place and attached", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
