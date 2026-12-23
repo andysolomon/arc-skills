@@ -61,4 +61,18 @@ describe("mermaid parser & @arc annotations", () => {
     assert.deepEqual([...ann.focalMessages], [2, 4]);
     assert.deepEqual([...ann.linkMessages], [1]);
   });
+
+  it("reads %% @arc band comments, in either kind of quotes and in the order written", () => {
+    const { bands } = extractArcAnnotations(`stateDiagram-v2
+      %% @arc band above "Wait / recovery": Approval, Retry, Approval
+      %% @arc BAND Below 'The "end"' : Failed
+      %% @arc band beside "Nowhere": Failed
+      %% @arc band above " ": Failed
+      %% @arc band above "No states":
+      Approval --> Failed`);
+    assert.deepEqual(bands, [
+      { side: "above", title: "Wait / recovery", states: ["Approval", "Retry"] },
+      { side: "below", title: 'The "end"', states: ["Failed"] },
+    ]);
+  });
 });

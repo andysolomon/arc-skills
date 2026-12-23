@@ -1,0 +1,21 @@
+stateDiagram-v2
+  %% @arc title: Support ticket
+  %% @arc focal-node: Resolved
+  %% @arc band above "Waiting on others": NeedsInfo, Escalated
+  %% @arc band below "Closed": Duplicate, Declined, Closed
+  direction LR
+  [*] --> New
+  New --> Triaged : triage
+  Triaged --> Assigned : assign
+  Assigned --> InProgress : start
+  InProgress --> Resolved : fix
+  Resolved --> Closed : confirmed
+  New --> Duplicate : same as another
+  Triaged --> Declined : out of scope
+  Assigned --> NeedsInfo : question
+  NeedsInfo --> Assigned : answered
+  InProgress --> Escalated : needs the vendor
+  Escalated --> InProgress : patched
+  Resolved --> InProgress : reopened
+  NeedsInfo : Needs info
+  InProgress : In progress

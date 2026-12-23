@@ -10,7 +10,7 @@
 - Parallel regions split by `--`, in source order.
 - Notes beside their state. In an `LR` or `RL` diagram a left note goes above and a right one below.
 - A transition back to an earlier state, dashed.
-- An `LR` or `RL` diagram too wide to read, folded into rows.
+- An `LR` or `RL` diagram too wide to read, folded into rows, unless it has bands.
 - `click` links, `accTitle:` and `accDescr:`.
 
 A state's first description is its name, and any more become its sublabel. A choice's main exit runs straight on, as a decision's does, and never goes back.
@@ -28,6 +28,15 @@ stateDiagram-v2
   Paid : funds held
   Paid --> [*]
 ```
+
+A `band` is a titled strip `above` or `below` the main row of an `LR` or `RL` diagram, for side paths such as waits:
+
+```
+%% @arc band above "Waiting on others": NeedsInfo, Escalated
+%% @arc band below "Closed": Duplicate, Closed
+```
+
+It holds states, not composites. Any band or state left out is listed under `warnings`.
 
 ## What falls back to Mermaid
 

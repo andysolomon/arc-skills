@@ -2,17 +2,17 @@
 // Runs one of arc-diagram's canvas properties and its regression examples on the code in
 // $CODE_ROOT, and reports them in formal.mjs's contract: `compared <n>`, or `differ <n>` and the
 // shrunk case. Each canvas claim passes its own test file, test names and number of examples:
-//   check.ts <test file> <test name pattern> <kept examples>
+//   check.ts <test file> <test name pattern> <kept examples> [properties, 1 if left out]
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const RUNS = 1000;
-const [file, pattern, kept] = process.argv.slice(2);
-if (file === undefined || pattern === undefined || !/^\d+$/.test(kept ?? "")) {
-  console.log("usage: check.ts <test file> <test name pattern> <kept examples>");
+const [file, pattern, kept, properties = "1"] = process.argv.slice(2);
+if (file === undefined || pattern === undefined || !/^\d+$/.test(kept ?? "") || !/^[1-9]$/.test(properties)) {
+  console.log("usage: check.ts <test file> <test name pattern> <kept examples> [properties]");
   process.exit(2);
 }
-const TESTS = 1 + Number(kept); // the property, and shrunk counterexamples kept as examples
+const TESTS = Number(properties) + Number(kept); // the properties, and shrunk counterexamples kept as examples
 const root = process.env["CODE_ROOT"] ?? process.cwd();
 const env: NodeJS.ProcessEnv = { ...process.env, FC_RUNS: String(RUNS) };
 delete env["FC_SEED"]; // the test file's fixed seed, so a failure is the same everywhere
@@ -47,4 +47,5 @@ if (failed > 0) {
   console.log(`differ ${failed}\n${detail.slice(0, 60).join("\n")}`);
   process.exit(1);
 }
-console.log(`compared ${RUNS + TESTS - 1} diagrams: ${RUNS} generated and ${TESTS - 1} kept examples, none drawn off the canvas`);
+const generated = RUNS * Number(properties);
+console.log(`compared ${generated + Number(kept)} diagrams: ${generated} generated and ${kept} kept examples, none drawn off the canvas`);

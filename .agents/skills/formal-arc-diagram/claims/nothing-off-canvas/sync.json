@@ -1,5 +1,5 @@
 {
-  "commit": "038fded",
+  "commit": "8d47c25",
   "uncommitted": true,
   "covered": {
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
@@ -11,9 +11,9 @@
     "arc-diagram/src/diagrams/shared/drawio.ts": "404f538447a18f0fb8f43ce51298e7c7f5881623f8218625e31a8da08f8e5d65",
     "arc-diagram/src/diagrams/shared/svg.ts": "4debf0b5651a07fa26c3d65430528cfd914180f9d0664b21d1e9c502ad45a010",
     "arc-diagram/src/diagrams/shared/text.ts": "68af5b562e1ea31d0a77ba28294f56c890ece1c14f6f61033a4c029b9fff83aa",
-    "arc-diagram/src/parser/annotations.ts": "d1f150fe136d82562d3f68852182cdb39837a6b7c5eabb293085dff127b08143",
+    "arc-diagram/src/parser/annotations.ts": "c5250de5417df36e41b5469524435f46c941a01e38b3925cfc3173daabbbc095",
     "arc-diagram/src/parser/mermaid.ts": "13becf4c05b28efd4dd79a84d1610b07313fc304efdd97767cf4ce6802c3cd31",
     "arc-diagram/test/properties.test.ts": "7013064a2bcf3d469cd59879d78db6be36d6c9e5b5d67e049e2fcdf25649f687"
   },
-  "claim": "c847880816edc71f062bad1a941852ba3d0c4bfd7174f7606a32bee542b6ad09"
+  "claim": "589145278157fe453744a777c32c0efe5f39d6c5cb54eacf5c5103c0bfedb9d8"
 }

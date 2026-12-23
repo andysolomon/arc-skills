@@ -2,8 +2,10 @@ import ElkBundle, { type ElkExtendedEdge, type ElkLabel, type ElkNode } from "el
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
+import { planBands, settleEnds, type BandEdge, type BandItem, type BandPlan } from "./bands.ts";
 import { foldRows, type FoldItem } from "./fold.ts";
-import type { FlowCluster, FlowEdge, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
+import { crossesRect, horizontal, runsAlongside, simplified, vertical } from "./geometry.ts";
+import type { FlowBand, FlowCluster, FlowEdge, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
 
 export interface Point {
   readonly x: number;
@@ -49,6 +51,13 @@ export interface PositionedFlowCluster extends Rect {
   readonly titleText: string;
 }
 
+/** A shaded strip across the whole chart, behind the states it holds. */
+export interface PositionedFlowBand extends Rect {
+  readonly band: FlowBand;
+  readonly titleBox: Rect;
+  readonly titleText: string;
+}
+
 /** The dashed line between two neighbouring regions of a composite state. */
 export interface RegionDivider {
   readonly cluster: string;
@@ -79,6 +88,7 @@ export interface FlowchartLayout {
   /** Parents before children, so drawing in order puts inner clusters on top. */
   readonly clusters: ReadonlyArray<PositionedFlowCluster>;
   readonly dividers?: ReadonlyArray<RegionDivider> | undefined;
+  readonly bands?: ReadonlyArray<PositionedFlowBand> | undefined;
   readonly legend?: FlowLegend | undefined;
 }
 
@@ -481,6 +491,9 @@ const TITLE_TOP = 8;
 /** ...in a band this tall, which a subgraph's members stay below. */
 const TITLE_BAND = TITLE_TOP + CLUSTER_TITLE.height + 12;
 
+/** The least space between a title and either side of its subgraph or band. */
+const TITLE_INSET = 12;
+
 /** Space kept between a subgraph's edge and its members. */
 const CLUSTER_PAD = 16;
 
@@ -725,12 +738,98 @@ export const layoutFlowchart = (
         }),
       );
 
+    const banded = (bands: ReadonlyArray<FlowBand>): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
+      Effect.gen(function* () {
+        const { laid } = yield* run({ extra: new Map(), roomy: new Set(labels.keys()) }, 1);
+        const first = yield* chartFrom(model, sized, titleTexts, beside, backward, laid);
+        const itemOf = topLevelItems(model, beside);
+        const ids = [...new Set(itemOf.values())];
+        // Planned and routed left to right, then turned round again for a chart that runs right to left.
+        const turnedRound = model.direction === "RL";
+        const planned = (r: Rect): Rect => (turnedRound ? { ...r, x: -r.x - r.width } : r);
+        const items = ids.map((id): BandItem => {
+          const box = first.boxes.get(id)!;
+          const room = roomsAround(id, first, loops, beside).reduce(around, box);
+          return { id, box: planned(box), room: planned(room), rank: order!.rank.get(id)! };
+        });
+        const between = model.edges
+          .filter((e) => e.from !== e.to && e.note === undefined && itemOf.get(e.from) !== itemOf.get(e.to))
+          .map((e) => ({ index: e.index, from: backward.has(e.index) ? e.to : e.from, to: backward.has(e.index) ? e.from : e.to, labelled: labels.has(e.index) }));
+        const plan = planBands(bands, items, between, TITLE_BAND, CLUSTER_PAD);
+        const pinned = yield* Effect.tryPromise({
+          try: () => elk.layout(pinnedGraph(items, between, plan, roomBeside)),
+          catch: (cause) => engineFailure(`the layout engine failed: ${String(cause)}`),
+        });
+        const corners = new Map(pinned.children!.map((c) => [c.id, { x: turnedRound ? -c.x! - c.width! : c.x!, y: c.y! }]));
+        const drops = ids.map((id) => corners.get(id)!.y - plan.corners.get(id)!.y);
+        if (Math.max(...drops) - Math.min(...drops) > 0.5) {
+          return yield* Effect.fail(engineFailure("the layout engine could not keep every state in its row"));
+        }
+
+        // A composite state, and the notes of any state, move with it as the first pass drew them.
+        const moved = <T extends Point>(id: string, p: T): T => {
+          const item = itemOf.get(id)!;
+          const [from, to] = [first.boxes.get(item)!, corners.get(item)!];
+          return { ...p, x: p.x + to.x - from.x, y: p.y + to.y - from.y };
+        };
+        const all = (placed: ReadonlyMap<string, Rect>): ReadonlyMap<string, Rect> => new Map([...placed].map(([id, r]) => [id, moved(id, r)]));
+        const boxes = all(first.boxes);
+        const inBand = new Set(bands.flatMap((b) => b.nodes));
+        const bars = new Set(model.nodes.filter((n) => n.shape === "bar").map((n) => n.id));
+        const routes = settleEnds(
+          new Map(
+            between.map((e) => {
+              const legs = pinned.edges!.filter((leg) => leg.id.startsWith(`e${e.index}.`));
+              const route = simplified(legs.flatMap((leg) => routeOf(leg, { x: 0, y: 0 })));
+              return [e.index, turnedRound ? route.map((p) => ({ ...p, x: -p.x })) : route];
+            }),
+          ),
+          between,
+          ids.map((id) => ({
+            id,
+            box: boxes.get(id)!,
+            around: roomsAround(id, { boxes }, loops, beside),
+            inMainRow: !inBand.has(id),
+            turns: !bars.has(id),
+          })),
+        );
+        let chart: Chart = {
+          boxes,
+          titleBoxes: all(first.titleBoxes),
+          routes: new Map(
+            [...first.routes].map(([index, points]) => {
+              const route = routes.get(index);
+              if (route !== undefined) return [index, backward.has(index) ? [...route].reverse() : route];
+              return [index, points.map((p) => moved(model.edges.find((e) => e.index === index)!.from, p))];
+            }),
+          ),
+        };
+
+        const widened = new Map<number, number>();
+        for (;;) {
+          const { layout, cramped } = yield* placeLayout(
+            model, sized, titleTexts, labels, loops, backward, chart,
+            bandsAcross(plan, drops[0]!, chart, ids.flatMap((id) => roomsAround(id, chart, loops, beside))), options,
+          );
+          if (cramped === undefined) return layout!;
+          const by = (widened.get(cramped) ?? 0) + WIDEN_STEP;
+          const gap = routes.has(cramped) ? gapFor([...chart.boxes.values()], chart.routes.get(cramped)!, turnedRound) : undefined;
+          if (gap === undefined || by > edgeLabelSize(labels.get(cramped)!).width + MOST_EXTRA_WIDTH) {
+            return layout ?? (yield* Effect.fail(engineFailure(`the label of edge ${cramped} has no room beside its line`)));
+          }
+          widened.set(cramped, by);
+          chart = widenedAt(chart, gap, WIDEN_STEP);
+        }
+      });
+
     // A title that an edge passes behind everywhere gets room beside that edge on another pass.
     // Room is worth trying for, not failing over: the layout in hand is kept if it can't be made.
     const settle = (asking: Asked, pass: number): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
       run(asking, 1).pipe(
         Effect.flatMap(({ laid, asked }) =>
-          placeLayout(model, sized, titleTexts, labels, loops, beside, backward, laid, fold, options).pipe(
+          chartFrom(model, sized, titleTexts, beside, backward, laid).pipe(
+            Effect.map((chart) => (fold ? folded(model, loops, chart) : chart)),
+            Effect.flatMap((chart) => placeLayout(model, sized, titleTexts, labels, loops, backward, chart, [], options)),
             Effect.flatMap((placed) => {
               const { layout, crowded, cramped } = placed;
               if (cramped !== undefined && !asked.roomy.has(cramped)) {
@@ -747,8 +846,11 @@ export const layoutFlowchart = (
           ),
         ),
       );
+    if (model.bands !== undefined) return banded(model.bands);
     return settle({ extra: new Map(), roomy: new Set(model.kind === "state" ? [] : labels.keys()) }, 1);
   };
+
+  if (model.bands !== undefined) return attempt(new Map(), false);
 
   // A diamond's side exits are a nicety: when the layout they lead to can't be used (a label
   // with no room beside its line, say), the chart is laid out again with every exit free.
@@ -760,28 +862,202 @@ export const layoutFlowchart = (
     : foldedOrPlain(sidePorts).pipe(Effect.catch(() => foldedOrPlain(new Map())));
 };
 
+/**
+ * The states where `plan` puts them, with ELK only routing the transitions between them. A
+ * transition is an edge through a flat node in each column it passes over, which holds it at the
+ * height planned.
+ */
+const pinnedGraph = (
+  items: ReadonlyArray<BandItem>,
+  edges: ReadonlyArray<BandEdge>,
+  { corners, ways }: BandPlan,
+  roomBeside: (id: string) => ReadonlyArray<ElkLabel>,
+): ElkNode => {
+  const boxes = new Map(items.map((i) => [i.id, i.box]));
+  const middle = (id: string): number => corners.get(id)!.y + boxes.get(id)!.height / 2;
+  /** Its ends on one side, in the order of where each goes next, so none cross on the way. */
+  const portsOf = (id: string, end: "from" | "to") => {
+    const next = (e: BandEdge): number => ways.get(e.index)?.at(end === "from" ? 0 : -1)?.y ?? middle(end === "from" ? e.to : e.from);
+    const own = edges.filter((e) => e[end] === id).sort((a, b) => next(a) - next(b) || a.index - b.index);
+    // ELK counts ports clockwise.
+    return (end === "from" ? own : own.reverse()).map((e, i) => ({
+      id: `${e.index} ${end}`,
+      width: 0,
+      height: 0,
+      layoutOptions: { "elk.port.side": end === "from" ? "EAST" : "WEST", "elk.port.index": String(i) },
+    }));
+  };
+  return {
+    id: "\u0000root",
+    layoutOptions: {
+      "elk.algorithm": "layered",
+      "elk.direction": "RIGHT",
+      "elk.edgeRouting": "ORTHOGONAL",
+      // Less than the plan leaves anywhere, or ELK would push a state out of its row.
+      "elk.spacing.nodeNode": "12",
+      "elk.layered.spacing.nodeNodeBetweenLayers": String(STATE_LAYER_GAP),
+      "elk.layered.spacing.edgeNodeBetweenLayers": "20",
+      "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
+      "elk.layered.layering.strategy": "INTERACTIVE",
+      "elk.layered.crossingMinimization.strategy": "INTERACTIVE",
+      "elk.layered.nodePlacement.strategy": "INTERACTIVE",
+      // Bands run through the whole chart, so its unconnected parts need the same columns.
+      "elk.separateConnectedComponents": "false",
+    },
+    children: [
+      ...items.map((i) => ({
+        id: i.id,
+        ...corners.get(i.id)!,
+        width: i.box.width,
+        height: i.box.height,
+        labels: [...roomBeside(i.id)],
+        ports: [...portsOf(i.id, "to"), ...portsOf(i.id, "from")],
+        layoutOptions: { "elk.portConstraints": "FIXED_ORDER", "elk.spacing.labelNode": "0" },
+      })),
+      ...[...ways].flatMap(([index, way]) => way.map((r, i) => ({ id: `${index} by ${i}`, ...r }))),
+    ],
+    edges: edges.flatMap((e) => {
+      const stops = [`${e.index} from`, ...(ways.get(e.index) ?? []).map((_, i) => `${e.index} by ${i}`), `${e.index} to`];
+      return stops.slice(1).map((stop, i) => ({ id: `e${e.index}.${i}`, sources: [stops[i]!], targets: [stop] }));
+    }),
+  };
+};
+
+/** The outermost composite around each state, or the state itself outside them all. A note goes with its state. */
+const topLevelItems = (model: FlowchartModel, beside: ReadonlyMap<string, BesideNode>): ReadonlyMap<string, string> => {
+  const holder = new Map([
+    ...model.nodes.map((n) => [n.id, beside.get(n.id)?.anchor ?? n.cluster] as const),
+    ...model.clusters.map((c) => [c.id, c.parent] as const),
+    ...(model.regions ?? []).map((r) => [r.id, r.cluster] as const),
+  ]);
+  const top = (id: string): string => {
+    const up = holder.get(id);
+    return up === undefined ? id : top(up);
+  };
+  return new Map([...holder.keys()].map((id) => [id, top(id)]));
+};
+
+const WIDEN_STEP = 12;
+const MOST_EXTRA_WIDTH = 48;
+
+/** The notes beside a state with the lines to them, and the room its transitions to itself take. */
+const roomsAround = (
+  id: string,
+  { boxes }: Pick<Chart, "boxes">,
+  loops: ReadonlyMap<string, SelfLoopPlan>,
+  beside: ReadonlyMap<string, BesideNode>,
+): ReadonlyArray<Rect> => {
+  const box = boxes.get(id)!;
+  const m = loops.get(id)?.margins;
+  return [
+    ...(m === undefined ? [] : loopRooms(box, m)),
+    ...[...beside].flatMap(([other, b]) => {
+      if (b.anchor !== id) return [];
+      const note = boxes.get(other)!;
+      return b.side === "NORTH"
+        ? [{ ...note, height: box.y - note.y }]
+        : [{ ...note, y: box.y + box.height, height: note.y + note.height - box.y - box.height }];
+    }),
+  ];
+};
+
+const loopRooms = (r: Rect, m: SelfLoopPlan["margins"]): ReadonlyArray<Rect> => {
+  const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2];
+  return [
+    { x: cx - m.north.breadth / 2, y: r.y - m.north.depth, width: m.north.breadth, height: m.north.depth },
+    { x: cx - m.south.breadth / 2, y: r.y + r.height, width: m.south.breadth, height: m.south.depth },
+    { x: r.x - m.west.depth, y: cy - m.west.breadth / 2, width: m.west.depth, height: m.west.breadth },
+    { x: r.x + r.width, y: cy - m.east.breadth / 2, width: m.east.depth, height: m.east.breadth },
+  ].filter((room) => room.width > 0 && room.height > 0);
+};
+
+const around = (a: Rect, b: Rect): Rect => {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+};
+
+/** The bands of a chart, from one side of it to the other, and wide enough for their titles. */
+const bandsAcross = (plan: BandPlan, drop: number, chart: Chart, rooms: ReadonlyArray<Rect>): ReadonlyArray<PositionedFlowBand> => {
+  const xs = [...chart.boxes.values(), ...rooms].flatMap((r) => [r.x, r.x + r.width]).concat([...chart.routes.values()].flat().map((p) => p.x));
+  const x = Math.min(...xs) - CLUSTER_PAD;
+  const titled = plan.strips.map((strip) => {
+    const titleText = hasNonLatinScript(strip.band.title) ? strip.band.title : strip.band.title.toUpperCase();
+    const { size, advance, spacing } = CLUSTER_TITLE;
+    return { ...strip, titleText, titleWidth: snap4(estimateTextWidth(titleText, size, advance, spacing)) };
+  });
+  const width = Math.max(Math.max(...xs) + CLUSTER_PAD - x, ...titled.map((t) => t.titleWidth + 2 * TITLE_INSET));
+  return titled.map(({ band, y, height, titleText, titleWidth }) => ({
+    band,
+    x,
+    y: y + drop,
+    width,
+    height,
+    titleText,
+    titleBox: { x: x + TITLE_INSET, y: y + drop + TITLE_TOP, width: titleWidth, height: CLUSTER_TITLE.height },
+  }));
+};
+
+/**
+ * Where to add width to a chart so that a transition's label gets more: in a gap between
+ * columns that it goes through, just past the line if it runs up or down there, else past every
+ * line that does.
+ */
+const gapFor = (items: ReadonlyArray<Rect>, points: ReadonlyArray<Point>, rightToLeft: boolean): number | undefined => {
+  const [from, to] = [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))];
+  const gaps = [...items]
+    .map((r) => r.x + r.width)
+    .filter((x) => x < to && !items.some((r) => r.x < x + 0.5 && r.x + r.width > x))
+    .map((x) => ({ x, end: Math.min(...items.map((r) => r.x).filter((left) => left > x)) }))
+    .filter((g) => g.end > from)
+    .sort((a, b) => a.x - b.x);
+  const runs = points
+    .slice(1)
+    .map((b, i) => ({ a: points[i]!, b }))
+    .filter(({ a, b }) => vertical(a, b) && gaps.some((g) => a.x > g.x && a.x < g.end))
+    .sort((p, q) => Math.abs(q.b.y - q.a.y) - Math.abs(p.b.y - p.a.y));
+  if (runs.length > 0) return runs[0]!.a.x + (rightToLeft ? -0.5 : 0.5);
+  if (gaps.length === 0) return undefined;
+  return rightToLeft ? gaps.at(-1)!.x + 0.5 : gaps[0]!.end - 0.5;
+};
+
+const widenedAt = (chart: Chart, at: number, by: number): Chart => {
+  const moved = <T extends Point>(p: T): T => (p.x < at ? p : { ...p, x: p.x + by });
+  const all = (placed: ReadonlyMap<string, Rect>): ReadonlyMap<string, Rect> => new Map([...placed].map(([id, r]) => [id, moved(r)]));
+  return { boxes: all(chart.boxes), titleBoxes: all(chart.titleBoxes), routes: new Map([...chart.routes].map(([i, points]) => [i, points.map(moved)])) };
+};
+
 const failureIn = (model: FlowchartModel) => (reason: string) =>
   new CuratedRenderUnsupportedError({ diagramType: DIAGRAM_TYPE[model.kind], reason });
 
-const placeLayout = (
+/** Where everything ELK arranges goes, in absolute coordinates. */
+interface Chart {
+  readonly boxes: ReadonlyMap<string, Rect>;
+  readonly titleBoxes: ReadonlyMap<string, Rect>;
+  readonly routes: ReadonlyMap<number, ReadonlyArray<Point>>;
+}
+
+/** The way ELK routed an edge, which it gives from its container's corner. */
+const routeOf = (laidEdge: ElkExtendedEdge | undefined, corner: Point): Array<Point> => {
+  const raw: Array<Point> = [];
+  for (const section of laidEdge?.sections ?? []) {
+    for (const p of [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]) {
+      const q = { x: p.x + corner.x, y: p.y + corner.y };
+      const last = raw[raw.length - 1];
+      if (last === undefined || Math.abs(last.x - q.x) > 1e-6 || Math.abs(last.y - q.y) > 1e-6) raw.push(q);
+    }
+  }
+  return raw;
+};
+
+const chartFrom = (
   model: FlowchartModel,
   sized: ReadonlyMap<string, SizedNode>,
   titleTexts: ReadonlyMap<string, string>,
-  labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
-  loops: ReadonlyMap<string, SelfLoopPlan>,
   beside: ReadonlyMap<string, BesideNode>,
   backward: ReadonlySet<number>,
   laid: ElkNode,
-  fold: boolean,
-  options: FlowchartLayoutOptions,
-): Effect.Effect<
-  {
-    readonly layout?: FlowchartLayout;
-    readonly crowded: ReadonlyMap<string, number>;
-    readonly cramped?: number;
-  },
-  CuratedRenderUnsupportedError
-> => {
+): Effect.Effect<Chart, CuratedRenderUnsupportedError> => {
   const engineFailure = failureIn(model);
   // ---- absolute positions: ELK places each child relative to its parent's corner
   const origin = new Map<string, Point>([[laid.id, { x: 0, y: 0 }]]);
@@ -795,7 +1071,7 @@ const placeLayout = (
       boxes.set(c.id, { x, y, width: c.width ?? 0, height: c.height ?? 0 });
       const title = titleTexts.get(c.id);
       if (title !== undefined) {
-        titleBoxes.set(c.id, { x: x + 12, y: y + TITLE_TOP, width: clusterTitleWidth(title, model), height: CLUSTER_TITLE.height });
+        titleBoxes.set(c.id, { x: x + TITLE_INSET, y: y + TITLE_TOP, width: clusterTitleWidth(title, model), height: CLUSTER_TITLE.height });
       }
       walk(c, x, y);
     }
@@ -847,28 +1123,45 @@ const placeLayout = (
     }
     const laidEdge = elkEdges.get(`e${e.index}`);
     const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
-    const raw: Array<Point> = [];
-    for (const section of laidEdge?.sections ?? []) {
-      for (const p of [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]) {
-        const q = { x: p.x + o.x, y: p.y + o.y };
-        const last = raw[raw.length - 1];
-        if (last === undefined || Math.abs(last.x - q.x) > 1e-6 || Math.abs(last.y - q.y) > 1e-6) raw.push(q);
-      }
-    }
+    const raw = routeOf(laidEdge, o);
     rawRoutes.set(e.index, backward.has(e.index) ? raw.reverse() : raw);
   }
+  return Effect.succeed({ boxes, titleBoxes, routes: rawRoutes });
+};
 
-  if (fold) {
-    const folded = foldRows(model, foldItems(model, boxes, loops), rawRoutes);
-    for (const [id, by] of folded?.shifts ?? []) {
-      for (const placed of [boxes, titleBoxes]) {
-        const r = placed.get(id);
-        if (r !== undefined) placed.set(id, { ...r, x: r.x + by.x, y: r.y + by.y });
-      }
-    }
-    for (const [index, points] of folded?.routes ?? []) rawRoutes.set(index, [...points]);
-  }
+const folded = (model: FlowchartModel, loops: ReadonlyMap<string, SelfLoopPlan>, chart: Chart): Chart => {
+  const rows = foldRows(model, foldItems(model, chart.boxes, loops), chart.routes);
+  if (rows === undefined) return chart;
+  const shifted = (placed: ReadonlyMap<string, Rect>): ReadonlyMap<string, Rect> =>
+    new Map(
+      [...placed].map(([id, r]) => {
+        const by = rows.shifts.get(id) ?? { x: 0, y: 0 };
+        return [id, { ...r, x: r.x + by.x, y: r.y + by.y }];
+      }),
+    );
+  return { boxes: shifted(chart.boxes), titleBoxes: shifted(chart.titleBoxes), routes: new Map([...chart.routes, ...rows.routes]) };
+};
 
+const placeLayout = (
+  model: FlowchartModel,
+  sized: ReadonlyMap<string, SizedNode>,
+  titleTexts: ReadonlyMap<string, string>,
+  labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
+  loops: ReadonlyMap<string, SelfLoopPlan>,
+  backward: ReadonlySet<number>,
+  { boxes, titleBoxes, routes }: Chart,
+  unplacedBands: ReadonlyArray<PositionedFlowBand>,
+  options: FlowchartLayoutOptions,
+): Effect.Effect<
+  {
+    readonly layout?: FlowchartLayout;
+    readonly crowded: ReadonlyMap<string, number>;
+    readonly cramped?: number;
+  },
+  CuratedRenderUnsupportedError
+> => {
+  const engineFailure = failureIn(model);
+  const rawRoutes = new Map([...routes].map(([index, points]) => [index, [...points]]));
   const nodes: Array<PositionedFlowNode> = [];
   for (const s of sized.values()) {
     const b = boxes.get(s.node.id)!;
@@ -933,22 +1226,22 @@ const placeLayout = (
           : undefined;
       return { edge: e, points: loop.points, ...(label !== undefined ? { label } : {}) };
     }
-    const laidEdge = elkEdges.get(`e${e.index}`);
-    const o = origin.get(laidEdge?.container ?? laid.id) ?? { x: 0, y: 0 };
     const points = clipToOutlines(rawRoutes.get(e.index) ?? [], ends.get(e.from)!, ends.get(e.to)!);
     const lbl = labels.get(e.index);
     // placeEdgeLabels moves every label beside its own line; this is only where it starts.
     const label =
       lbl !== undefined
-        ? { ...edgeLabelSize(lbl), x: o.x, y: o.y, text: lbl.text, uppercase: lbl.uppercase }
+        ? { ...edgeLabelSize(lbl), x: 0, y: 0, text: lbl.text, uppercase: lbl.uppercase }
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
   const dividers = regionDividers(model, boxes);
   if (dividers === undefined) return Effect.fail(engineFailure("the layout could not set a composite state's regions apart"));
-  const { clusters, crowded } = placeTitles(untitled, routed);
-  const placed = placeEdgeLabels(routed, nodes, clusters, dividers);
-  if (placed.unplaced !== undefined) return Effect.succeed({ crowded, cramped: placed.unplaced });
+  const { titled: clusters, crowded } = placeTitles(untitled, routed);
+  const bands = withTitles(unplacedBands, routed);
+  const placed = placeEdgeLabels(routed, nodes, [...clusters, ...bands], dividers);
+  const short = new Map([...crowded].map(([c, by]) => [c.cluster.id, by]));
+  if (placed.unplaced !== undefined) return Effect.succeed({ crowded: short, cramped: placed.unplaced });
   const edges = placed.edges.map((e) => (backward.has(e.edge.index) ? { ...e, back: true as const } : e));
 
   // ---- shift everything so the drawing starts at the margin, then size the canvas
@@ -956,6 +1249,7 @@ const placeLayout = (
     ...nodes,
     ...clusters,
     ...edges.flatMap((e) => (e.label !== undefined ? [e.label] : [])),
+    ...bands,
   ];
   const points = edges.flatMap((e) => e.points);
   const minX = Math.min(...rects.map((b) => b.x), ...points.map((p) => p.x));
@@ -1016,9 +1310,10 @@ const placeLayout = (
     ...(dividers.length > 0
       ? { dividers: dividers.map((d) => ({ ...d, from: shiftPoint(d.from), to: shiftPoint(d.to) })) }
       : {}),
+    ...(bands.length > 0 ? { bands: bands.map((b) => ({ ...shiftRect(b), titleBox: shiftRect(b.titleBox) })) } : {}),
     legend,
   };
-  return Effect.succeed({ layout, crowded, ...(placed.squeezed !== undefined ? { cramped: placed.squeezed } : {}) });
+  return Effect.succeed({ layout, crowded: short, ...(placed.squeezed !== undefined ? { cramped: placed.squeezed } : {}) });
 };
 
 // ---------------------------------------------------------------- state diagrams
@@ -1347,6 +1642,10 @@ const BESIDE_GAP = 64;
 
 // ---------------------------------------------------------------- subgraph titles
 
+interface Titled extends Rect {
+  readonly titleBox: Rect;
+}
+
 /** Space between a subgraph's title and a line passing it: the view's 4px backing and a gap. */
 const TITLE_CLEAR = 6;
 
@@ -1356,21 +1655,21 @@ const TITLE_CLEAR = 6;
  * backing covers the line, and `crowded` says how much wider the subgraph must be for the title
  * to fit to the right of every line.
  */
-const placeTitles = (
-  clusters: ReadonlyArray<PositionedFlowCluster>,
+const placeTitles = <T extends Titled>(
+  boxes: ReadonlyArray<T>,
   edges: ReadonlyArray<PositionedFlowEdge>,
-): { readonly clusters: ReadonlyArray<PositionedFlowCluster>; readonly crowded: ReadonlyMap<string, number> } => {
-  const crowded = new Map<string, number>();
+): { readonly titled: ReadonlyArray<T>; readonly crowded: ReadonlyMap<T, number> } => {
+  const crowded = new Map<T, number>();
   const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
   const loopLabels = edges.flatMap((e) => (e.edge.from === e.edge.to && e.label !== undefined ? [e.label] : []));
-  const titled = clusters.map((c) => {
+  const titled = boxes.map((c) => {
     const t = c.titleBox;
     const clearAt = (x: number): boolean => {
       const r = { x: x - TITLE_CLEAR, y: t.y, width: t.width + 2 * TITLE_CLEAR, height: t.height };
       return !segments.some((sg) => crossesRect(sg.a, sg.b, r)) && !loopLabels.some((l) => rectsMeet(r, l));
     };
     const left = t.x;
-    const right = c.x + c.width - 12 - t.width;
+    const right = c.x + c.width - TITLE_INSET - t.width;
     if (clearAt(left)) return c;
     if (right > left && clearAt(right)) return { ...c, titleBox: { ...t, x: right } };
     // The first clear stretch, with the title in its middle.
@@ -1386,10 +1685,18 @@ const placeTitles = (
     const band = { x: c.x, y: t.y, width: c.width, height: t.height };
     const lines = segments.filter((sg) => crossesRect(sg.a, sg.b, band)).map((sg) => Math.max(sg.a.x, sg.b.x));
     const lastLine = Math.min(c.x + c.width, Math.max(...lines, ...loopLabels.filter((l) => rectsMeet(l, band)).map((l) => l.x + l.width)));
-    crowded.set(c.cluster.id, Math.max(4, lastLine + TITLE_CLEAR + t.width + 12 - (c.x + c.width)));
+    crowded.set(c, Math.max(4, lastLine + TITLE_CLEAR + t.width + TITLE_INSET - (c.x + c.width)));
     return c;
   });
-  return { clusters: titled, crowded };
+  return { titled, crowded };
+};
+
+/** Bands with their titles placed, all made wider when the lines through one leave its title no room. */
+const withTitles = (bands: ReadonlyArray<PositionedFlowBand>, edges: ReadonlyArray<PositionedFlowEdge>): ReadonlyArray<PositionedFlowBand> => {
+  const { titled, crowded } = placeTitles(bands, edges);
+  if (crowded.size === 0) return titled;
+  const by = snap4(Math.max(...crowded.values()));
+  return placeTitles(bands.map((b) => ({ ...b, width: b.width + by })), edges).titled;
 };
 
 // ---------------------------------------------------------------- edge labels
@@ -1473,7 +1780,7 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
 const placeEdgeLabels = (
   edges: ReadonlyArray<PositionedFlowEdge>,
   nodes: ReadonlyArray<PositionedFlowNode>,
-  clusters: ReadonlyArray<PositionedFlowCluster>,
+  clusters: ReadonlyArray<Titled>,
   dividers: ReadonlyArray<RegionDivider>,
 ): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number; readonly squeezed?: number } => {
   const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
@@ -1586,27 +1893,6 @@ const placeEdgeLabels = (
 
 /** A bend next to a node shorter than this is straightened out, when there's room to. */
 const JOG = 16;
-
-const vertical = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-6;
-const horizontal = (a: Point, b: Point): boolean => Math.abs(a.y - b.y) < 1e-6;
-
-/** Whether an axis-aligned segment passes through the inside of `r`. */
-const crossesRect = (a: Point, b: Point, r: Rect): boolean =>
-  Math.max(a.x, b.x) > r.x + 0.5 &&
-  Math.min(a.x, b.x) < r.x + r.width - 0.5 &&
-  Math.max(a.y, b.y) > r.y + 0.5 &&
-  Math.min(a.y, b.y) < r.y + r.height - 0.5;
-
-/** Whether two axis-aligned segments run side by side closer than `gap` over a shared span. */
-const runsAlongside = (a: Point, b: Point, c: Point, d: Point, gap: number): boolean => {
-  if (vertical(a, b) && vertical(c, d) && Math.abs(a.x - c.x) < gap) {
-    return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > 0.5;
-  }
-  if (horizontal(a, b) && horizontal(c, d) && Math.abs(a.y - c.y) < gap) {
-    return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > 0.5;
-  }
-  return false;
-};
 
 /**
  * ELK sometimes leaves a route a short sideways step just after it leaves a node, or just

@@ -33,6 +33,14 @@ export interface ArcAnnotations {
   readonly focalNodes: ReadonlyArray<string>;
   /** Flowchart `%% @arc focal-edge: A->B, C->D`, in the order written. */
   readonly focalEdges: ReadonlyArray<FocalEdgeAnnotation>;
+  /** State diagram `%% @arc band above "Title": A, B`, in the order written. */
+  readonly bands: ReadonlyArray<BandAnnotation>;
+}
+
+export interface BandAnnotation {
+  readonly side: "above" | "below";
+  readonly title: string;
+  readonly states: ReadonlyArray<string>;
 }
 
 export interface FocalEdgeAnnotation {
@@ -131,6 +139,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
   const nodes: Record<string, ActorAnnotation> = {};
   const focalNodes: Array<string> = [];
   const focalEdges: Array<FocalEdgeAnnotation> = [];
+  const bands: Array<BandAnnotation> = [];
 
   for (const rawLine of source.split(/\r?\n/)) {
     const match = /^\s*%%\s*@arc\s+(.+)$/i.exec(rawLine);
@@ -219,6 +228,19 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
       continue;
     }
 
+    const bandMatch = /^band\s+(above|below)\s+(?:"([^"]+)"|'([^']+)')\s*:\s*(.+)$/i.exec(body);
+    if (bandMatch !== null) {
+      const [, side, inDoubles, inSingles, states] = bandMatch;
+      const title = (inDoubles ?? inSingles ?? "").trim();
+      if (title === "") continue;
+      bands.push({
+        side: side!.toLowerCase() === "above" ? "above" : "below",
+        title,
+        states: [...new Set(parseIdList(states!))],
+      });
+      continue;
+    }
+
     const boxMatch = /^box\s+(\d+)\s+(.+)$/i.exec(body);
     if (boxMatch !== null) {
       const index = Number.parseInt(boxMatch[1] ?? "", 10);
@@ -259,5 +281,6 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
     nodes,
     focalNodes,
     focalEdges,
+    bands,
   };
 };

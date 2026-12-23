@@ -27,6 +27,7 @@ export const drawn = (l: FlowchartLayout): ReadonlyArray<{ readonly what: string
   ...l.nodes.map((n) => ({ what: `node ${n.node.id}`, r: n })),
   ...l.clusters.map((c) => ({ what: `subgraph ${c.cluster.id}`, r: c })),
   ...l.clusters.map((c) => ({ what: `title of ${c.cluster.id}`, r: c.titleBox })),
+  ...(l.bands ?? []).flatMap((b, i) => [{ what: `band ${i}`, r: b }, { what: `title of band ${i}`, r: b.titleBox }]),
   ...l.edges.flatMap((e) => (e.label !== undefined ? [{ what: `label of edge ${e.edge.index}`, r: e.label }] : [])),
   ...l.edges.flatMap((e) =>
     e.points.map((p, i) => ({ what: `point ${i} of edge ${e.edge.index}`, r: { x: p.x, y: p.y, width: 0, height: 0 } })),
@@ -35,6 +36,12 @@ export const drawn = (l: FlowchartLayout): ReadonlyArray<{ readonly what: string
     what: `legend "${item.label}"`,
     r: { x: item.x, y: item.y - 8, width: 44 + estimateTextWidth(item.label, 9, 0.62), height: 16 },
   })),
+];
+
+/** What has a border and a title: composites, subgraphs and bands. */
+export const framesOf = (l: FlowchartLayout): ReadonlyArray<{ readonly name: string; readonly r: Rect; readonly titleBox: Rect }> => [
+  ...l.clusters.map((c) => ({ name: c.cluster.id, r: c, titleBox: c.titleBox })),
+  ...(l.bands ?? []).map((b, i) => ({ name: `band ${i}`, r: b, titleBox: b.titleBox })),
 ];
 
 export const ancestors = (l: FlowchartLayout, clusterId: string | undefined): ReadonlyArray<string> => {
