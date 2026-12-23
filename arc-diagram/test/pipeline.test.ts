@@ -142,6 +142,18 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
   });
 
+  it("draws a source that has three hyphens in a row", async () => {
+    const sources = [
+      "flowchart LR\n  A --- B",
+      "---\ntitle: Orders\n---\nflowchart LR\n  A --> B",
+      "sequenceDiagram\n  A->>B: before --- after",
+    ];
+    for (const source of sources) {
+      const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg", "png"] }));
+      assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC), source);
+    }
+  });
+
   it("supports --mode auto on curated state diagrams", async () => {
     const source = `stateDiagram-v2
       [*] --> Idle
