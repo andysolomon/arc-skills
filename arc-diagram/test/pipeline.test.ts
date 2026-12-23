@@ -88,13 +88,12 @@ describe("end-to-end rendering pipeline", () => {
   });
 
   it("automatically falls back to themed mermaid.js for diagram types with no curated renderer", async () => {
-    const state = `stateDiagram-v2
-      [*] --> Queued
-      Queued --> Running: start
-      Running --> [*]
+    const er = `erDiagram
+      CUSTOMER ||--o{ ORDER : places
+      ORDER ||--|{ LINE : has
     `;
     const out = await Effect.runPromise(
-      renderDiagram(state, { theme: "amber", mode: "dark", title: "Job states" }),
+      renderDiagram(er, { theme: "amber", mode: "dark", title: "Order tables" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.ok(out.fallbackReason?.includes("no curated renderer yet"));
@@ -127,6 +126,43 @@ describe("end-to-end rendering pipeline", () => {
     assert.match(out.svg, /data-arc-mode="auto"/);
     assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
     assert.ok(out.html !== undefined && out.html.includes("color-scheme: light dark"));
+  });
+
+  it("draws a state diagram with the curated state engine in all four formats", async () => {
+    const source = readFileSync(join(rootDir, "examples", "order-states.mmd"), "utf8");
+    const out = await Effect.runPromise(renderDiagram(source, { theme: "amber", mode: "dark" }));
+    assert.equal(out.engine, "curated-state");
+    assert.equal(out.fallbackReason, undefined);
+    assert.match(out.svg, /arc-diagram-engine: curated-state/);
+    assert.match(out.svg, /data-arc-diagram="state"/);
+    assert.match(out.svg, /FULFILMENT/i);
+    assert.match(out.svg, /Expires after 30 minutes/);
+    assert.ok(out.drawioSvg !== undefined && out.drawioSvg.includes("content=\"&lt;mxfile"));
+    assert.ok(out.html !== undefined && out.html.includes("Mermaid source · curated (amber / dark)"));
+    assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+  });
+
+  it("supports --mode auto on curated state diagrams", async () => {
+    const source = `stateDiagram-v2
+      [*] --> Idle
+      Idle --> [*] : stop
+    `;
+    const out = await Effect.runPromise(renderDiagram(source, { theme: "cobalt", mode: "auto", formats: ["svg"] }));
+    assert.equal(out.engine, "curated-state");
+    assert.match(out.svg, /data-arc-mode="auto"/);
+    assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
+  });
+
+  it("sends a state diagram it can't draw to mermaid.js, with the reason", async () => {
+    const source = `stateDiagram-v2
+      state Busy {
+        [*] --> Working
+      }
+      Working --> Busy : restart
+    `;
+    const out = await Effect.runPromise(renderDiagram(source, { theme: "ink", mode: "light", formats: ["svg"] }));
+    assert.equal(out.engine, "mermaid-fallback");
+    assert.match(out.fallbackReason ?? "", /joins composite state "Busy" to a state inside it/);
   });
 
   it("sends a flowchart that sets its own styles to mermaid.js unless --engine curated forces it", async () => {
@@ -204,7 +240,7 @@ describe("end-to-end rendering pipeline", () => {
       Live --> [*]
     `;
     const stateOut = await Effect.runPromise(
-      renderDiagram(stateSrc, { theme: "cobalt", mode: "dark", formats: ["svg"] }),
+      renderDiagram(stateSrc, { engine: "mermaid", theme: "cobalt", mode: "dark", formats: ["svg"] }),
     );
     assert.equal(stateOut.engine, "mermaid-fallback");
     assert.doesNotMatch(stateOut.svg, /var\(--_/);

@@ -1,0 +1,26 @@
+stateDiagram-v2
+  %% @arc title: Order lifecycle
+  %% @arc focal-node: Paid
+  [*] --> Cart
+  Cart --> Pending : checkout
+  Pending --> Paid : payment captured
+  Pending --> Cart : card declined
+  state "Fulfilment" as Fulfil {
+    [*] --> Picking
+    Picking --> Packed : all items found
+    Packed --> Shipped : courier scan
+    Shipped --> [*]
+  }
+  Paid --> Fulfil
+  state refund <<choice>>
+  Fulfil --> refund : return requested
+  refund --> Refunded : within 30 days
+  refund --> Closed : too late
+  Fulfil --> Closed : delivered
+  Refunded --> Closed
+  Closed --> [*]
+  Paid : Paid
+  Paid : funds held
+  note right of Pending
+    Expires after 30 minutes
+  end note

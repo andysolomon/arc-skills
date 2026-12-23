@@ -12,6 +12,7 @@ import { buildFlowchartMxFile } from "./flowchart/drawio.ts";
 import { layoutFlowchart } from "./flowchart/layout.ts";
 import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
 import { flowchartCuratedView } from "./flowchart/view.ts";
+import { normalizeStateModel } from "./state/normalize.ts";
 import {
   buildSequenceDarkCss,
   renderSequenceSvgView,
@@ -118,11 +119,16 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
     }),
 };
 
-export const flowchartDiagramRenderer: DiagramRenderer = {
-  diagramType: "flowchart-v2",
+/** A renderer over the flowchart layout, view and exports, which state diagrams share. */
+const flowRenderer = (
+  diagramType: string,
+  engine: CuratedEngine,
+  normalize: typeof normalizeFlowchartModel,
+): DiagramRenderer => ({
+  diagramType,
   render: (req) =>
     Effect.gen(function* () {
-      const model = yield* normalizeFlowchartModel(req.prepared.model, req.prepared.annotations, {
+      const model = yield* normalize(req.prepared.model, req.prepared.annotations, {
         title: req.title,
         eyebrow: req.eyebrow,
         forced: req.forced,
@@ -139,7 +145,7 @@ export const flowchartDiagramRenderer: DiagramRenderer = {
       });
       const svg = yield* renderCuratedSvgString({
         view,
-        engine: "curated-flowchart",
+        engine,
         title: model.title,
         description: model.description,
         mermaidSource: req.prepared.source,
@@ -151,14 +157,14 @@ export const flowchartDiagramRenderer: DiagramRenderer = {
         theme: req.theme,
         adaptiveDarkTheme: req.adaptiveDarkTheme,
         framed: req.framed,
-        engine: "curated-flowchart",
+        engine,
         mermaidSource: req.prepared.source,
         curated: view,
       });
       const mxFileXml = buildFlowchartMxFile(model, layout, req.theme);
 
       return {
-        engine: "curated-flowchart" as const,
+        engine,
         title: model.title,
         eyebrow: model.eyebrow,
         width: layout.width,
@@ -169,11 +175,17 @@ export const flowchartDiagramRenderer: DiagramRenderer = {
         warnings: model.warnings,
       };
     }),
-};
+});
+
+export const flowchartDiagramRenderer = flowRenderer("flowchart-v2", "curated-flowchart", normalizeFlowchartModel);
+
+/** Mermaid reports `stateDiagram` and `stateDiagram-v2` sources both as `stateDiagram`. */
+export const stateDiagramRenderer = flowRenderer("stateDiagram", "curated-state", normalizeStateModel);
 
 /**
  * Extensible registry of curated diagram renderers.
- * `sequence` and `flowchart-v2` so far; add `state`, `er`, etc. here as each style is curated.
+ * Sequence diagrams, flowcharts and state diagrams so far; add `er`, `class`, etc. here as each
+ * style is curated.
  * Any unregistered diagram type automatically falls back to mermaid.js.
  */
 export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
@@ -182,4 +194,5 @@ export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
 >([
   [sequenceDiagramRenderer.diagramType, sequenceDiagramRenderer],
   [flowchartDiagramRenderer.diagramType, flowchartDiagramRenderer],
+  [stateDiagramRenderer.diagramType, stateDiagramRenderer],
 ]);

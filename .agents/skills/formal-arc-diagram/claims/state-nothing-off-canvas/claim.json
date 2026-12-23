@@ -1,0 +1,102 @@
+{
+  "kind": "command",
+  "promise": "Every state, marker, note, composite state, composite title, transition, label and legend item in a curated state diagram is drawn inside the canvas.",
+  "harm": "Part of a diagram is cut off in the SVG, PNG and HTML files people share, such as a note at the edge or a transition that loops around the outside.",
+  "run": [
+    "../nothing-off-canvas/check.ts",
+    "test/state-properties.test.ts",
+    "draws nothing off the canvas",
+    "0"
+  ],
+  "bounds": "Testing, not proof: 1,000 state diagrams generated from a fixed seed. Each has one to ten states, forks, joins or choices with their markers, up to three composite states with parallel regions and one composite inside each, up to fourteen transitions (to composites, to themselves, cycles and parallel ones too), up to three notes, long unbroken words, CJK and Cyrillic text, in all four directions, run through the real Mermaid parser, normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
+    "Line widths and arrowheads reach a few pixels past an edge's points. The 48px margin is there for them.",
+    "A state's text stays inside its box. The flowchart tests check that for the shapes both share, and nothing checks it for notes.",
+    "Text is as wide as estimateTextWidth says. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "State diagrams the layout declines, which are drawn by plain Mermaid: under 1% of the generated ones. They are skipped, and replaced until 1,000 have been laid out.",
+    "State diagrams the normalizer hands to plain Mermaid, such as those with their own styles or deeper nesting.",
+    "Whether things overlap inside the canvas. Other properties in the same test file check that.",
+    "The drawio page size, and state diagrams of more than ten states."
+  ],
+  "map": [
+    {
+      "model": "what the canvas is sized to hold",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "  const rects: Array<Rect> = [\n    ...nodes,\n    ...clusters,"
+    },
+    {
+      "model": "edges",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "const maxX = Math.max(...rects.map((b) => b.x + b.width), ...points.map((p) => p.x));"
+    },
+    {
+      "model": "the margin at the top left",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "const dx = round4(MARGIN - minX);"
+    },
+    {
+      "model": "legend items",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "height = snap4(y + 32);"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/flowchart",
+    "arc-diagram/src/diagrams/state",
+    "arc-diagram/src/diagrams/shared",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/state-properties.test.ts",
+    "arc-diagram/test/flow-geometry.ts",
+    "arc-diagram/package-lock.json",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "the canvas is not sized for notes",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...nodes,\n    ...clusters,\n    ...edges",
+      "replace": "    ...nodes.filter((n) => n.node.shape !== \"note\"),\n    ...clusters,\n    ...edges",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not sized for edge labels",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...clusters,\n    ...edges.flatMap((e) => (e.label !== undefined ? [e.label] : [])),\n",
+      "replace": "    ...clusters,\n",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not grown for edges that run around the right",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "const maxX = Math.max(...rects.map((b) => b.x + b.width), ...points.map((p) => p.x));",
+      "replace": "const maxX = Math.max(...rects.map((b) => b.x + b.width));",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas has room for one legend row only",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "height = snap4(y + 32);",
+      "replace": "height = snap4(separatorY + 72);",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not sized for composite states",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...nodes,\n    ...clusters,\n    ...edges",
+      "replace": "    ...nodes,\n    ...edges",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and the names of roles; the layout reads no value from it",
+    "arc-diagram/src/contrast.ts": "color arithmetic for the draw.io export; it places nothing",
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing"
+  }
+}

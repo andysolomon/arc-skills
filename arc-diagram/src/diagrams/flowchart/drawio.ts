@@ -1,11 +1,12 @@
 import { solidOver as solid } from "../../contrast.ts";
 import { rgba, type ResolvedTheme } from "../../themes.ts";
 import {
-  CLUSTER_TITLE,
   EDGE_LABEL,
   NODE_LABEL,
   NODE_SUB,
   NODE_TAG,
+  NOTE_TEXT,
+  clusterTitleType,
   cylinderCap,
   shapeCornerRadius,
   type FlowchartLayout,
@@ -13,10 +14,20 @@ import {
   type PositionedFlowCluster,
   type PositionedFlowEdge,
   type PositionedFlowNode,
+  type Rect,
 } from "./layout.ts";
 import type { FlowHead, FlowchartModel } from "./model.ts";
 import { escapeXml, midpoint, MONO, mxFile, mxPoint, num, SANS } from "../shared/drawio.ts";
-import { CLUSTER_ALPHA, edgeTone, edgeWidth, lookOf, toneColor, treatmentFor } from "./view.ts";
+import {
+  CLUSTER_ALPHA,
+  clusterRadius,
+  clusterStroke,
+  edgeTone,
+  edgeWidth,
+  lookOf,
+  toneColor,
+  treatmentFor,
+} from "./view.ts";
 
 /** The draw.io shape that matches the outline the view draws, with the same corner sizes. */
 const shapeStyle = (n: PositionedFlowNode): string => {
@@ -24,6 +35,8 @@ const shapeStyle = (n: PositionedFlowNode): string => {
     case "rect":
     case "round":
     case "stadium":
+    case "bar":
+    case "note":
       // With absoluteArcSize, arcSize is the corner's diameter.
       return `rounded=1;absoluteArcSize=1;arcSize=${num(2 * shapeCornerRadius(n.node.shape, n.width, n.height))};`;
     case "diamond":
@@ -35,7 +48,10 @@ const shapeStyle = (n: PositionedFlowNode): string => {
     case "subroutine":
       return `shape=process;backgroundOutline=1;size=${num(8 / n.width)};`;
     case "circle":
+    case "start":
       return "ellipse;";
+    case "end":
+      return "ellipse;shape=endState;";
     case "doublecircle":
       return "ellipse;shape=doubleEllipse;margin=5;";
   }
@@ -52,6 +68,25 @@ const nodeHtml = (n: PositionedFlowNode, theme: ResolvedTheme, tagColor: string)
   ].join("<br>");
 };
 
+/** Fill, stroke and text of the shapes only a state diagram has; the rest are painted by role. */
+const markStyle = (n: PositionedFlowNode, theme: ResolvedTheme): string | undefined => {
+  const t = theme.tokens;
+  switch (n.node.shape) {
+    case "start":
+    case "end":
+    case "bar":
+      return `html=1;fillColor=${solid(t.ink, t.paper)};strokeColor=${n.node.shape === "end" ? solid(t.ink, t.paper) : "none"};`;
+    case "note":
+      return (
+        `html=1;align=center;verticalAlign=middle;spacing=0;fillColor=${solid(t.paper2, t.paper)};` +
+        `strokeColor=${solid(t.ruleSolid, t.paper)};strokeWidth=0.9;` +
+        `fontColor=${solid(t.ink, t.paper)};fontSize=${NOTE_TEXT.size};fontFamily=${SANS};`
+      );
+    default:
+      return undefined;
+  }
+};
+
 const ARROWS: Record<FlowHead, readonly [arrow: string, fill: 0 | 1]> = {
   arrow: ["block", 1],
   circle: ["oval", 0],
@@ -63,6 +98,7 @@ const ARROWS: Record<FlowHead, readonly [arrow: string, fill: 0 | 1]> = {
  * Generates an editable draw.io `<mxfile>` of a laid-out flowchart: a shape per node, a
  * container per subgraph holding its members, and a connector per visible edge, attached to
  * its nodes where the drawing attaches it. Moving a node in draw.io takes its edges along.
+ * A state diagram's composite states are containers too, and edges attach to them as well.
  */
 export const buildFlowchartMxFile = (
   model: FlowchartModel,
@@ -73,6 +109,8 @@ export const buildFlowchartMxFile = (
   const cells: Array<string> = [];
   const clusterById = new Map(layout.clusters.map((c) => [c.cluster.id, c]));
   const nodeById = new Map(layout.nodes.map((n) => [n.node.id, n]));
+  const state = model.kind === "state";
+  const titleType = clusterTitleType(model);
   // Prefixes keep Mermaid ids apart from each other and from draw.io's own cells 0 and 1.
   const nodeId = (id: string) => `n-${escapeXml(id)}`;
   const clusterId = (id: string) => `c-${escapeXml(id)}`;
@@ -93,17 +131,35 @@ export const buildFlowchartMxFile = (
     const fill = solid(rgba(t.inkRgb, CLUSTER_ALPHA(theme)), under);
     tint.set(c.cluster.id, fill);
     const style =
-      `rounded=1;absoluteArcSize=1;arcSize=16;html=1;container=1;collapsible=0;recursiveResize=0;` +
+      `rounded=1;absoluteArcSize=1;arcSize=${2 * clusterRadius(model)};html=1;container=1;collapsible=0;recursiveResize=0;` +
       `align=left;verticalAlign=top;spacing=0;spacingLeft=${num(c.titleBox.x - c.x)};spacingTop=${num(c.titleBox.y - c.y)};` +
-      `fillColor=${fill};strokeColor=${solid(rgba(t.inkRgb, 0.16), under)};fontColor=${solid(t.soft, fill)};` +
-      `fontSize=${CLUSTER_TITLE.size};fontFamily=${MONO};`;
+      `fillColor=${fill};strokeColor=${solid(clusterStroke(model, theme), under)};fontColor=${solid(state ? t.ink : t.soft, fill)};` +
+      `fontSize=${titleType.size};fontFamily=${state ? `${SANS};fontStyle=1` : MONO};`;
     const at = placed(c, c.cluster.parent);
     cells.push(
       `<mxCell id="${clusterId(c.cluster.id)}" value="${escapeXml(escapeXml(c.titleText))}" style="${style}" vertex="1" parent="${at.parent}">${at.geometry}</mxCell>`,
     );
   }
 
+  // A divider is a loose line inside its composite, so it moves with it.
+  for (const [i, d] of (layout.dividers ?? []).entries()) {
+    const c = clusterById.get(d.cluster)!;
+    const within = (p: Point): Point => ({ x: p.x - c.x, y: p.y - c.y });
+    cells.push(
+      `<mxCell id="d-${i}" value="" style="endArrow=none;html=1;dashed=1;dashPattern=6 5;strokeColor=${solid(t.muted, t.paper)};strokeWidth=1;" edge="1" parent="${clusterId(d.cluster)}">` +
+        `<mxGeometry relative="1" as="geometry">${mxPoint(within(d.from), "sourcePoint")}${mxPoint(within(d.to), "targetPoint")}</mxGeometry></mxCell>`,
+    );
+  }
+
   for (const n of layout.nodes) {
+    const mark = markStyle(n, theme);
+    if (mark !== undefined) {
+      const at = placed(n, n.node.cluster);
+      cells.push(
+        `<mxCell id="${nodeId(n.node.id)}" value="${escapeXml(n.labelLines.map(escapeXml).join("<br>"))}" style="${shapeStyle(n)}${mark}" vertex="1" parent="${at.parent}">${at.geometry}</mxCell>`,
+      );
+      continue;
+    }
     const look = treatmentFor(theme, lookOf(n.node));
     const style =
       shapeStyle(n) +
@@ -129,23 +185,29 @@ export const buildFlowchartMxFile = (
     );
   }
 
+  /** What an edge ends on: a node, or a composite state. */
+  const endOf = (id: string): { readonly cell: string; readonly box: Rect } => {
+    const n = nodeById.get(id);
+    return n !== undefined ? { cell: nodeId(id), box: n } : { cell: clusterId(id), box: clusterById.get(id)! };
+  };
+
   const renderEdge = (e: PositionedFlowEdge): string => {
-    const from = nodeById.get(e.edge.from)!;
-    const to = nodeById.get(e.edge.to)!;
+    const from = endOf(e.edge.from);
+    const to = endOf(e.edge.to);
     const start = e.points[0]!;
     const end = e.points[e.points.length - 1]!;
     const color = solid(toneColor(edgeTone(e.edge), theme), t.paper);
     // Where on its node an end attaches, as a fraction of the node's box.
-    const attach = (kind: "exit" | "entry", p: Point, n: PositionedFlowNode) =>
+    const attach = (kind: "exit" | "entry", p: Point, n: Rect) =>
       `${kind}X=${num((p.x - n.x) / n.width)};${kind}Y=${num((p.y - n.y) / n.height)};${kind}Dx=0;${kind}Dy=0;${kind}Perimeter=0;`;
     const [endArrow, endFill] = ARROWS[e.edge.headEnd];
     const [startArrow, startFill] = ARROWS[e.edge.headStart];
     const style =
       `edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=16;html=1;` +
-      attach("exit", start, from) +
-      attach("entry", end, to) +
+      attach("exit", start, from.box) +
+      attach("entry", end, to.box) +
       `endArrow=${endArrow};endFill=${endFill};endSize=8;startArrow=${startArrow};startFill=${startFill};startSize=8;` +
-      (e.edge.stroke === "dotted" ? "dashed=1;dashPattern=4 4;" : "") +
+      (e.edge.note !== undefined ? "dashed=1;dashPattern=2 3;" : e.edge.stroke === "dotted" ? "dashed=1;dashPattern=4 4;" : "") +
       `strokeColor=${color};strokeWidth=${edgeWidth(e.edge)};fontColor=${color};` +
       `fontSize=${e.label?.uppercase === false ? EDGE_LABEL.sizeNonLatin : EDGE_LABEL.size};` +
       `fontFamily=${e.label?.uppercase === false ? SANS : MONO};labelBackgroundColor=none;`;
@@ -153,7 +215,7 @@ export const buildFlowchartMxFile = (
     const mid = midpoint(e.points);
     const label = e.label;
     return (
-      `<mxCell id="e-${e.edge.index}" value="${label !== undefined ? escapeXml(escapeXml(label.text)) : ""}" style="${style}" edge="1" parent="1" source="${nodeId(e.edge.from)}" target="${nodeId(e.edge.to)}">` +
+      `<mxCell id="e-${e.edge.index}" value="${label !== undefined ? escapeXml(escapeXml(label.text)) : ""}" style="${style}" edge="1" parent="1" source="${from.cell}" target="${to.cell}">` +
       `<mxGeometry relative="1" as="geometry">` +
       (bends.length > 0 ? `<Array as="points">${bends.map((p) => mxPoint(p)).join("")}</Array>` : "") +
       (label !== undefined
@@ -166,7 +228,7 @@ export const buildFlowchartMxFile = (
 
   return mxFile({
     title: model.title,
-    id: "arc-flowchart-1",
+    id: `arc-${model.kind}-1`,
     width: layout.width,
     height: layout.height,
     background: t.paper,

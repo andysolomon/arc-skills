@@ -1,6 +1,6 @@
 # Sequence diagram specification
 
-`arc-diagram` parses standard Mermaid `sequenceDiagram` input with `mermaid.prepare()`, normalizes the parsed model into Effect Schema types, places every element on a 4px grid, and renders SVG and HTML through Effect UI (`effect/ui/html`).
+Standard Mermaid `sequenceDiagram` sources are drawn by the curated renderer.
 
 ## Supported Mermaid syntax
 
@@ -48,18 +48,18 @@ Command line flags (`--theme`, `--mode`, `--title`, `--eyebrow`, `--dots`, `--no
 
 ## Automatic Mermaid fallback
 
-The pipeline falls back to themed `mermaid.render()` in three cases:
+The pipeline falls back to themed `mermaid.render()` when:
 
-- The input is a Mermaid type with no curated renderer, such as `stateDiagram-v2`, `erDiagram`, `classDiagram`, `gitGraph`, or `gantt`.
+- The input is a Mermaid type with no curated renderer, such as `erDiagram`, `classDiagram`, `gitGraph`, or `gantt`.
 - A sequence diagram uses dynamic `create` or `destroy` participant lifecycles, or nests combined fragments more than two levels deep.
 - The caller passes `--engine mermaid`.
 
-Flowcharts have [cases of their own](flowchart-spec.md#what-falls-back-to-mermaid).
+[Flowcharts](flowchart-spec.md#what-falls-back-to-mermaid) and [state diagrams](state-spec.md#what-falls-back-to-mermaid) have cases of their own.
 
-Fallback mode still writes `svg`, `drawio.svg`, `html`, and `png`, applies the active theme tokens, and embeds the original Mermaid source.
+Fallback mode still writes all four formats in the theme's colors.
 
 ## Adding another curated diagram type
 
-1. Create `src/diagrams/<type>/` containing `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` using Effect UI, and `drawio.ts`. Take text widths, the 4px grid, the dot pattern and the draw.io helpers from `src/diagrams/shared/`.
+1. Create `src/diagrams/<type>/` containing `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` using Effect UI, and `drawio.ts`. Take text widths, the 4px grid, the dot pattern and the draw.io helpers from `src/diagrams/shared/`. A type drawn as boxes and lines needs only `normalize.ts`, as `state/` does, if it fits the flowchart model.
 2. Implement the `DiagramRenderer` interface from [`src/diagrams/registry.ts`](../src/diagrams/registry.ts). Build a `CuratedView` (from `src/diagrams/shared/svg.ts`) and pass it to `renderCuratedSvgString` and `renderDiagramHtml`. Add the type's engine name to `CuratedEngine` in `src/engine.ts`.
 3. Register the renderer in `CURATED_RENDERERS` under the `diagramType` string returned by `mermaid.prepare()`.

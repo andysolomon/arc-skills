@@ -1,0 +1,36 @@
+# State diagram specification
+
+`stateDiagram-v2` sources are drawn curated, laid out as [flowcharts](flowchart-spec.md) are.
+
+## What is drawn
+
+- Directions `TB`, `BT`, `LR` and `RL`, and up to 40 states, counting `[*]` markers, bars and choices.
+- `[*]`, `<<fork>>`, `<<join>>` and `<<choice>>`. Declare the last three above the first transition that uses them, or Mermaid takes them for plain states.
+- Composite states up to two levels deep, and transitions to and from the composite itself.
+- Parallel regions split by `--`, in source order.
+- Notes beside their state. In an `LR` or `RL` diagram a left note goes above and a right one below.
+- `click` links, `accTitle:` and `accDescr:`.
+
+A state's first description is its name, and any more become its sublabel. A choice's main exit runs straight on, as a decision's does, and never goes back.
+
+## Annotations
+
+Those of a [flowchart](flowchart-spec.md#annotations). In a `focal-edge`, `[*]` is the start or end marker:
+
+```mermaid
+stateDiagram-v2
+  %% @arc focal-node: Paid
+  %% @arc focal-edge: Paid->[*]
+  [*] --> Paid
+  Paid : Paid
+  Paid : funds held
+  Paid --> [*]
+```
+
+## What falls back to Mermaid
+
+- Its own styles, as in a flowchart.
+- A transition between a composite and a state inside it, or a composite with another `direction`.
+- A state with notes on both sides and a transition to itself.
+- More than 40 states or a third level of composites. Split the diagram instead.
+- Rarely, a layout with no room for a label.
