@@ -99,9 +99,19 @@ body {
 @media (prefers-color-scheme: dark) {
   .arc-fallback-bg { fill: #000000; }
   .edgePaths, .edge path { stroke: #a1a1aa; }
-  .edge path.marker { fill: #a1a1aa; stroke: none; }
+  .edge path.marker, .transition path.marker { fill: #a1a1aa; stroke: none; }
+  .edge path.marker[fill="none"] { fill: none; stroke: #a1a1aa; }
+  .clusters rect { fill: #0e0e11; stroke: #27272a; }
+  .clusters .statediagram-cluster rect { fill: #0e0e11; stroke: #a1a1aa; }
+  .clusters .statediagram-cluster rect.inner { fill: #000000; }
+  .clusters .statediagram-cluster rect.region { fill: none; stroke: none; }
+  .clusters line { stroke: #a1a1aa; }
+  .clusters text { fill: #ffffff; }
   .nodes rect, .nodes polygon, .nodes circle, .nodes ellipse, .nodes path { fill: #0e0e11; stroke: #a1a1aa; }
   .nodes text { fill: #ffffff; }
+  .nodes line { stroke: #a1a1aa; }
+  .nodes .state-start, .nodes .end-state-inner, .nodes .fork-join { fill: #a1a1aa; stroke: #a1a1aa; }
+  .nodes .note rect, .nodes .statediagram-note rect { fill: #0e0e11; stroke: #27272a; }
   .edgeLabel rect { fill: #0e0e11; stroke: #a1a1aa; }
   .edgeLabel text { fill: #ffffff; }
 }</style>
