@@ -1,5 +1,5 @@
 {
-  "commit": "a9ff8dc",
+  "commit": "9276b9b",
   "uncommitted": true,
   "covered": {
     ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "2cd18970b2d307f0fe32a6bdd2e93af6282ac926f00b4cd8682a6fe30866f782",
@@ -8,7 +8,7 @@
     "arc-diagram/src/diagrams/flowchart/drawio.ts": "a42da7a884b51f28e300f7fe17eebe854c2813cea8b91577419edbbe5224ea41",
     "arc-diagram/src/diagrams/flowchart/fold.ts": "313fa4ddab2f0f18482cffd0590a6064b2e052906a6821fa6f820997c7b60426",
     "arc-diagram/src/diagrams/flowchart/geometry.ts": "79bd95a1e37a12504db26380bc5608780660b5a418a93ef26d6b63c4ac26845e",
-    "arc-diagram/src/diagrams/flowchart/layout.ts": "57381bc781dbe77a82573dbf85ebcdbbd9d91bd02987e979c5dab23d45dfb6d4",
+    "arc-diagram/src/diagrams/flowchart/layout.ts": "4e23713dafd00710ee15489a755c0ad2bf406e859922e3c9f900253f2bd71e7e",
     "arc-diagram/src/diagrams/flowchart/model.ts": "b70a8b0038659a2370f7ea9f5d76915f035f79bef4ae39243812ec256d28b861",
     "arc-diagram/src/diagrams/flowchart/normalize.ts": "295789ae87b237da5c7037bc53bf3c55d411790e9fbfcf2631043365d4e2cbc5",
     "arc-diagram/src/diagrams/flowchart/view.ts": "d43b7aebc59b6f6b94391fd487c8dd1047d9e11fd92f5715e954f54e99019ce5",
@@ -17,8 +17,8 @@
     "arc-diagram/src/diagrams/shared/text.ts": "68af5b562e1ea31d0a77ba28294f56c890ece1c14f6f61033a4c029b9fff83aa",
     "arc-diagram/src/parser/annotations.ts": "614ca848e48e827e60fed42b6f465261e762f69d4186255098f3982535424f97",
     "arc-diagram/src/parser/mermaid.ts": "13becf4c05b28efd4dd79a84d1610b07313fc304efdd97767cf4ce6802c3cd31",
-    "arc-diagram/test/flow-geometry.ts": "2e91e9f987ce1cc4a267779e8f10c3d34c5598710d5be8ce64be96d79d0da2ed",
-    "arc-diagram/test/flowchart-properties.test.ts": "f13dbd5f506c4801f9b07143020c474195e420298a299459956d52caa871105f"
+    "arc-diagram/test/flow-geometry.ts": "5c828cb869fa2473baa083457084c76d56640822042c1bec581c3602e2d38a51",
+    "arc-diagram/test/flowchart-properties.test.ts": "5bbc2ef0d61aaf4f25f4b8b85a0d6811b990d07088f5977d4c841327d802ed74"
   },
   "claim": "a642fd7634371c85191a1e33d3e387efe83fe44f2789ab0193498d440b90b6e2"
 }

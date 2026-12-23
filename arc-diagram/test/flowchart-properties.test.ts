@@ -28,8 +28,8 @@ import {
   drawn,
   isHorizontal,
   isVertical,
+  labelsByOtherLines,
   labelsHidingLines,
-  labelsOverOtherLines,
   outlineDistance,
   overlaps,
   segmentCrosses,
@@ -406,7 +406,7 @@ describe("flowchart layout properties (fast-check)", () => {
     const misread: Array<string> = [];
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {
-        const [first] = labelsOverOtherLines(await laidOut(d));
+        const [first] = labelsByOtherLines(await laidOut(d), "over");
         if (first !== undefined) misread.push(`${first}\n${toMermaid(d)}`);
       }),
       params,
@@ -702,7 +702,29 @@ describe("flowchart layout regressions", () => {
       Retry --> Active
       InReview --> Retry
       Submitted -->|"timeout"| Active`);
-    assert.deepEqual(labelsOverOtherLines(l), []);
+    assert.deepEqual(labelsByOtherLines(l, "over"), []);
+  });
+
+  it("moves a label off one line without hanging it just under another", async () => {
+    // The label of n4 --> n0 has to move, and the first free spot is right under n4 --> n5.
+    const l = await layoutOf(`flowchart TB
+      subgraph g0 [Group 0]
+        n1([End 1])
+        n4[Longer step name 4]
+        n6[Longer step name 6]
+        n7{Check 7?}
+      end
+      n0[Longer step name 0]
+      n0 --> n1
+      n1 -.-> n2
+      n2 -->|"reject"| n3
+      n3 <-->|"再試行"| n4
+      n4 --> n5
+      n5 --- n6
+      n6 -->|"manual review needed"| n7
+      n4 -->|"承認済みの注文を送る"| n0
+      n6 ---|"resume"| n3`);
+    assert.deepEqual([...labelsByOtherLines(l, "over"), ...labelsByOtherLines(l, "under")], []);
   });
 
   const SKILL_FLOW = [

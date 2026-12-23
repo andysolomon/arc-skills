@@ -25,8 +25,8 @@ import {
   framesOf,
   isHorizontal,
   isVertical,
+  labelsByOtherLines,
   labelsHidingLines,
-  labelsOverOtherLines,
   outlineDistance,
   overlaps,
   segmentCrosses,
@@ -484,7 +484,7 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: numbe
       fc.asyncProperty(from, async (d) => {
         const source = toMermaid(d);
         const { layout: l } = await render(source);
-        const [first] = l === undefined ? [] : labelsOverOtherLines(l);
+        const [first] = l === undefined ? [] : labelsByOtherLines(l, "over");
         if (first !== undefined) misread.push(`${first}\n${source}`);
       }),
       params,
@@ -605,7 +605,7 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: numbe
   });
 };
 
-describe("state diagram layout properties (fast-check)", layoutRules(diagram, { hiding: 1, misread: 10 }));
+describe("state diagram layout properties (fast-check)", layoutRules(diagram, { hiding: 1, misread: 6 }));
 // Three or more transitions can share one side of a small choice, too close for a label between them.
 describe("state diagram layout properties, with bands (fast-check)", layoutRules(banded, { hiding: 5, misread: 25 }));
 
@@ -1022,7 +1022,7 @@ describe("state diagram layout, by example", () => {
       Done --> OnHold
       OnHold --> Delivered : start
       Delivered --> Done`);
-    assert.deepEqual(labelsOverOtherLines(l), []);
+    assert.deepEqual(labelsByOtherLines(l, "over"), []);
   });
 
   it("keeps a label of a chart with bands from reading as the label of a line under it", async () => {
