@@ -10,6 +10,7 @@ import {
   NOTE_TEXT,
   clusterTitleType,
   cylinderCap,
+  roundedCorner,
   shapeCornerRadius,
   shapePolygon,
   type FlowLegendItem,
@@ -196,26 +197,17 @@ const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
 
 // ---------------------------------------------------------------- pieces
 
-/** A polyline with its bends rounded by quadratic curves of up to 10px. */
-export const roundedPath = (points: ReadonlyArray<Point>, radius = 8): string => {
+/** A polyline with its bends rounded by quadratic curves. */
+export const roundedPath = (points: ReadonlyArray<Point>): string => {
   if (points.length === 0) return "";
   const f = (n: number) => String(Math.round(n * 100) / 100);
   const first = points[0]!;
   const parts = [`M ${f(first.x)} ${f(first.y)}`];
   for (let i = 1; i < points.length - 1; i += 1) {
-    const prev = points[i - 1]!;
-    const cur = points[i]!;
-    const next = points[i + 1]!;
-    const inLen = Math.hypot(cur.x - prev.x, cur.y - prev.y);
-    const outLen = Math.hypot(next.x - cur.x, next.y - cur.y);
-    const r = Math.min(radius, inLen / 2, outLen / 2);
-    if (r < 0.5) {
-      parts.push(`L ${f(cur.x)} ${f(cur.y)}`);
-      continue;
-    }
-    const a = { x: cur.x - ((cur.x - prev.x) / inLen) * r, y: cur.y - ((cur.y - prev.y) / inLen) * r };
-    const b = { x: cur.x + ((next.x - cur.x) / outLen) * r, y: cur.y + ((next.y - cur.y) / outLen) * r };
-    parts.push(`L ${f(a.x)} ${f(a.y)}`, `Q ${f(cur.x)} ${f(cur.y)} ${f(b.x)} ${f(b.y)}`);
+    const bend = points[i]!;
+    const corner = roundedCorner(points[i - 1]!, bend, points[i + 1]!);
+    if (corner === undefined) parts.push(`L ${f(bend.x)} ${f(bend.y)}`);
+    else parts.push(`L ${f(corner.from.x)} ${f(corner.from.y)}`, `Q ${f(bend.x)} ${f(bend.y)} ${f(corner.to.x)} ${f(corner.to.y)}`);
   }
   const last = points[points.length - 1]!;
   parts.push(`L ${f(last.x)} ${f(last.y)}`);

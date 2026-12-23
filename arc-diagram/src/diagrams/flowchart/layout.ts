@@ -1420,6 +1420,35 @@ const arrowheadBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
   ];
 };
 
+const CORNER_RADIUS = 8;
+
+export const roundedCorner = (before: Point, bend: Point, after: Point): { readonly from: Point; readonly to: Point } | undefined => {
+  const lengthBefore = Math.hypot(before.x - bend.x, before.y - bend.y);
+  const lengthAfter = Math.hypot(after.x - bend.x, after.y - bend.y);
+  const radius = Math.min(CORNER_RADIUS, lengthBefore / 2, lengthAfter / 2);
+  if (radius < 0.5) return undefined;
+  const toward = (p: Point, length: number): Point => ({
+    x: bend.x + ((p.x - bend.x) / length) * radius,
+    y: bend.y + ((p.y - bend.y) / length) * radius,
+  });
+  return { from: toward(before, lengthBefore), to: toward(after, lengthAfter) };
+};
+
+const roundedCornerBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> =>
+  e.points.slice(1, -1).flatMap((bend, i) => {
+    const corner = roundedCorner(e.points[i]!, bend, e.points[i + 2]!);
+    if (corner === undefined) return [];
+    const { from, to } = corner;
+    const curve = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+      const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t ** 2];
+      return { x: a * from.x + b * bend.x + c * to.x, y: a * from.y + b * bend.y + c * to.y };
+    });
+    return curve.slice(1).map((q, k) => {
+      const p = curve[k]!;
+      return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), width: Math.abs(p.x - q.x), height: Math.abs(p.y - q.y) };
+    });
+  });
+
 const holds = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x && inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -1449,6 +1478,7 @@ const placeEdgeLabels = (
   const fixed: ReadonlyArray<Rect> = [
     ...nodes,
     ...edges.flatMap(arrowheadBoxes),
+    ...edges.flatMap(roundedCornerBoxes),
     ...clusters.map((c) => c.titleBox),
     ...edges.flatMap((e) => (e.label !== undefined && isLoop(e) ? [e.label] : [])),
   ];
@@ -1852,7 +1882,7 @@ const legendItemsFor = (model: FlowchartModel, edges: ReadonlyArray<PositionedFl
   const back = new Set(edges.filter((e) => e.back).map((e) => e.edge.index));
   const plain = visible.filter((e) => e.stroke === "normal" && !e.focal && !back.has(e.index));
   if (plain.length > 0 && plain.length < visible.length) items.push({ kind: "link", label: state ? "Transition" : "Flow" });
-  if (visible.some((e) => back.has(e.index) && !e.focal)) items.push({ kind: "back", label: "Goes back" });
+  if (visible.some((e) => back.has(e.index))) items.push({ kind: "back", label: "Goes back" });
   if (visible.some((e) => e.stroke === "dotted" && !e.focal)) items.push({ kind: "dotted", label: "Dotted link" });
   if (visible.some((e) => e.stroke === "thick" && !e.focal)) items.push({ kind: "thick", label: "Thick link" });
   if (visible.some((e) => e.focal)) items.push({ kind: "focal-edge", label: "Focal path" });

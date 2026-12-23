@@ -145,6 +145,13 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
   });
 
+  it("explains the dash when the only transition going back is the focal one", async () => {
+    const source = "stateDiagram-v2\n  %% @arc focal-edge: Review->Draft\n  Draft --> Review : submit\n  Review --> Draft : changes";
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    assert.match(out.svg, /stroke-dasharray="6,4"[^>]*data-edge-index="1"/);
+    assert.match(out.svg, /Goes back/);
+  });
+
   it("supports --mode auto on curated state diagrams", async () => {
     const source = `stateDiagram-v2
       [*] --> Idle

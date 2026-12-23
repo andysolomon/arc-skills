@@ -8,6 +8,7 @@ import {
   type PositionedFlowNode,
   type Rect,
 } from "../src/diagrams/flowchart/layout.ts";
+import { roundedPath } from "../src/diagrams/flowchart/view.ts";
 import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
 
 export const overlaps = (a: Rect, b: Rect): boolean =>
@@ -120,7 +121,16 @@ export const arrowheads = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
   ];
 };
 
-/** Whether an axis-aligned segment passes through the inside of `r` shrunk by `inset`. */
+/** Short steps along the rounded corners the view draws an edge with. */
+export const cornerSegments = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
+  [...roundedPath(e.points).matchAll(/L (\S+) (\S+) Q (\S+) (\S+) (\S+) (\S+)/g)].flatMap((m) => {
+    const [ax, ay, bx, by, cx, cy] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+    const along = (a: number, b: number, c: number, t: number): number => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t ** 2 * c;
+    const at = (i: number): Point => ({ x: along(ax, bx, cx, i / 16), y: along(ay, by, cy, i / 16) });
+    return Array.from({ length: 16 }, (_, i) => ({ a: at(i), b: at(i + 1) }));
+  });
+
+/** Whether the box around a segment passes through the inside of `r` shrunk by `inset`. */
 export const segmentCrosses = (s: Segment, r: Rect, inset: number): boolean => {
   const x0 = Math.min(s.a.x, s.b.x);
   const x1 = Math.max(s.a.x, s.b.x);

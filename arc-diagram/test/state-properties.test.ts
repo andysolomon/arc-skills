@@ -20,6 +20,7 @@ import {
   ancestors,
   arrowheads,
   contains,
+  cornerSegments,
   describeRect,
   drawn,
   isHorizontal,
@@ -425,6 +426,7 @@ describe("state diagram layout properties (fast-check)", () => {
       if (label === undefined) continue;
       for (const e of l.edges) {
         for (const s of segmentsOf(e)) assert.ok(!segmentCrosses(s, label, 0.5), `edge ${e.edge.index} runs through the label of ${edge.index}`);
+        for (const s of cornerSegments(e)) assert.ok(!segmentCrosses(s, label, 0.02), `the label of ${edge.index} covers a corner of ${e.edge.index}`);
       }
       if (label.width > 200) continue;
       for (const c of l.clusters) assert.ok(!overlaps(label, c) || contains(c, label), `the label of ${edge.index} is on the frame of ${c.cluster.id}`);
