@@ -25,6 +25,7 @@ import {
   framesOf,
   isHorizontal,
   isVertical,
+  labelsByOtherLines,
   labelsHidingLines,
   outlineDistance,
   overlaps,
@@ -276,8 +277,11 @@ const endOf = (l: FlowchartLayout, id: string): PositionedFlowNode => {
 
 // ---------------------------------------------------------------- properties
 
-/** @param hiding The most diagrams in 1,000 where a label may cover part of a line. */
-const layoutRules = (from: fc.Arbitrary<Diagram>, hiding: number) => (): void => {
+/**
+ * @param most The most diagrams in 1,000 where a label may cover part of a line (`hiding`), or sit
+ *   just over another transition's line (`misread`).
+ */
+const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: number; readonly misread: number }) => (): void => {
   const always = onEach(from);
 
   it("draws nothing off the canvas", always((l) => {
@@ -460,7 +464,7 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, hiding: number) => (): void =>
     }
   }));
 
-  it(`hides part of a line behind an edge label in at most ${hiding} in 1,000 diagrams`, async () => {
+  it(`hides part of a line behind an edge label in at most ${most.hiding} in 1,000 diagrams`, async () => {
     const hidden: Array<string> = [];
     await fc.assert(
       fc.asyncProperty(from, async (d) => {
@@ -471,7 +475,22 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, hiding: number) => (): void =>
       }),
       params,
     );
-    assert.ok(hidden.length <= Math.ceil((RUNS * hiding) / 1000), `${hidden.length} of ${RUNS}:\n${hidden.slice(0, 3).join("\n")}`);
+    assert.ok(hidden.length <= Math.ceil((RUNS * most.hiding) / 1000), `${hidden.length} of ${RUNS}:\n${hidden.slice(0, 3).join("\n")}`);
+  });
+
+  it(`puts a label just over another transition's line in at most ${most.misread} in 1,000 diagrams`, async () => {
+    const misread: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(from, async (d) => {
+        const source = toMermaid(d);
+        const { layout: l } = await render(source);
+        const [first] = l === undefined ? [] : labelsByOtherLines(l, "over");
+        if (first !== undefined) misread.push(`${first}\n${source}`);
+      }),
+      params,
+    );
+    if (process.env["FC_REPORT"] === "1") console.log(`misread ${misread.length} of ${RUNS}`);
+    assert.ok(misread.length <= Math.ceil((RUNS * most.misread) / 1000), `${misread.length} of ${RUNS}:\n${misread.slice(0, 3).join("\n")}`);
   });
 
   it("keeps every edge label off every arrowhead", always((l) => {
@@ -586,9 +605,9 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, hiding: number) => (): void =>
   });
 };
 
-describe("state diagram layout properties (fast-check)", layoutRules(diagram, 1));
+describe("state diagram layout properties (fast-check)", layoutRules(diagram, { hiding: 1, misread: 6 }));
 // Three or more transitions can share one side of a small choice, too close for a label between them.
-describe("state diagram layout properties, with bands (fast-check)", layoutRules(banded, 5));
+describe("state diagram layout properties, with bands (fast-check)", layoutRules(banded, { hiding: 5, misread: 25 }));
 
 describe("state diagram band properties (fast-check)", () => {
   const always = onEach(banded);
@@ -993,6 +1012,17 @@ describe("state diagram layout, by example", () => {
       const along = segmentsOf(e).filter((s) => isHorizontal(s) && Math.min(s.a.x, s.b.x) < middle && middle < Math.max(s.a.x, s.b.x));
       assert.ok(along.some((s) => s.a.y >= e.label!.y + e.label!.height), e.label!.text);
     }
+  });
+
+  it("keeps a label from reading as the label of a line under it", async () => {
+    const { l } = await laidOut(`
+      direction TB
+      Done --> Approved
+      Approved --> Delivered : approve
+      Done --> OnHold
+      OnHold --> Delivered : start
+      Delivered --> Done`);
+    assert.deepEqual(labelsByOtherLines(l, "over"), []);
   });
 
   it("keeps a label of a chart with bands from reading as the label of a line under it", async () => {

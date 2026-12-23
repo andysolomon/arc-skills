@@ -156,6 +156,24 @@ export const labelsHidingLines = (l: FlowchartLayout): ReadonlyArray<string> =>
           .map((e) => `the label of ${edge.index} hides part of ${e.edge.index}`),
   );
 
+/**
+ * Labels less than 7.5px over another edge's line, or under it, and not by their own on that side,
+ * which read as that edge's.
+ */
+export const labelsByOtherLines = (l: FlowchartLayout, side: "over" | "under"): ReadonlyArray<string> =>
+  l.edges.flatMap(({ edge, label }) => {
+    if (label === undefined || edge.from === edge.to) return [];
+    const middle = label.x + label.width / 2;
+    const isNear = (e: PositionedFlowEdge): boolean =>
+      segmentsOf(e).some((s) => {
+        const gap = side === "over" ? s.a.y - label.y - label.height : label.y - s.a.y;
+        return isHorizontal(s) && gap >= 0 && gap < 7.5 && Math.min(s.a.x, s.b.x) < middle && middle < Math.max(s.a.x, s.b.x);
+      });
+    const near = l.edges.filter(isNear);
+    if (near.some((e) => e.edge === edge)) return [];
+    return near.map((e) => `the label of ${edge.index} is just ${side} the line of ${e.edge.index}`);
+  });
+
 /** Length two segments share when they lie on the same line (within 1px), else 0. */
 export const sharedStretch = (s: Segment, t: Segment): number => {
   if (isVertical(s) && isVertical(t) && Math.abs(s.a.x - t.a.x) < 1) {
