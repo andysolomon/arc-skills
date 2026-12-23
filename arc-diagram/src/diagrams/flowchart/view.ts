@@ -2,6 +2,7 @@ import type { Html } from "effect/ui/html";
 import { actorTreatment, rgba, terminalTreatment, type ActorRole, type ResolvedTheme } from "../../themes.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import {
+  ARROWHEAD,
   EDGE_LABEL,
   NODE_LABEL,
   NODE_SUB,
@@ -151,13 +152,16 @@ const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
   TONES.flatMap((tone) => {
     const c = toneColor(tone, theme);
     const base = { markerUnits: "userSpaceOnUse", orient: "auto" } as const;
+    const { length, width } = ARROWHEAD;
+    const size = { markerWidth: String(length), markerHeight: String(width) };
+    const refY = String(width / 2);
     return [
       h.marker
-        .attrs({ ...base, id: markerId("arrow", tone, false), markerWidth: "10", markerHeight: "8", refX: "10", refY: "4" })
-        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: "0 0, 10 4, 0 8", fill: c })),
+        .attrs({ ...base, id: markerId("arrow", tone, false), ...size, refX: String(length), refY })
+        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: `0 0, ${length} ${width / 2}, 0 ${width}`, fill: c })),
       h.marker
-        .attrs({ ...base, id: markerId("arrow", tone, true), markerWidth: "10", markerHeight: "8", refX: "0", refY: "4" })
-        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: "10 0, 0 4, 10 8", fill: c })),
+        .attrs({ ...base, id: markerId("arrow", tone, true), ...size, refX: "0", refY })
+        .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: `${length} 0, 0 ${width / 2}, ${length} ${width}`, fill: c })),
       h.marker
         .attrs({ ...base, id: markerId("circle", tone, false), markerWidth: "10", markerHeight: "10", refX: "9", refY: "5" })
         .children(

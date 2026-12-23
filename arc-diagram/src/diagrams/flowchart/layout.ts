@@ -1323,6 +1323,22 @@ const LABEL_GAP = 2;
 /** Space kept between an edge label's backing and a subgraph's border. */
 const BORDER_CLEAR = 2;
 
+export const ARROWHEAD = { length: 10, width: 8 };
+
+const arrowheadBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
+  const box = (tip: Point, before: Point): Rect => {
+    const { length, width } = ARROWHEAD;
+    return vertical(tip, before)
+      ? { x: tip.x - width / 2, y: before.y < tip.y ? tip.y - length : tip.y, width, height: length }
+      : { x: before.x < tip.x ? tip.x - length : tip.x, y: tip.y - width / 2, width: length, height: width };
+  };
+  if (e.points.length < 2) return [];
+  return [
+    ...(e.edge.headEnd !== "none" ? [box(e.points.at(-1)!, e.points.at(-2)!)] : []),
+    ...(e.edge.headStart !== "none" ? [box(e.points[0]!, e.points[1]!)] : []),
+  ];
+};
+
 const holds = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x && inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -1351,6 +1367,7 @@ const placeEdgeLabels = (
   // Self-loop labels were placed with their loops.
   const fixed: ReadonlyArray<Rect> = [
     ...nodes,
+    ...edges.flatMap(arrowheadBoxes),
     ...clusters.map((c) => c.titleBox),
     ...edges.flatMap((e) => (e.label !== undefined && isLoop(e) ? [e.label] : [])),
   ];

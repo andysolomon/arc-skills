@@ -18,6 +18,7 @@ import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
 import {
   ancestors,
+  arrowheads,
   contains,
   describeRect,
   drawn,
@@ -415,6 +416,15 @@ describe("state diagram layout properties (fast-check)", () => {
       }
       if (label.width > 200) continue;
       for (const c of l.clusters) assert.ok(!overlaps(label, c) || contains(c, label), `the label of ${edge.index} is on the frame of ${c.cluster.id}`);
+    }
+  }));
+
+  it("keeps every edge label off every arrowhead", always((l) => {
+    for (const { edge, label } of l.edges) {
+      if (label === undefined) continue;
+      for (const e of l.edges) {
+        for (const head of arrowheads(e)) assert.ok(!overlaps(head, label), `the label of ${edge.index} is on the head of ${e.edge.index}`);
+      }
     }
   }));
 

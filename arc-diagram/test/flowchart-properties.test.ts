@@ -22,6 +22,7 @@ import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
 import {
   ancestors,
+  arrowheads,
   contains,
   describeRect,
   drawn,
@@ -384,6 +385,20 @@ describe("flowchart layout properties (fast-check)", () => {
               );
             }
           }
+        }
+      }),
+      params,
+    );
+  });
+
+  it("keeps every edge label off every arrowhead", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const l = await laidOut(d);
+        const heads = l.edges.flatMap((e) => arrowheads(e).map((r) => ({ index: e.edge.index, r })));
+        for (const { edge, label } of l.edges) {
+          const on = heads.find(({ r }) => label !== undefined && overlaps(r, label));
+          assert.ok(on === undefined, `the label of edge ${edge.index} is on the head of edge ${on?.index}\n${toMermaid(d)}`);
         }
       }),
       params,

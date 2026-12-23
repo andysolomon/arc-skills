@@ -104,6 +104,22 @@ export const segmentsOf = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
 export const isVertical = (s: Segment): boolean => Math.abs(s.a.x - s.b.x) < 0.01;
 export const isHorizontal = (s: Segment): boolean => Math.abs(s.a.y - s.b.y) < 0.01;
 
+export const arrowheads = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
+  const box = (tip: Point, before: Point): Rect => {
+    const long = Math.hypot(before.x - tip.x, before.y - tip.y);
+    const [ux, uy] = [(before.x - tip.x) / long, (before.y - tip.y) / long];
+    const xs = [tip.x - 4 * uy, tip.x + 4 * uy, tip.x + 10 * ux];
+    const ys = [tip.y - 4 * ux, tip.y + 4 * ux, tip.y + 10 * uy];
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  };
+  if (e.points.length < 2) return [];
+  return [
+    ...(e.edge.headEnd !== "none" ? [box(e.points.at(-1)!, e.points.at(-2)!)] : []),
+    ...(e.edge.headStart !== "none" ? [box(e.points[0]!, e.points[1]!)] : []),
+  ];
+};
+
 /** Whether an axis-aligned segment passes through the inside of `r` shrunk by `inset`. */
 export const segmentCrosses = (s: Segment, r: Rect, inset: number): boolean => {
   const x0 = Math.min(s.a.x, s.b.x);
