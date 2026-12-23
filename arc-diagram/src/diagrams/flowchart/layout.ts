@@ -1400,6 +1400,8 @@ const placeTitles = (
  * backing clear of the widest stroke.
  */
 const LABEL_GAP = 2;
+/** Room around a label that no line may enter, so that its backing hides none of the stroke. */
+const LINE_CLEAR = 1.5;
 
 /** Space kept between an edge label's backing and a subgraph's border. */
 const BORDER_CLEAR = 2;
@@ -1449,6 +1451,8 @@ const roundedCornerBoxes = (e: PositionedFlowEdge): ReadonlyArray<Rect> =>
     });
   });
 
+const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });
+
 const holds = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x && inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
@@ -1461,8 +1465,8 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
  * longest segment first, as near that segment's middle as it fits (its own middle stays on the
  * segment), to the right of a vertical
  * run or above a horizontal one before the other side. A spot must keep off every node,
- * subgraph title, label already placed and line, and off every subgraph's border unless no
- * such spot is left. The lines between a composite state's regions count as lines too. A label
+ * subgraph title, label already placed and line. One that also hides no part of a line or a
+ * subgraph's border comes first, then one that hides no border. The lines between a composite state's regions count as lines too. A label
  * left without a good spot by the ones before it is placed first on another try. Names the first
  * edge whose label has no spot at all, if any.
  */
@@ -1478,10 +1482,11 @@ const placeEdgeLabels = (
   const fixed: ReadonlyArray<Rect> = [
     ...nodes,
     ...edges.flatMap(arrowheadBoxes),
-    ...edges.flatMap(roundedCornerBoxes),
     ...clusters.map((c) => c.titleBox),
     ...edges.flatMap((e) => (e.label !== undefined && isLoop(e) ? [e.label] : [])),
   ];
+
+  const corners = edges.flatMap(roundedCornerBoxes);
 
   const fits = (r: Rect, placed: ReadonlyArray<Rect>): boolean =>
     !fixed.some((b) => rectsMeet(r, b)) &&
@@ -1491,8 +1496,13 @@ const placeEdgeLabels = (
 
   // A label's backing would blank out a border it sat on, or run right up to one.
   const offBorders = (r: Rect): boolean => {
-    const clear = { x: r.x - BORDER_CLEAR, y: r.y - BORDER_CLEAR, width: r.width + 2 * BORDER_CLEAR, height: r.height + 2 * BORDER_CLEAR };
+    const clear = grown(r, BORDER_CLEAR);
     return clusters.every((c) => !rectsMeet(clear, c) || holds(c, clear));
+  };
+
+  const hidesNoLine = (r: Rect): boolean => {
+    const clear = grown(r, LINE_CLEAR);
+    return !corners.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, clear));
   };
 
   const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
@@ -1529,7 +1539,7 @@ const placeEdgeLabels = (
 
   interface Try {
     readonly spots: ReadonlyMap<number, Rect>;
-    /** The first label with no spot off every border, and the first with no spot. */
+    /** The first label with no spot off every border and line, and the first with no spot. */
     readonly squeezed?: number;
     readonly unplaced?: number;
   }
@@ -1539,10 +1549,10 @@ const placeEdgeLabels = (
     let squeezed: number | undefined;
     for (const e of order) {
       const placed = [...spots.values()];
-      let spot = spotFor(e, (r) => offBorders(r) && fits(r, placed));
+      let spot = spotFor(e, (r) => offBorders(r) && hidesNoLine(r) && fits(r, placed));
       if (spot === undefined) {
         squeezed ??= e.edge.index;
-        spot = spotFor(e, (r) => fits(r, placed));
+        spot = spotFor(e, (r) => offBorders(r) && fits(r, placed)) ?? spotFor(e, (r) => fits(r, placed));
       }
       if (spot === undefined) return { spots, squeezed: squeezed!, unplaced: e.edge.index };
       spots.set(e.edge.index, spot);

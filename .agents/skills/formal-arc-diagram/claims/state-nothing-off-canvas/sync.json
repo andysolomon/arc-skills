@@ -1,12 +1,12 @@
 {
-  "commit": "fcc89db",
+  "commit": "2065175",
   "uncommitted": true,
   "covered": {
     ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "de110cf126e0bf3849027b485107b300e240bbc3371511b22155ad2b901ca8cc",
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
     "arc-diagram/src/diagrams/flowchart/drawio.ts": "f0b09860de743ebf3b8bc1394eefdb36f542941166452663412f153e88b7c929",
     "arc-diagram/src/diagrams/flowchart/fold.ts": "313fa4ddab2f0f18482cffd0590a6064b2e052906a6821fa6f820997c7b60426",
-    "arc-diagram/src/diagrams/flowchart/layout.ts": "049962d620a137e3f2351e3419967958aeb21de8af607f46081a84b802632adc",
+    "arc-diagram/src/diagrams/flowchart/layout.ts": "ac242af31a9b6cbe2756a73a597e56064e2d9f16510c80f068f7005b933e423f",
     "arc-diagram/src/diagrams/flowchart/model.ts": "c3c6cbd21c9373ba44cde24ff584cdac786135876a8833d1276a2e264e6d658b",
     "arc-diagram/src/diagrams/flowchart/normalize.ts": "295789ae87b237da5c7037bc53bf3c55d411790e9fbfcf2631043365d4e2cbc5",
     "arc-diagram/src/diagrams/flowchart/view.ts": "08f9bca6bf5e381e333943a4fe658eba16ea0f86ab4e93fc23ffd4bd41918518",
@@ -16,8 +16,8 @@
     "arc-diagram/src/diagrams/state/normalize.ts": "83adabadc88ca3dfaa17186835470d7c781f99553231b224daa22ddb076fd630",
     "arc-diagram/src/parser/annotations.ts": "d1f150fe136d82562d3f68852182cdb39837a6b7c5eabb293085dff127b08143",
     "arc-diagram/src/parser/mermaid.ts": "13becf4c05b28efd4dd79a84d1610b07313fc304efdd97767cf4ce6802c3cd31",
-    "arc-diagram/test/flow-geometry.ts": "0029b63ba0e49914d68d445bd2b9e627a91976c09b232af7b01ee3bc07451ead",
-    "arc-diagram/test/state-properties.test.ts": "49924270f2767c9699cc0da409b14ead6ec98b1c80b53855b8a14a21b722cbc8"
+    "arc-diagram/test/flow-geometry.ts": "8bd0dd90fe89c56032ddd125812282275aeffaa37cc50fbfbc17655d2cfa5c03",
+    "arc-diagram/test/state-properties.test.ts": "b6d6bde7b7f98a365e577801652b28d47537e5f076ba6d1842de71e955514332"
   },
   "claim": "85a8feaaf4c6c39c7ab934d39ea6d009631303ce200ee5afcead7f22abe25abc"
 }

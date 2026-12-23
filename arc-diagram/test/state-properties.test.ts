@@ -20,11 +20,11 @@ import {
   ancestors,
   arrowheads,
   contains,
-  cornerSegments,
   describeRect,
   drawn,
   isHorizontal,
   isVertical,
+  labelsHidingLines,
   outlineDistance,
   overlaps,
   segmentCrosses,
@@ -426,12 +426,25 @@ describe("state diagram layout properties (fast-check)", () => {
       if (label === undefined) continue;
       for (const e of l.edges) {
         for (const s of segmentsOf(e)) assert.ok(!segmentCrosses(s, label, 0.5), `edge ${e.edge.index} runs through the label of ${edge.index}`);
-        for (const s of cornerSegments(e)) assert.ok(!segmentCrosses(s, label, 0.02), `the label of ${edge.index} covers a corner of ${e.edge.index}`);
       }
       if (label.width > 200) continue;
       for (const c of l.clusters) assert.ok(!overlaps(label, c) || contains(c, label), `the label of ${edge.index} is on the frame of ${c.cluster.id}`);
     }
   }));
+
+  it("hides part of a line behind an edge label in at most one diagram in 1,000", async () => {
+    const hiding: Array<string> = [];
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const source = toMermaid(d);
+        const { layout: l } = await render(source);
+        const [first] = l === undefined ? [] : labelsHidingLines(l);
+        if (first !== undefined) hiding.push(`${first}\n${source}`);
+      }),
+      params,
+    );
+    assert.ok(hiding.length <= Math.ceil(RUNS / 1000), `${hiding.length} of ${RUNS}:\n${hiding.slice(0, 3).join("\n")}`);
+  });
 
   it("keeps every edge label off every arrowhead", always((l) => {
     for (const { edge, label } of l.edges) {
@@ -756,6 +769,33 @@ describe("state diagram layout, by example", () => {
       const gap = dir === "LR" ? to.x - (from.x + from.width) : to.y - (from.y + from.height);
       assert.ok(gap >= label[side] && gap <= Math.max(TWO_LAYER_GAPS, label[side] + 24), `${dir}: ${gap}px for a label of ${label[side]}px`);
     }
+  });
+
+  it("lengthens a transition whose label would hide part of a parallel one", async () => {
+    for (const dir of ["LR", "RL"]) {
+      const { l } = await laidOut(`
+      direction ${dir}
+      Approved --> Published
+      Approved --> Published : retry
+      Approved --> Published : timeout`);
+      assert.deepEqual(labelsHidingLines(l), []);
+    }
+  });
+
+  it("draws a crowded composite even when a label can only fit against a line", async () => {
+    const { l } = await laidOut(`
+      direction RL
+      state "Paused phase" as C0 {
+        s1 : Refund requested
+        s2 : Archived
+        state s3 <<choice>>
+      }
+      s1 --> s2 : POST /v1/items
+      s2 --> s3 : yes
+      s1 --> s2 : submit
+      s3 --> s1
+      s1 --> s2 : payment captured by provider`);
+    assert.equal(l.edges.filter((e) => e.label !== undefined).length, 4);
   });
 
   it("puts a note on its side when the chart runs down, and above or below when it runs across", async () => {

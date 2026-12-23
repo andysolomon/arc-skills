@@ -122,7 +122,7 @@ export const arrowheads = (e: PositionedFlowEdge): ReadonlyArray<Rect> => {
 };
 
 /** Short steps along the rounded corners the view draws an edge with. */
-export const cornerSegments = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
+const cornerSegments = (e: PositionedFlowEdge): ReadonlyArray<Segment> =>
   [...roundedPath(e.points).matchAll(/L (\S+) (\S+) Q (\S+) (\S+) (\S+) (\S+)/g)].flatMap((m) => {
     const [ax, ay, bx, by, cx, cy] = m.slice(1).map(Number) as [number, number, number, number, number, number];
     const along = (a: number, b: number, c: number, t: number): number => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t ** 2 * c;
@@ -138,6 +138,16 @@ export const segmentCrosses = (s: Segment, r: Rect, inset: number): boolean => {
   const y1 = Math.max(s.a.y, s.b.y);
   return x1 > r.x + inset && x0 < r.x + r.width - inset && y1 > r.y + inset && y0 < r.y + r.height - inset;
 };
+
+/** Edge labels whose backing hides part of a line, straight or at a bend. */
+export const labelsHidingLines = (l: FlowchartLayout): ReadonlyArray<string> =>
+  l.edges.flatMap(({ edge, label }) =>
+    label === undefined
+      ? []
+      : l.edges
+          .filter((e) => segmentsOf(e).some((s) => segmentCrosses(s, label, -0.5)) || cornerSegments(e).some((s) => segmentCrosses(s, label, 0.02)))
+          .map((e) => `the label of ${edge.index} hides part of ${e.edge.index}`),
+  );
 
 /** Length two segments share when they lie on the same line (within 1px), else 0. */
 export const sharedStretch = (s: Segment, t: Segment): number => {
