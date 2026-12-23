@@ -999,6 +999,13 @@ const placeTitles = (
  */
 const LABEL_GAP = 2;
 
+/** Space kept between an edge label's backing and a subgraph's border. */
+const BORDER_CLEAR = 2;
+
+const holds = (outer: Rect, inner: Rect): boolean =>
+  inner.x >= outer.x && inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+
 const rectsMeet = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -1007,8 +1014,8 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
  * longest segment first, as near that segment's middle as it fits (its own middle stays on the
  * segment), to the right of a vertical
  * run or above a horizontal one before the other side. A spot must keep off every node,
- * subgraph title, label already placed and line. Names the first edge whose label has no
- * such spot, if any.
+ * subgraph title, label already placed and line, and off every subgraph's border unless no
+ * such spot is left. Names the first edge whose label has no spot at all, if any.
  */
 const placeEdgeLabels = (
   edges: ReadonlyArray<PositionedFlowEdge>,
@@ -1023,7 +1030,13 @@ const placeEdgeLabels = (
   const fits = (r: Rect): boolean =>
     !blocked.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, r));
 
-  const spotFor = (e: PositionedFlowEdge, w: number, h: number): Rect | undefined => {
+  // A label's backing would blank out a border it sat on, or run right up to one.
+  const offBorders = (r: Rect): boolean => {
+    const clear = { x: r.x - BORDER_CLEAR, y: r.y - BORDER_CLEAR, width: r.width + 2 * BORDER_CLEAR, height: r.height + 2 * BORDER_CLEAR };
+    return clusters.every((c) => !rectsMeet(clear, c) || holds(c, clear));
+  };
+
+  const spotFor = (e: PositionedFlowEdge, w: number, h: number, accept: (r: Rect) => boolean): Rect | undefined => {
     const own = e.points
       .slice(1)
       .map((b, i) => ({ a: e.points[i]!, b }))
@@ -1047,7 +1060,7 @@ const placeEdgeLabels = (
                 { x: c - w / 2, y: a.y - LABEL_GAP - h, width: w, height: h },
                 { x: c - w / 2, y: a.y + LABEL_GAP, width: w, height: h },
               ];
-          for (const spot of spots) if (fits(spot)) return spot;
+          for (const spot of spots) if (accept(spot) && fits(spot)) return spot;
         }
       }
     }
@@ -1060,7 +1073,8 @@ const placeEdgeLabels = (
       out.push(e);
       continue;
     }
-    const spot = spotFor(e, e.label.width, e.label.height);
+    const { width, height } = e.label;
+    const spot = spotFor(e, width, height, offBorders) ?? spotFor(e, width, height, () => true);
     if (spot === undefined) return { edges, unplaced: e.edge.index };
     const label = { ...e.label, x: spot.x, y: spot.y };
     blocked.push(label);

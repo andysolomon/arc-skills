@@ -227,6 +227,35 @@ describe("end-to-end rendering pipeline", () => {
     assert.ok(Number(vbMatch[1]) < -16, "gitGraph negative minX origin should be preserved");
   });
 
+  // An unmapped Mermaid colour becomes the muted line colour, which once made composites solid blocks.
+  it("leaves no box in a fallback diagram filled with its own line colour", async () => {
+    const sources = {
+      state: `stateDiagram-v2
+        [*] --> Placed
+        state "In flight" as Ship {
+          [*] --> Packing
+        }
+        Placed --> Ship
+        note right of Placed : a note`,
+      flowchart: "flowchart TD\n subgraph S[Sub]\n A -->|x| B{q}\n end",
+      classes: 'classDiagram\n namespace N {\n class A\n }\n A <|-- B : is\n note for A "hi"',
+      requirement: "requirementDiagram\n requirement r {\n id: 1\n text: t\n risk: high\n verifymethod: test\n }",
+      gantt: "gantt\n title G\n section S\n A :a1, 2024-01-01, 3d\n B :crit, after a1, 2d",
+      sequence: "sequenceDiagram\n A->>B: x\n Note over A: n\n loop l\n B-->>A: y\n end",
+    };
+    for (const [name, src] of Object.entries(sources)) {
+      for (const mode of ["light", "dark"] as const) {
+        const { svg, theme } = await Effect.runPromise(
+          renderDiagram(src, { engine: "mermaid", mode, formats: ["svg"] }),
+        );
+        const blocks = [...svg.matchAll(/<rect\b[^>]*>/g)]
+          .map(([rect]) => rect)
+          .filter((rect) => rect.includes(`fill="${theme.tokens.muted}"`));
+        assert.deepEqual(blocks, [], `${name}, ${mode}`);
+      }
+    }
+  });
+
   it("applies valid %% @arc box bounds overrides while keeping horizontal sync with Mermaid box members", async () => {
     const src = `sequenceDiagram
       %% @arc box 0 y=40 h=260

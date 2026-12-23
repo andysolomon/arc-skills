@@ -1,11 +1,11 @@
 {
-  "commit": "c79161d",
-  "uncommitted": false,
+  "commit": "038fded",
+  "uncommitted": true,
   "covered": {
     ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "de110cf126e0bf3849027b485107b300e240bbc3371511b22155ad2b901ca8cc",
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
     "arc-diagram/src/diagrams/flowchart/drawio.ts": "2c706885d7c7e0768ec3083282f1b1c8c7781d9382caf92eaf80d69739a3bba9",
-    "arc-diagram/src/diagrams/flowchart/layout.ts": "062413e2f1d33db54f9cf76835eb0911daa66ed4e2d18ea83e8d8d0c0c9cae47",
+    "arc-diagram/src/diagrams/flowchart/layout.ts": "0e45dd161d188ee682c4431de382a75fd24bbd89b0704cf42fb5244d1d73ca71",
     "arc-diagram/src/diagrams/flowchart/model.ts": "b5cc59398bad8d23e8d87168888a9890083369db851b9a4f5dca27ac081800ef",
     "arc-diagram/src/diagrams/flowchart/normalize.ts": "de0bc7b176a0d0c443b078ba650dd5ac2618e8a757a1136c50a24943242e0071",
     "arc-diagram/src/diagrams/flowchart/view.ts": "7eccfc67dd5a306d8b6213017f57857b8bbfaf44cf3d7d7580e48d7d8572c414",
@@ -13,8 +13,8 @@
     "arc-diagram/src/diagrams/shared/svg.ts": "4debf0b5651a07fa26c3d65430528cfd914180f9d0664b21d1e9c502ad45a010",
     "arc-diagram/src/diagrams/shared/text.ts": "68af5b562e1ea31d0a77ba28294f56c890ece1c14f6f61033a4c029b9fff83aa",
     "arc-diagram/src/parser/annotations.ts": "d1f150fe136d82562d3f68852182cdb39837a6b7c5eabb293085dff127b08143",
-    "arc-diagram/src/parser/mermaid.ts": "da35590667ab47bce87e73d1349c2f095a90fd3c28e8cb8695ce3c406404ee51",
-    "arc-diagram/test/flowchart-properties.test.ts": "d1e25ee98aeaa5bddad0b2ef94adf2a8503bff5e5d7f7cc128ba9aecfb9768c3"
+    "arc-diagram/src/parser/mermaid.ts": "13becf4c05b28efd4dd79a84d1610b07313fc304efdd97767cf4ce6802c3cd31",
+    "arc-diagram/test/flowchart-properties.test.ts": "e8b99bebff3fbb1e067b6ba675b16f609e0ef68a9f60ebb47dae236a13655e8d"
   },
   "claim": "7a1c844a514c12aabd3b9d25957dc8e24098e374224dd7d81571a672a6814b12"
 }
