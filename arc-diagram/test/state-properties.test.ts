@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { Effect } from "effect";
 import fc from "fast-check";
 import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
-import { layoutFlowchart, type FlowchartLayout, type PositionedFlowNode, type Rect } from "../src/diagrams/flowchart/layout.ts";
+import { layoutFlowchart, type FlowchartLayout, type PositionedFlowEdge, type PositionedFlowNode, type Rect } from "../src/diagrams/flowchart/layout.ts";
 import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
 import { normalizeStateModel } from "../src/diagrams/state/normalize.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
@@ -29,6 +29,7 @@ import {
   segmentCrosses,
   segmentsOf,
   sharedStretch,
+  type Segment,
 } from "./flow-geometry.ts";
 
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
@@ -57,6 +58,7 @@ interface Place {
 
 interface Diagram {
   readonly dir: string;
+  readonly chain: boolean;
   readonly places: ReadonlyArray<Place>;
   readonly states: ReadonlyArray<{
     readonly kind: "plain" | "fork" | "join" | "choice";
@@ -76,6 +78,7 @@ interface Diagram {
 const diagram: fc.Arbitrary<Diagram> = fc
   .record({
     dir: fc.constantFrom("TB", "BT", "LR", "RL"),
+    chain: fc.constantFrom(true, false, false),
     outer: fc.array(
       fc.record({
         title: text(3),
@@ -86,7 +89,7 @@ const diagram: fc.Arbitrary<Diagram> = fc
     ),
     count: fc.integer({ min: 1, max: 10 }),
   })
-  .chain(({ dir, outer, count }) => {
+  .chain(({ dir, chain, outer, count }) => {
     const places: Array<Place> = [];
     for (const o of outer) {
       const own = places.length;
@@ -100,16 +103,17 @@ const diagram: fc.Arbitrary<Diagram> = fc
       kind: fc.constantFrom("plain", "plain", "plain", "plain", "plain", "fork", "join", "choice"),
       descriptions: fc.array(text(5), { maxLength: 3 }),
       tag: fc.option(fc.constantFrom("db", "api"), { nil: undefined, freq: 6 }),
-      place: fc.integer({ min: -1, max: places.length - 1 }),
+      place: fc.integer({ min: -1, max: chain ? 0 : places.length - 1 }).map((n) => Math.min(n, places.length - 1)),
       initial: fc.boolean(),
       final: fc.constantFrom(true, false, false),
     });
     const end = fc.integer({ min: 0, max: count + composites - 1 });
     return fc.record({
       dir: fc.constant(dir),
+      chain: fc.constant(chain),
       places: fc.constant(places),
       states: fc.array(state, { minLength: count, maxLength: count }),
-      transitions: fc.array(fc.record({ a: end, b: end, label: fc.option(text(4), { nil: undefined, freq: 3 }) }), { maxLength: 14 }),
+      transitions: fc.array(fc.record({ a: end, b: end, label: fc.option(text(4), { nil: undefined, freq: 3 }) }), { maxLength: chain ? 3 : 14 }),
       notes: fc.array(
         fc.record({ on: end, side: fc.constantFrom("left", "right"), lines: fc.array(text(8), { minLength: 1, maxLength: 3 }) }),
         { maxLength: 3 },
@@ -166,7 +170,9 @@ const toMermaid = (d: Diagram): string => {
   emit(-1, "  ");
   const ends = endsOf(d);
   const placeIn = (end: { readonly id: string }) => (end.id.startsWith("C") ? Number(end.id.slice(1)) : -2);
-  for (const t of d.transitions) {
+  const free = d.states.flatMap((s, i) => (settle(d, s.place) === -1 ? [i] : []));
+  const links = d.chain ? free.slice(1).map((b, i) => ({ a: free[i]!, b, label: d.states[b]!.descriptions[0]?.slice(0, 24) })) : [];
+  for (const t of [...links, ...d.transitions]) {
     const [a, b] = [ends[t.a]!, ends[t.b]!];
     // A transition between a composite and something in it falls back.
     // So does one from a fork or join to itself, which means nothing.
@@ -226,6 +232,12 @@ const always = (check: (l: FlowchartLayout, m: FlowchartModel) => void) => async
 /** The composites around a state or composite, and a composite itself. */
 const compositesOf = (l: FlowchartLayout, id: string): ReadonlyArray<string> =>
   ancestors(l, l.clusters.some((c) => c.cluster.id === id) ? id : l.nodes.find((n) => n.node.id === id)!.node.cluster);
+
+const turnOf = (e: PositionedFlowEdge, m: FlowchartModel): Segment | undefined => {
+  if (e.back === true || e.edge.from === e.edge.to || (m.direction !== "LR" && m.direction !== "RL")) return undefined;
+  const ahead = m.direction === "LR" ? 1 : -1;
+  return segmentsOf(e).find((s) => isHorizontal(s) && (s.b.x - s.a.x) * ahead < 0);
+};
 
 /** The shape or frame an edge ends on. */
 const endOf = (l: FlowchartLayout, id: string): PositionedFlowNode => {
@@ -428,6 +440,33 @@ describe("state diagram layout properties (fast-check)", () => {
     }
   }));
 
+  it("marks a transition as going back when it runs against the flow, and only then", always((l, m) => {
+    for (const e of l.edges) {
+      const [from, to] = [endOf(l, e.edge.from), endOf(l, e.edge.to)];
+      const [a, b] = [compositesOf(l, e.edge.from), compositesOf(l, e.edge.to)];
+      const ordered = a[0] === b[0] && e.edge.from !== e.edge.to && e.edge.note === undefined;
+      const unfolded = m.direction === "TB" || m.direction === "BT";
+      if (!ordered || !unfolded) continue;
+      const back = m.direction === "TB" ? to.cy < from.cy - 0.5 : to.cy > from.cy + 0.5;
+      assert.equal(e.back === true, back, `edge ${e.edge.index} from ${e.edge.from} to ${e.edge.to}`);
+    }
+  }));
+
+  it("folds a chart only where a single transition joins the two rows", always((l, m) => {
+    for (const e of l.edges) {
+      const y = turnOf(e, m)?.a.y;
+      if (y === undefined) continue;
+      for (const { what, r } of drawn({ ...l, legend: undefined })) {
+        if (what.endsWith(`edge ${e.edge.index}`)) continue;
+        assert.ok(r.y > y || r.y + r.height < y, `${what} is on the turn of edge ${e.edge.index}`);
+      }
+      for (const k of l.edges) {
+        const sides = new Set(k.points.map((p) => p.y > y));
+        assert.ok(k === e || sides.size <= 1, `edges ${e.edge.index} and ${k.edge.index} both join the rows`);
+      }
+    }
+  }));
+
   it("puts each note beside its state, on the side it was asked for", always((l, m) => {
     const across = m.direction === "LR" || m.direction === "RL";
     for (const e of l.edges) {
@@ -570,6 +609,14 @@ describe("state diagram layout, by example", () => {
     }
   });
 
+  it("makes a state long enough for all its transitions out", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      ${["A", "B", "C", "D", "E", "F", "G"].map((s) => `Asked --> ${s}`).join("\n      ")}`);
+    const down = l.edges.map((e) => e.points[0]!.y).sort((a, b) => a - b);
+    down.slice(1).forEach((y, i) => assert.ok(y - down[i]! >= 12, `${y - down[i]!}px apart`));
+  });
+
   it("makes a state long enough for its transitions to itself, beside a note", async () => {
     const { l } = await laidOut(`
       Busy --> Busy : tick
@@ -583,6 +630,41 @@ describe("state diagram layout, by example", () => {
     for (const p of ends) assert.ok(p.x < busy.cx && outlineDistance(busy, p) <= 1);
   });
 
+  it("leaves a transition's last bend in when a straight line would run through a composite", async () => {
+    const { l } = await laidOut(`
+      direction TB
+      %% @arc focal-node: s8
+      s3
+      s3 --> [*]
+      state "running" as C0 {
+        s2
+        s2 : idle
+        s2 : ${"запрос".repeat(5)}
+        [*] --> s2
+        s2 --> [*]
+        s4
+        s4 --> [*]
+        s5
+        s5 --> [*]
+        s6
+        s8
+        [*] --> s8
+        s8 --> [*]
+        state "${"запрос".repeat(6)} retry" as C1 {
+          s0
+          s0 --> [*]
+          state s1 <<join>>
+          s7
+          s7 : ${"x".repeat(35)} idle
+        }
+      }
+      s1 --> s2
+      s3 --> s2`);
+    const c1 = l.clusters.find((c) => c.cluster.id === "C1")!;
+    const past = l.edges.find((e) => e.edge.from === "s3" && e.edge.to === "s2")!;
+    for (const s of segmentsOf(past)) assert.ok(!segmentCrosses(s, c1, 0.5));
+  });
+
   it("sends a choice's main exit onward, not back up the flow", async () => {
     const { l } = await laidOut(`
       state pick <<choice>>
@@ -594,6 +676,84 @@ describe("state diagram layout, by example", () => {
       Merged --> [*]`);
     assert.equal(at(l, "Merged").cx, at(l, "pick").cx);
     assert.equal(l.edges.find((e) => e.edge.to === "Merged")!.points.length, 2);
+  });
+
+  const ticket = (dir: string) => `
+      direction ${dir}
+      [*] --> New
+      New --> Triaged : assign priority
+      Triaged --> Assigned : pick an owner
+      Assigned --> Working : start
+      Working --> Waiting : ask the customer
+      Waiting --> Working : reply
+      Working --> Resolved : fix found
+      Resolved --> Closed : after 7 days
+      Closed --> [*]`;
+
+  const names = ["New", "Triaged", "Assigned", "Working", "Waiting", "Resolved", "Closed"];
+
+  it("folds a long chart that runs across into rows, each starting where the first does", async () => {
+    for (const dir of ["LR", "RL"]) {
+      const { l, m } = await laidOut(ticket(dir));
+      const turns = l.edges.filter((e) => turnOf(e, m) !== undefined).map((e) => `${e.edge.from} to ${e.edge.to}`);
+      assert.deepEqual(turns, ["Assigned to Working"]);
+      assert.ok(l.width < 1000, `${l.width}px wide`);
+      const ahead = (id: string): number => (dir === "LR" ? at(l, id).cx : -at(l, id).cx);
+      for (const row of [names.slice(0, 3), names.slice(3)]) {
+        assert.deepEqual(row.map(ahead), row.map(ahead).sort((a, b) => a - b));
+      }
+      assert.ok(ahead("Working") < ahead("Triaged"));
+      const lowest = Math.max(...names.slice(0, 3).map((id) => at(l, id).y + at(l, id).height));
+      for (const id of names.slice(3)) assert.ok(at(l, id).y > lowest, `${id} is on the first row`);
+    }
+  });
+
+  it("folds a chart between composites, never inside one, and leaves no choice in a row alone", async () => {
+    const steps = (name: string) => `state ${name} {
+        ${[1, 2, 3, 4, 5, 6].map((n) => `${name}${n} --> ${name}${n + 1} : step`).join("\n        ")}
+      }`;
+    const { l, m } = await laidOut(`
+      direction LR
+      state ready <<choice>>
+      ${steps("Plan")}
+      ${steps("Build")}
+      Plan --> ready
+      ready --> Build`);
+    assert.equal(l.edges.filter((e) => turnOf(e, m) !== undefined).length, 1);
+    const [plan, build] = ["Plan", "Build"].map((id) => l.clusters.find((c) => c.cluster.id === id)!);
+    assert.ok(plan!.y + plan!.height < build!.y);
+    for (const c of [plan!, build!]) {
+      const row = l.nodes.filter((n) => n.node.cluster === c.cluster.id).map((n) => n.cy);
+      assert.equal(new Set(row).size, 1);
+    }
+  });
+
+  it("keeps a chart that runs down, or a short one, unfolded", async () => {
+    const down = await laidOut(ticket("TB"));
+    const middles = names.map((id) => at(down.l, id).cy);
+    assert.deepEqual(middles, [...middles].sort((a, b) => a - b));
+    const short = await laidOut(ticket("LR").split("\n").slice(0, 6).join("\n"));
+    assert.equal(new Set(short.l.nodes.map((n) => n.cy)).size, 1);
+    const leaves = (from: string) => ["a", "b", "c", "d", "e"].map((n) => `${from} --> ${from}${n}`).join("\n      ");
+    const wide = await laidOut(`
+      Asked --> Left
+      Asked --> Right
+      ${leaves("Left")}
+      ${leaves("Right")}`);
+    assert.ok(wide.l.width > 1000);
+    assert.equal(at(wide.l, "Left").cy, at(wide.l, "Right").cy);
+  });
+
+  it("gives a transition the length its label needs, and little more", async () => {
+    const TWO_LAYER_GAPS = 66;
+    for (const [dir, side] of [["LR", "width"], ["TB", "height"]] as const) {
+      const { l } = await laidOut(`
+      direction ${dir}
+      Draft --> Review : ready for an editor to read`);
+      const [from, to, label] = [at(l, "Draft"), at(l, "Review"), l.edges[0]!.label!];
+      const gap = dir === "LR" ? to.x - (from.x + from.width) : to.y - (from.y + from.height);
+      assert.ok(gap >= label[side] && gap <= Math.max(TWO_LAYER_GAPS, label[side] + 24), `${dir}: ${gap}px for a label of ${label[side]}px`);
+    }
   });
 
   it("puts a note on its side when the chart runs down, and above or below when it runs across", async () => {

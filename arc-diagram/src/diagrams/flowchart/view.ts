@@ -62,6 +62,11 @@ export const edgeTone = (e: FlowEdge): Tone => (e.focal ? "accent" : e.stroke ==
 
 export const edgeWidth = (e: FlowEdge): number => (e.stroke === "thick" ? 2.2 : e.focal ? 1.6 : 1.2);
 
+const BACK_DASH = "6,4";
+
+export const edgeDash = (e: PositionedFlowEdge): string | undefined =>
+  e.edge.note !== undefined ? "2,3" : e.edge.stroke === "dotted" ? "4,4" : e.back ? BACK_DASH : undefined;
+
 /** A subgraph's fill, laid over the paper once per level of nesting. */
 export const CLUSTER_ALPHA = (theme: ResolvedTheme): number => (theme.mode === "dark" ? 0.04 : 0.025);
 
@@ -288,8 +293,8 @@ const renderEdge = <M>(h: Html.H<M>, e: PositionedFlowEdge, theme: ResolvedTheme
     "stroke-width": String(edgeWidth(e.edge)),
     "stroke-linejoin": "round",
   };
-  if (e.edge.note !== undefined) attrs["stroke-dasharray"] = "2,3";
-  else if (e.edge.stroke === "dotted") attrs["stroke-dasharray"] = "4,4";
+  const dash = edgeDash(e);
+  if (dash !== undefined) attrs["stroke-dasharray"] = dash;
   if (e.edge.headEnd !== "none") attrs["marker-end"] = `url(#${markerId(e.edge.headEnd, tone, false)})`;
   if (e.edge.headStart !== "none") attrs["marker-start"] = `url(#${markerId(e.edge.headStart, tone, true)})`;
   return h.path.attrs({ ...attrs, "data-edge-index": String(e.edge.index) });
@@ -584,6 +589,8 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
       return h.g(swatch("arc-legend-store-swatch", rgba(t.inkRgb, 0.05), t.muted), label);
     case "link":
       return h.g(line("muted", 1.2), label);
+    case "back":
+      return h.g(line("muted", 1.2, BACK_DASH), label);
     case "dotted":
       return h.g(line("muted", 1.2, "4,4"), label);
     case "thick":

@@ -137,6 +137,9 @@ describe("end-to-end rendering pipeline", () => {
     assert.match(out.svg, /data-arc-diagram="state"/);
     assert.match(out.svg, /FULFILMENT/i);
     assert.match(out.svg, /Expires after 30 minutes/);
+    assert.equal(out.svg.match(/<path[^>]*stroke-dasharray="6,4"[^>]*data-edge-index/g)?.length, 1);
+    assert.match(out.svg, /Goes back/);
+    assert.equal(out.drawioSvg?.match(/dashPattern=6 4/g)?.length, 1);
     assert.ok(out.drawioSvg !== undefined && out.drawioSvg.includes("content=\"&lt;mxfile"));
     assert.ok(out.html !== undefined && out.html.includes("Mermaid source · curated (amber / dark)"));
     assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));

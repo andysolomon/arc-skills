@@ -9,6 +9,8 @@
 - Composite states up to two levels deep, and transitions to and from the composite itself.
 - Parallel regions split by `--`, in source order.
 - Notes beside their state. In an `LR` or `RL` diagram a left note goes above and a right one below.
+- A transition back to an earlier state, dashed.
+- An `LR` or `RL` diagram too wide to read, folded into rows.
 - `click` links, `accTitle:` and `accDescr:`.
 
 A state's first description is its name, and any more become its sublabel. A choice's main exit runs straight on, as a decision's does, and never goes back.
