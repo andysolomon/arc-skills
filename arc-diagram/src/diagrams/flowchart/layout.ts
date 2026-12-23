@@ -1822,13 +1822,13 @@ const placeEdgeLabels = (
     return !corners.some((b) => rectsMeet(r, b)) && !segments.some((sg) => crossesRect(sg.a, sg.b, clear));
   };
 
-  // Just over another line, a label reads as that line's.
-  const overAnother = (e: PositionedFlowEdge, r: Rect): boolean => {
-    const under = { ...r, y: r.y + r.height, height: roomUnder };
-    return edges.some(
-      (o) => o !== e && o.points.slice(1).some((b, i) => horizontal(o.points[i]!, b) && crossesRect(o.points[i]!, b, under)),
-    );
+  const lineUnder = (e: PositionedFlowEdge, r: Rect, room: number): boolean => {
+    const under = { ...r, y: r.y + r.height, height: room };
+    return e.points.slice(1).some((b, i) => horizontal(e.points[i]!, b) && crossesRect(e.points[i]!, b, under));
   };
+  // Just over another line, and not its own, a label reads as that line's.
+  const overAnother = (e: PositionedFlowEdge, r: Rect): boolean =>
+    !lineUnder(e, r, 2 * LABEL_GAP) && edges.some((o) => o !== e && lineUnder(o, r, roomUnder));
 
   const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
     const { width: w, height: h } = e.label!;

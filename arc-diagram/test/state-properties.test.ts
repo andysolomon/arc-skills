@@ -1009,6 +1009,25 @@ describe("state diagram layout, by example", () => {
     assert.ok(assign.y + assign.height <= reply.y, "clear of the other line's label");
   });
 
+  it("leaves a label over the middle of its own line when another line runs close under that", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band below "Side": Lost, Held
+      Open --> Work
+      Work --> Done
+      Work --> Held : rejected by reviewer
+      Held --> Work : ok
+      Open --> Lost
+      Lost --> [*]
+      Done --> [*]`);
+    const ok = l.edges.find((e) => e.edge.from === "Held" && e.edge.to === "Work")!;
+    const length = (s: Segment): number => Math.abs(s.a.x - s.b.x) + Math.abs(s.a.y - s.b.y);
+    const longest = [...segmentsOf(ok)].sort((s, t) => length(t) - length(s))[0]!;
+    assert.ok(isHorizontal(longest));
+    assert.equal(ok.label!.x + ok.label!.width / 2, (longest.a.x + longest.b.x) / 2);
+    assert.ok(ok.label!.y + ok.label!.height < longest.a.y);
+  });
+
   it("draws no bands where transitions between two markers would lie on top of each other", async () => {
     const { declined } = await render(`stateDiagram-v2
       direction LR
