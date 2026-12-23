@@ -1009,6 +1009,31 @@ describe("state diagram layout, by example", () => {
     assert.ok(assign.y + assign.height <= reply.y, "clear of the other line's label");
   });
 
+  it("draws no bands where transitions between two markers would lie on top of each other", async () => {
+    const { declined } = await render(`stateDiagram-v2
+      direction LR
+      %% @arc band above "One": In0, In1, In2, In3, Out0
+      %% @arc band above "Two": In4, Out1
+      ${[0, 1, 2, 3, 4].map((i) => `[*] --> In${i}`).join("\n      ")}
+      Out0 --> [*]
+      Out1 --> [*]`);
+    assert.equal(declined, "two transitions would lie on top of each other");
+  });
+
+  it("keeps transitions into a state in a band 8px from its transitions to itself", async () => {
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Paused": Held
+      Held --> [*]
+      Work --> [*]
+      ${"Held --> Held\n      ".repeat(6)}
+      ${"Work --> Held\n      ".repeat(4)}
+      note left of Held : Once a day`);
+    const loops = l.edges.filter((e) => e.edge.from === "Held" && e.edge.to === "Held").flatMap((e) => [e.points[0]!, e.points.at(-1)!]);
+    const into = l.edges.filter((e) => e.edge.from === "Work" && e.edge.to === "Held").map((e) => e.points.at(-1)!);
+    for (const p of into) for (const q of loops) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 8);
+  });
+
   it("makes room between columns for the labels of a chart with bands, whichever way it runs", async () => {
     const right = `
       direction LR

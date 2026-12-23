@@ -2,7 +2,7 @@ import ElkBundle, { type ElkExtendedEdge, type ElkLabel, type ElkNode } from "el
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
-import { planBands, settleEnds, type BandEdge, type BandItem, type BandPlan } from "./bands.ts";
+import { anyOverlap, planBands, settleEnds, type BandEdge, type BandItem, type BandPlan } from "./bands.ts";
 import { foldRows, type FoldItem } from "./fold.ts";
 import { crossesRect, horizontal, runsAlongside, simplified, vertical } from "./geometry.ts";
 import type { FlowBand, FlowCluster, FlowEdge, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
@@ -785,14 +785,20 @@ export const layoutFlowchart = (
             }),
           ),
           between,
-          ids.map((id) => ({
-            id,
-            box: boxes.get(id)!,
-            around: roomsAround(id, { boxes }, loops, beside),
-            inMainRow: !inBand.has(id),
-            turns: !bars.has(id),
-          })),
+          ids.map((id) => {
+            const box = boxes.get(id)!;
+            const own = loops.get(id)?.loops ?? [];
+            return {
+              id,
+              box,
+              around: roomsAround(id, { boxes }, loops, beside),
+              inMainRow: !inBand.has(id),
+              turns: !bars.has(id),
+              loopsToCorners: own.some((l) => loopSpread(l.level) > box.width / 2 - 8),
+            };
+          }),
         );
+        if (anyOverlap(routes)) return yield* Effect.fail(engineFailure("two transitions would lie on top of each other"));
         let chart: Chart = {
           boxes,
           titleBoxes: all(first.titleBoxes),

@@ -211,6 +211,8 @@ export interface EndItem {
   readonly inMainRow: boolean;
   /** Whether a line may end on its top or bottom. A fork or join bar is too thin. */
   readonly turns: boolean;
+  /** Whether it has so many transitions to itself that they meet it within 8px of its corners. */
+  readonly loopsToCorners: boolean;
 }
 
 type Route = ReadonlyArray<Point>;
@@ -356,7 +358,7 @@ const spreadWhereClear = (routes: Routes, ends: ReadonlyArray<End>, items: Reado
     const furthest = Math.max(middleAmong(own), own.length - 1 - middleAmong(own));
     if (furthest === 0) return MOST_STEP;
     const keepingOff = (corner: number): number => (own[0]!.item.box.height / 2 - corner) / furthest;
-    const step = Math.max(Math.min(MOST_STEP, keepingOff(CORNER_CURVE)), Math.min(LABEL_STEP, keepingOff(TOP_CORNER)));
+    const step = Math.max(Math.min(MOST_STEP, keepingOff(CORNER_CURVE)), Math.min(LABEL_STEP, keepingOff(own[0]!.item.loopsToCorners ? CORNER_CURVE : TOP_CORNER)));
     return step < LEAST_STEP ? 0 : step;
   };
   for (const [side, own] of sides) {
@@ -403,4 +405,12 @@ export const settleEnds = (routes: Routes, edges: ReadonlyArray<BandEdge>, items
   ]);
   const across = ({ edge, atStart }: End): string => (atStart ? edgeOf.get(edge)!.to : edgeOf.get(edge)!.from);
   return spreadWhereClear(turnedWhereClear(routes, ends, items, across), ends, items, across);
+};
+
+/** Whether any two routes lie on top of each other, as many lines between two small markers can. */
+export const anyOverlap = (routes: Routes): boolean => {
+  const lines = [...routes.values()].map(segmentsOf);
+  return lines.some((one, i) =>
+    lines.slice(i + 1).some((other) => one.some(([a, b]) => other.some(([c, d]) => runsAlongside(a, b, c, d, 1)))),
+  );
 };

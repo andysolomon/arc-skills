@@ -1,6 +1,6 @@
 {
-  "commit": "4a7f848",
-  "uncommitted": true,
+  "commit": "fb6ed47",
+  "uncommitted": false,
   "covered": {
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
     "arc-diagram/src/diagrams/sequence/drawio.ts": "a6b311508f0b166c0f2cf6f2e8d7e63b878784f97deeab67011087fb6736c140",
