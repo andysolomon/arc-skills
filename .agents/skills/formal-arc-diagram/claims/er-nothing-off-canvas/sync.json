@@ -1,5 +1,5 @@
 {
-  "commit": "53fac53",
+  "commit": "c12cbf9",
   "uncommitted": false,
   "covered": {
     ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "2cd18970b2d307f0fe32a6bdd2e93af6282ac926f00b4cd8682a6fe30866f782",
@@ -25,7 +25,7 @@
     "arc-diagram/src/diagrams/shared/text.ts": "db989af102f4e463615650605834f2ca19b661f4abe33ed899356ef83d9247b8",
     "arc-diagram/src/parser/annotations.ts": "342e8e20ccfa8ef9390592358f7ac4f5ee51401197f4e47a0e30a6de15ef8b98",
     "arc-diagram/src/parser/mermaid.ts": "13becf4c05b28efd4dd79a84d1610b07313fc304efdd97767cf4ce6802c3cd31",
-    "arc-diagram/test/er-properties.test.ts": "56e0df463271c951fd9a929c5e10544197112444568227a24f2fb6245e38002d",
+    "arc-diagram/test/er-properties.test.ts": "5ea4f6422348995442a49c4cbdd8e3f36bfe65763c18d025d9509136d1eb1784",
     "arc-diagram/test/flow-geometry.ts": "28453083b88456026e2825bb79d66ef45140de9b093cb21cbed69d3aae53da9a"
   },
   "claim": "0cd4f6db27c1e1e71d18f130d41fd492d95f47235279e41af979c7029405b65f"
