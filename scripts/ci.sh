@@ -25,6 +25,7 @@ CHECKS=(
   "skills install as open agent skills|bash scripts/check-skills.sh"
   "repo text: links, pins, repeats, budget|node scripts/check-text.mjs"
   "machine sync|bash scripts/test-sync.sh"
+  "CI job selector|node scripts/test-ci-jobs.mjs"
   "token copies match arc-design|node arc-design/scripts/check-tokens.mjs"
   "component kit tokens match arc-design|node arc-design/scripts/check-tokens.mjs arc-html-response/components.html"
   "Salesforce token module matches arc-design|node arc-salesforce-engineering/template/scripts/sync-tokens.mjs arc-design/tokens.css --check"

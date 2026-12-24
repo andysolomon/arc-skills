@@ -1,0 +1,4 @@
+interface:
+  display_name: "CI Scope"
+policy:
+  allow_implicit_invocation: false
