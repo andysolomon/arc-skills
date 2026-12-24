@@ -1,6 +1,6 @@
 ---
 name: formal-arc-diagram
-description: Checks arc-diagram's claims against its real code - that curated sequence, flowchart and state diagrams draw nothing off the canvas, by property tests. Use after a change to arc-diagram's layout, parser or tests, when a claim is stale, or before promising that labels and notes are never cut off.
+description: Checks arc-diagram's claims against its real code - that curated sequence, flowchart, state and entity relationship diagrams draw nothing off the canvas, by property tests. Use after a change to arc-diagram's layout, parser or tests, when a claim is stale, or before promising that labels and notes are never cut off.
 ---
 
 # Formal claims of arc-diagram
@@ -18,8 +18,9 @@ node $F verify           # check, run and every break, about a minute
 | `nothing-off-canvas` | Every label, note, fragment, group box, activation bar and actor in a curated sequence diagram is drawn inside the canvas. | Property tests, not proof: 1,000 diagrams that fast-check generates from a fixed seed, plus 3 kept counterexamples, through the real Mermaid parser and layout |
 | `flowchart-nothing-off-canvas` | Every node, subgraph, title, edge, edge label and legend item in a curated flowchart is drawn inside the canvas. | Property tests, not proof: 1,000 flowcharts from a fixed seed, the same way |
 | `state-nothing-off-canvas` | The same for state diagrams, with their markers, notes, composite states and bands. | 1,000 state diagrams, and 1,000 with bands |
+| `er-nothing-off-canvas` | The same for entity relationship diagrams, with their cards, crow's feet and self-references. | 1,000 diagrams |
 
-The claims run the `properties.test.ts` files in `arc-diagram/test` that `npm test` runs, so there is one copy of each property. One program, `claims/nothing-off-canvas/check.ts`, serves them all and turns the test run into `compared <n>`, or `differ <n>` with the shrunk Mermaid source and the rectangle that left the canvas.
+The claims run the `properties.test.ts` files in `arc-diagram/test` that `npm test` runs, so there is one copy of each property. `claims/nothing-off-canvas/check.ts` turns each run into `compared <n>`, or `differ <n>` with the shrunk source.
 
 CI runs `verify` after arc-diagram's tests, in `arc-diagram/test/test-ci.sh`. A change to covered code that nobody synced fails CI as `STALE` until someone confirms the claim, as below.
 

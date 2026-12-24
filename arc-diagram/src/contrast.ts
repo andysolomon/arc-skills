@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { TERMINAL_TINT, THEMES, THEME_NAMES, type ColorMode, type PaletteTokens, type ThemeName } from "./themes.ts";
+import { ENTITY_HEADER_TINT, TERMINAL_TINT, THEMES, THEME_NAMES, type ColorMode, type PaletteTokens, type ThemeName } from "./themes.ts";
 
 export interface RgbaColor {
   readonly r: number;
@@ -144,6 +144,24 @@ export const checkPaletteContrast = (
     minimum: 4.5,
     pass: terminalRatio >= 4.5,
   });
+
+  // An entity's card: its field types and key marks, and the tag and sublabel in its header.
+  const card = parseColor(tokens.backendFill);
+  const overCard = (tint: RgbaColor): string => {
+    const c = compositeOver(tint, card);
+    return `rgb(${c.r},${c.g},${c.b})`;
+  };
+  const cardPairs: ReadonlyArray<readonly [string, string, string]> = [
+    ["muted-on-entity-card", tokens.muted, tokens.backendFill],
+    ["soft-on-entity-card", tokens.soft, tokens.backendFill],
+    ["muted-on-entity-header", tokens.muted, overCard({ ...parseColor(tokens.ink), a: ENTITY_HEADER_TINT })],
+    ["muted-on-focal-header", tokens.muted, overCard(parseColor(tokens.accentTint))],
+    ["accent-on-focal-header", tokens.accent, overCard(parseColor(tokens.accentTint))],
+  ];
+  for (const [token, foreground, background] of cardPairs) {
+    const ratio = contrastRatio(foreground, background);
+    checks.push({ theme, mode, token, foreground, background, ratio, minimum: 4.5, pass: ratio >= 4.5 });
+  }
 
   return checks;
 };

@@ -208,22 +208,33 @@ const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
 
 // ---------------------------------------------------------------- pieces
 
-/** A polyline with its bends rounded by quadratic curves. */
-export const roundedPath = (points: ReadonlyArray<Point>): string => {
-  if (points.length === 0) return "";
-  const f = (n: number) => String(Math.round(n * 100) / 100);
-  const first = points[0]!;
-  const parts = [`M ${f(first.x)} ${f(first.y)}`];
+/** One piece of a rounded line: straight to a point, or a curve to it around a bend. */
+export interface PathStep {
+  readonly to: Point;
+  readonly around?: Point | undefined;
+}
+
+/** The pieces of a polyline with its bends rounded by quadratic curves, after its first point. */
+export const roundedSteps = (points: ReadonlyArray<Point>): ReadonlyArray<PathStep> => {
+  if (points.length === 0) return [];
+  const steps: Array<PathStep> = [];
   for (let i = 1; i < points.length - 1; i += 1) {
     const bend = points[i]!;
     const corner = roundedCorner(points[i - 1]!, bend, points[i + 1]!);
-    if (corner === undefined) parts.push(`L ${f(bend.x)} ${f(bend.y)}`);
-    else parts.push(`L ${f(corner.from.x)} ${f(corner.from.y)}`, `Q ${f(bend.x)} ${f(bend.y)} ${f(corner.to.x)} ${f(corner.to.y)}`);
+    if (corner === undefined) steps.push({ to: bend });
+    else steps.push({ to: corner.from }, { to: corner.to, around: bend });
   }
-  const last = points[points.length - 1]!;
-  parts.push(`L ${f(last.x)} ${f(last.y)}`);
-  return parts.join(" ");
+  return [...steps, { to: points[points.length - 1]! }];
 };
+
+export const stepsPath = (start: Point, steps: ReadonlyArray<PathStep>): string => {
+  const f = ({ x, y }: Point) => `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`;
+  return [`M ${f(start)}`, ...steps.map(({ to, around }) => (around === undefined ? `L ${f(to)}` : `Q ${f(around)} ${f(to)}`))].join(" ");
+};
+
+/** A polyline with its bends rounded by quadratic curves. */
+export const roundedPath = (points: ReadonlyArray<Point>): string =>
+  points.length === 0 ? "" : stepsPath(points[0]!, roundedSteps(points));
 
 /** How a group that no edge ends on is outlined: a flowchart's subgraph, or a band. */
 export const groupStroke = (theme: ResolvedTheme): string => rgba(theme.tokens.inkRgb, 0.16);

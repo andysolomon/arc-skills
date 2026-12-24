@@ -1,0 +1,94 @@
+{
+  "kind": "command",
+  "promise": "Every entity, relationship, cardinality mark, label and legend item in a curated entity relationship diagram is drawn inside the canvas.",
+  "harm": "Part of a data model is cut off in the SVG, PNG and HTML files people share, such as the label of an entity's relationship to itself at the edge.",
+  "run": [
+    "../nothing-off-canvas/check.ts",
+    "test/er-properties.test.ts",
+    "draws nothing off the canvas",
+    "0"
+  ],
+  "bounds": "Testing, not proof: 1,000 entity relationship diagrams generated from a fixed seed. Each has one to ten entities with up to eight fields, and up to fourteen relationships of every cardinality (to the same entity, cycles and parallel ones too), some held by a foreign key and some not, with long unbroken words, CJK text, aliases, tags and comments, left to right and right to left, run through the real Mermaid parser, normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
+    "Line widths reach a pixel or two past a relationship's points. The 48px margin is there for them.",
+    "An entity's text stays inside its card. Another property in the same test file checks that, and this claim doesn't run it.",
+    "Text is as wide as estimateTextWidth and boldTextWidth say. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "Diagrams the normalizer hands to plain Mermaid, such as those with their own styles or subgraphs.",
+    "Whether things overlap inside the canvas. Other properties in the same test file check that.",
+    "The drawio page size, and diagrams of more than ten entities."
+  ],
+  "map": [
+    {
+      "model": "what the canvas is sized to hold",
+      "code": "arc-diagram/src/diagrams/er/layout.ts",
+      "anchor": "const rects: ReadonlyArray<Rect> = [...drawn.boxes.values(), ...labelBoxes.values()];"
+    },
+    {
+      "model": "relationships",
+      "code": "arc-diagram/src/diagrams/er/layout.ts",
+      "anchor": "const maxX = Math.max(...rects.map((r) => r.x + r.width), ...points.map((p) => p.x));"
+    },
+    {
+      "model": "the margin at the top left",
+      "code": "arc-diagram/src/diagrams/er/layout.ts",
+      "anchor": "const dx = round4(MARGIN - minX);"
+    },
+    {
+      "model": "legend items",
+      "code": "arc-diagram/src/diagrams/er/layout.ts",
+      "anchor": "height = snap4(y + 32);"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/er",
+    "arc-diagram/src/diagrams/flowchart",
+    "arc-diagram/src/diagrams/shared",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/er-properties.test.ts",
+    "arc-diagram/test/flow-geometry.ts",
+    "arc-diagram/package-lock.json",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "the canvas is not sized for labels",
+      "in": "arc-diagram/src/diagrams/er/layout.ts",
+      "find": "[...drawn.boxes.values(), ...labelBoxes.values()];",
+      "replace": "[...drawn.boxes.values()];",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not sized for entities",
+      "in": "arc-diagram/src/diagrams/er/layout.ts",
+      "find": "const maxY = Math.max(...rects.map((r) => r.y + r.height), ...points.map((p) => p.y));",
+      "replace": "const maxY = Math.max(0, ...points.map((p) => p.y));",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not widened for the legend",
+      "in": "arc-diagram/src/diagrams/er/layout.ts",
+      "find": "    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 9, 0.62))) + MARGIN));\n",
+      "replace": "",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas has room for one legend row only",
+      "in": "arc-diagram/src/diagrams/er/layout.ts",
+      "find": "height = snap4(y + 32);",
+      "replace": "height = snap4(separatorY + 72);",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and the names of roles; the layout reads no value from it",
+    "arc-diagram/src/contrast.ts": "color arithmetic for the draw.io export; it places nothing",
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing"
+  }
+}

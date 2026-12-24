@@ -85,11 +85,11 @@ const parseIdList = (raw: string): ReadonlyArray<string> =>
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
 
-/** `A->B, C-->D` → pairs; any run of dashes and dots before `>` separates the ids. */
+/** `A->B, C-->D` → pairs; any run of dashes and dots before `>` separates the ids, which may hold dashes themselves. */
 const parseEdgeList = (raw: string): ReadonlyArray<FocalEdgeAnnotation> =>
   raw
     .split(",")
-    .map((part) => /^\s*([^\s>.-]+)\s*[-.=]+>\s*([^\s>.-]+)\s*$/.exec(part))
+    .map((part) => /^\s*([^\s>]+?)\s*[-.=]+>\s*([^\s>]+)\s*$/.exec(part))
     .flatMap((m) =>
       m !== null && m[1] !== undefined && m[2] !== undefined ? [{ from: m[1], to: m[2] }] : [],
     );

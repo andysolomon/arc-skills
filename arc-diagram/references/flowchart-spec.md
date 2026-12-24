@@ -26,9 +26,8 @@ flowchart LR
   Validate -->|yes| Store[(Events DB)]
 ```
 
-- Roles are those in [themes.md](themes.md). A cylinder is a `store` with a `DB` tag, and every other shape is a `backend` with none, unless you say otherwise.
-- At most two focal nodes and two focal edges are drawn. Extra ones are dropped, and listed under `warnings` in the `--json` report.
-- The legend names each kind of shape when a chart uses two or more.
+- Roles are those in [themes.md](themes.md). A cylinder is a `store` tagged `DB` by default, and any other shape a plain `backend`.
+- Focal nodes and edges past two of each are dropped, and listed under `warnings` in the `--json` report.
 
 ## What falls back to Mermaid
 

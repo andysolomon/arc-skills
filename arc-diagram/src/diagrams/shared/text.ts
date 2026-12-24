@@ -87,3 +87,42 @@ export const estimateTextWidth = (
   }
   return snap4(Math.ceil(units * fontSize));
 };
+
+/** Widths of Geist SemiBold's characters from the space to `~`, in hundredths of an em. */
+const BOLD_WIDTHS: ReadonlyArray<number> = [
+  24, 24, 38, 55, 66, 82, 68, 20, 31, 31, 42, 57, 22, 42, 22, 51, 68, 43, 64, 64, 64, 66, 62, 54,
+  64, 62, 31, 31, 55, 55, 55, 58, 94, 71, 70, 72, 71, 62, 60, 73, 72, 29, 62, 67, 59, 90, 75, 76,
+  66, 76, 69, 67, 58, 70, 71, 99, 66, 61, 58, 38, 48, 38, 45, 56, 27, 58, 62, 58, 62, 59, 43, 62,
+  60, 27, 31, 63, 30, 89, 60, 60, 62, 62, 41, 55, 43, 60, 58, 84, 63, 57, 57, 40, 28, 40, 52,
+];
+
+/**
+ * Width of text in Geist SemiBold. A name in capitals is a good deal wider than one in small
+ * letters, which matters where it has to end inside its box rather than sit in the middle of it.
+ */
+export const boldTextWidth = (text: string, fontSize: number): number => {
+  let units = 0;
+  for (const ch of text.normalize("NFC")) {
+    const cp = ch.codePointAt(0)!;
+    // An accented letter is as wide as the letter it is made of.
+    const base = BOLD_WIDTHS[(ch.normalize("NFD").codePointAt(0) ?? cp) - 0x20];
+    units += isWideChar(cp) ? 100 : (base ?? 72);
+  }
+  return snap4(Math.ceil((units * fontSize) / 100));
+};
+
+/** Breaks text into lines of at most `maxChars`, only at spaces: a long word keeps its line. */
+export const wrapWords = (text: string, maxChars: number): ReadonlyArray<string> => {
+  const lines: Array<string> = [];
+  let current = "";
+  for (const word of text.split(/\s+/).filter((w) => w.length > 0)) {
+    if (current.length === 0) current = word;
+    else if (current.length + 1 + word.length <= maxChars) current = `${current} ${word}`;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current.length > 0) lines.push(current);
+  return lines.length > 0 ? lines : [text];
+};

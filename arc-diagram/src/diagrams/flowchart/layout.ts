@@ -1,7 +1,8 @@
-import ElkBundle, { type ElkExtendedEdge, type ElkLabel, type ElkNode } from "elkjs/lib/elk.bundled.js";
+import type { ElkExtendedEdge, ElkLabel, ElkNode } from "elkjs/lib/elk.bundled.js";
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
-import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
+import { elk } from "../shared/elk.ts";
+import { estimateTextWidth, hasNonLatinScript, round4, snap4, wrapWords } from "../shared/text.ts";
 import { anyOverlap, planBands, settleEnds, type BandEdge, type BandItem, type BandPlan } from "./bands.ts";
 import { foldRows, type FoldItem } from "./fold.ts";
 import { crossesRect, horizontal, runsAlongside, simplified, vertical } from "./geometry.ts";
@@ -112,22 +113,6 @@ export const NOTE_TEXT = { size: 10, advance: 0.6, lineHeight: 14 } as const;
 
 const MARGIN = 48;
 const LEGEND_MIN_ROW = 560;
-
-/** Breaks text into lines of at most `maxChars`, only at spaces: a long word keeps its line. */
-const wrapWords = (text: string, maxChars: number): ReadonlyArray<string> => {
-  const lines: Array<string> = [];
-  let current = "";
-  for (const word of text.split(/\s+/).filter((w) => w.length > 0)) {
-    if (current.length === 0) current = word;
-    else if (current.length + 1 + word.length <= maxChars) current = `${current} ${word}`;
-    else {
-      lines.push(current);
-      current = word;
-    }
-  }
-  if (current.length > 0) lines.push(current);
-  return lines.length > 0 ? lines : [text];
-};
 
 const widest = (lines: ReadonlyArray<string>, size: number, advance: number): number =>
   Math.max(0, ...lines.map((l) => estimateTextWidth(l, size, advance)));
@@ -331,12 +316,12 @@ const snugLabelSize = (size: { readonly width: number; readonly height: number }
 /** Whether the chart runs left to right or right to left. */
 const flowsAcross = (model: FlowchartModel): boolean => model.direction === "LR" || model.direction === "RL";
 
-const edgeLabelText = (text: string) => {
+export const edgeLabelText = (text: string) => {
   const nonLatin = hasNonLatinScript(text);
   return { text: nonLatin ? text : text.toUpperCase(), uppercase: !nonLatin };
 };
 
-const edgeLabelSize = (lbl: { readonly text: string; readonly uppercase: boolean }) => ({
+export const edgeLabelSize = (lbl: { readonly text: string; readonly uppercase: boolean }) => ({
   width: snap4(
     (lbl.uppercase
       ? estimateTextWidth(lbl.text, EDGE_LABEL.size, EDGE_LABEL.advance, EDGE_LABEL.spacing)
@@ -512,14 +497,6 @@ const TITLE_INSET = 12;
 const CLUSTER_PAD = 16;
 
 const ELK_DIRECTION = { TB: "DOWN", BT: "UP", LR: "RIGHT", RL: "LEFT" } as const;
-
-// The typings declare an ES default export, but the CommonJS bundle sets `module.exports` to the
-// constructor itself, which is what Node hands an ES import as its default.
-const ElkConstructor = ((ElkBundle as unknown as { readonly default?: unknown }).default ??
-  ElkBundle) as unknown as typeof ElkBundle.default;
-
-/** One ELK instance for every layout: it keeps no state between calls. */
-const elk = new ElkConstructor();
 
 const DIAGRAM_TYPE = { flowchart: "flowchart-v2", state: "stateDiagram" } as const;
 
@@ -1064,7 +1041,7 @@ interface Chart {
 }
 
 /** The way ELK routed an edge, which it gives from its container's corner. */
-const routeOf = (laidEdge: ElkExtendedEdge | undefined, corner: Point): Array<Point> => {
+export const routeOf = (laidEdge: ElkExtendedEdge | undefined, corner: Point): Array<Point> => {
   const raw: Array<Point> = [];
   for (const section of laidEdge?.sections ?? []) {
     for (const p of [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]) {

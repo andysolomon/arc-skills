@@ -24,6 +24,8 @@
 | `optional` | `ink @ 0.02` | `ink @ 0.26` dashed `4,3` | `ASY` |
 | `security` | `accent @ 0.05` | `accent @ 0.55` dashed `4,4` | `AUTH` |
 
+An entity's card is stroked by role, `muted` by default, under a header tinted `ink @ 0.05`, or `accentTint` when focal.
+
 ## Color modes
 
 | Flag | Behavior |
@@ -34,11 +36,11 @@
 
 ## Contrast contract
 
-Every text color must reach 4.5:1 against what it sits on, in light and dark: the paper, a focal tint, and a flowchart's start and end tint.
+Every text color must reach 4.5:1 against what it sits on, in light and dark: the paper, a focal tint, a flowchart's start and end tint, and an entity's card and header.
 
 ## Typography
 
-Titles of HTML pages are in Newsreader, names and notes in Geist, and tags, sublabels and labels in Geist Mono. The fonts are bundled in `assets/fonts` under the SIL Open Font License.
+Titles of HTML pages are in Newsreader, names and notes in Geist, and tags, sublabels, fields and labels in Geist Mono. The fonts are bundled in `assets/fonts` under the SIL Open Font License.
 
 | Flag | SVG, drawio.svg and HTML |
 |---|---|

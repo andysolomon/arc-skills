@@ -1,0 +1,48 @@
+erDiagram
+  %% @arc title: Shop orders
+  %% @arc focal-node: ORDER
+  %% @arc focal-edge: CUSTOMER->ORDER
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ ORDER_ITEM : contains
+  PRODUCT ||--o{ ORDER_ITEM : "sold as"
+  CUSTOMER ||..o{ ADDRESS : saves
+  ADDRESS |o..o{ ORDER : "ships to"
+  ORDER ||--o| PAYMENT : "paid by"
+  CUSTOMER {
+    uuid id PK
+    text email UK
+    text name
+    timestamp created_at
+  }
+  ORDER {
+    uuid id PK
+    uuid customer_id FK
+    uuid address_id FK "Empty for pickup"
+    enum status
+    integer total_cents
+    timestamp placed_at
+  }
+  ORDER_ITEM {
+    uuid order_id PK, FK
+    uuid product_id PK, FK
+    integer quantity
+    integer unit_cents
+  }
+  PRODUCT {
+    uuid id PK
+    text sku UK
+    text name
+    integer price_cents
+  }
+  ADDRESS {
+    uuid id PK
+    uuid customer_id FK
+    text street
+    text city
+  }
+  PAYMENT {
+    uuid id PK
+    uuid order_id FK, UK
+    enum method
+    timestamp paid_at
+  }
