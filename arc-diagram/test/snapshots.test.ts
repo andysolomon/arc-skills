@@ -89,7 +89,8 @@ describe("output snapshots", () => {
   for (const c of cases) {
     it(c.name, async () => {
       const out = await Effect.runPromise(
-        renderDiagram(c.source, { ...c.options, formats: ["svg", "drawio.svg", "html"] }),
+        // Without the bundled fonts, which would be most of every file.
+        renderDiagram(c.source, { fonts: "system", ...c.options, formats: ["svg", "drawio.svg", "html"] }),
       );
       compare(`${c.name}.svg`, out.svg);
       assert.ok(out.drawioSvg !== undefined);

@@ -128,6 +128,22 @@ const bandsFrom = (annotations: ArcAnnotations, chart: BandedChart, warnings: Ar
     .filter((b) => b.nodes.length > 0);
 };
 
+/** Marks each state in a band as a side state, when it leads to a state outside the band, or an outcome. */
+const withStages = (nodes: ReadonlyArray<FlowNode>, edges: ReadonlyArray<FlowEdge>, bands: ReadonlyArray<FlowBand>): ReadonlyArray<FlowNode> => {
+  const markers = new Set(nodes.filter((n) => n.shape === "end").map((n) => n.id));
+  return nodes.map((n): FlowNode => {
+    const band = bands.find((b) => b.nodes.includes(n.id));
+    if (band === undefined || n.shape !== "round") return n;
+    const met = new Set([n.id]);
+    // A set also visits what is added to it on the way.
+    for (const id of met) {
+      if (!band.nodes.includes(id)) return { ...n, stage: "side" };
+      for (const e of edges) if (e.from === id && e.note === undefined && !markers.has(e.to)) met.add(e.to);
+    }
+    return { ...n, stage: "outcome" };
+  });
+};
+
 /**
  * Converts Mermaid's state diagram model and the `%% @arc` comments into the model flowcharts
  * use, so both share one layout, view and draw.io export: composite states become subgraphs,
@@ -338,7 +354,7 @@ export const normalizeStateModel = (
       eyebrow: options.eyebrow ?? annotations.eyebrow ?? "State diagram · Arc Diagram",
       description,
       direction,
-      nodes: allNodes,
+      nodes: withStages(allNodes, edges, bands),
       edges,
       clusters,
       ...(regions.length > 0 ? { regions } : {}),

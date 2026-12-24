@@ -69,6 +69,8 @@ export interface FlowLegendItem {
   readonly kind: "shape" | "focal-node" | "store" | "link" | "back" | "dotted" | "thick" | "focal-edge";
   /** For a `shape` item, the shape its glyph is drawn as. */
   readonly shape?: FlowShape | undefined;
+  /** For a `shape` item, the kind of banded state it stands for. */
+  readonly stage?: FlowNode["stage"];
   readonly label: string;
   readonly x: number;
   readonly y: number;
@@ -154,6 +156,10 @@ const END_SIZE = 20;
 const CHOICE_SIZE = 28;
 const BAR = { thickness: 8, minLength: 72, perEdge: 32 } as const;
 
+/** The longest line of a name. A diamond is twice as wide as its text, so a question wraps sooner. */
+const NAME_CHARS = 28;
+const DECISION_CHARS = 18;
+
 /** Sizes a node so its text fits inside the shape's outline, not just its bounding box. */
 const sizeNode = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<number>): SizedNode => {
   if (node.label === "") return { node, ...textlessSize(node, model, backward), ...NO_CONTENT };
@@ -171,7 +177,7 @@ const sizeNode = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<n
       labelLines,
     };
   }
-  const labelLines = node.label.split("\n").flatMap((line) => wrapWords(line, 28));
+  const labelLines = node.label.split("\n").flatMap((line) => wrapWords(line, node.shape === "diamond" ? DECISION_CHARS : NAME_CHARS));
   const sublabelLines = (node.sublabel ?? "")
     .split("\n")
     .flatMap((line) => (line.trim().length > 0 ? wrapWords(line, 34) : []));
@@ -300,17 +306,25 @@ const edgesOnBusierSide = (node: FlowNode, model: FlowchartModel, backward: Read
   return Math.max(ahead, own.length - ahead);
 };
 
-const STATE_LAYER_GAP = 32;
+/** Space between two steps along the flow. A flowchart's also holds a label beside its line. */
+const LAYER_GAP = { flowchart: 40, state: 32 } as const;
 const LABEL_MARGIN = 6;
 const LABELS_HELPED_ONE_BY_ONE = 4;
 
 /**
- * The room a label is given along the flow. ELK puts a label in a layer of its own with a whole
- * gap on both sides, which makes a labelled transition two or three times longer than it has to
- * be. So a state diagram's label counts the gaps as its own room, and asks only for the rest.
+ * How much room ELK is asked to keep for a label along the flow. It puts a label in a layer of
+ * its own with a whole gap on both sides, which makes a labelled edge two or three times longer
+ * than it has to be. So a `snug` label counts the gaps as its own room and asks only for the
+ * rest, and a `roomy` one gets its full length on top. A flowchart that runs down starts with
+ * `none`: a label is one line tall, which fits beside its line in the gap there already is.
  */
+type LabelRoom = "none" | "snug" | "roomy";
+
+const firstLabelRoom = (model: FlowchartModel): LabelRoom =>
+  model.kind === "flowchart" && !flowsAcross(model) ? "none" : "snug";
+
 const snugLabelSize = (size: { readonly width: number; readonly height: number }, model: FlowchartModel) => {
-  const rest = (length: number): number => Math.max(1, length + 2 * LABEL_MARGIN - 2 * STATE_LAYER_GAP);
+  const rest = (length: number): number => Math.max(1, length + 2 * LABEL_MARGIN - 2 * LAYER_GAP[model.kind]);
   return flowsAcross(model) ? { ...size, width: rest(size.width) } : { ...size, height: rest(size.height) };
 };
 
@@ -551,7 +565,7 @@ export const layoutFlowchart = (
   const notes = notesBeside(model);
   // ELK doesn't hand a container's spacing down, so the same steps inside a composite state and
   // out have to be asked for at every level.
-  const layerGap = model.kind === "state" ? String(STATE_LAYER_GAP) : undefined;
+  const layerGap = String(LAYER_GAP[model.kind]);
 
   const attempt = (
     ports: ReturnType<typeof decisionPorts>,
@@ -610,7 +624,7 @@ export const layoutFlowchart = (
                 "elk.direction": direction,
                 "elk.padding": `[top=${TITLE_BAND},left=${CLUSTER_PAD},bottom=${CLUSTER_PAD},right=${CLUSTER_PAD + (extra.get(c.id) ?? 0)}]`,
                 ...(room.length > 0 ? { "elk.spacing.labelNode": "0" } : {}),
-                ...(layerGap !== undefined ? { "elk.layered.spacing.nodeNodeBetweenLayers": layerGap } : {}),
+                "elk.layered.spacing.nodeNodeBetweenLayers": layerGap,
                 // Keeps the regions in order, by their positions. That only holds when ELK arranges
                 // the composite on its own (-1), not in one sweep with what is around it.
                 ...((model.regions ?? []).some((r) => r.cluster === c.id)
@@ -633,7 +647,7 @@ export const layoutFlowchart = (
                 "elk.position": `(${i}, ${i})`,
                 "elk.direction": direction,
                 "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-                ...(layerGap !== undefined ? { "elk.layered.spacing.nodeNodeBetweenLayers": layerGap } : {}),
+                "elk.layered.spacing.nodeNodeBetweenLayers": layerGap,
               },
               children: childrenOf(r.id, extra),
             }),
@@ -666,9 +680,12 @@ export const layoutFlowchart = (
 
     interface Asked {
       readonly extra: ReadonlyMap<string, number>;
-      readonly roomy: ReadonlySet<number>;
+      /** Labels given more or less room than `firstLabelRoom`, by edge. */
+      readonly room: ReadonlyMap<number, LabelRoom>;
     }
-    const graphFor = ({ extra, roomy }: Asked): ElkNode => ({
+    const firstRoom = firstLabelRoom(model);
+    const allRoomy: ReadonlyMap<number, LabelRoom> = new Map([...labels.keys()].map((index) => [index, "roomy"]));
+    const graphFor = ({ extra, room }: Asked): ElkNode => ({
       id: "\u0000root",
       layoutOptions: {
         "elk.algorithm": "layered",
@@ -676,7 +693,7 @@ export const layoutFlowchart = (
         "elk.edgeRouting": "ORTHOGONAL",
         "elk.hierarchyHandling": "INCLUDE_CHILDREN",
         "elk.spacing.nodeNode": "40",
-        "elk.layered.spacing.nodeNodeBetweenLayers": layerGap ?? "56",
+        "elk.layered.spacing.nodeNodeBetweenLayers": layerGap,
         "elk.spacing.edgeNode": "20",
         "elk.layered.spacing.edgeNodeBetweenLayers": "20",
         "elk.spacing.edgeEdge": "12",
@@ -695,12 +712,13 @@ export const layoutFlowchart = (
           const port = ports.get(e.from)?.find((pt) => pt.edge === e.index);
           const from = port?.id ?? e.from;
           const back = backward.has(e.index);
+          const given = room.get(e.index) ?? firstRoom;
           return {
             id: `e${e.index}`,
             sources: [back ? e.to : from],
             targets: [back ? from : e.to],
-            ...(lbl !== undefined
-              ? { labels: [{ text: lbl.text, ...(roomy.has(e.index) ? edgeLabelSize(lbl) : snugLabelSize(edgeLabelSize(lbl), model)) }] }
+            ...(lbl !== undefined && given !== "none"
+              ? { labels: [{ text: lbl.text, ...(given === "roomy" ? edgeLabelSize(lbl) : snugLabelSize(edgeLabelSize(lbl), model)) }] }
               : {}),
             // The main path is kept in one straight line wherever ELK can manage it.
             ...(main.has(e.index) ? { layoutOptions: { "elk.layered.priority.straightness": "10" } } : {}),
@@ -740,7 +758,7 @@ export const layoutFlowchart = (
 
     const banded = (bands: ReadonlyArray<FlowBand>): Effect.Effect<FlowchartLayout, CuratedRenderUnsupportedError> =>
       Effect.gen(function* () {
-        const { laid } = yield* run({ extra: new Map(), roomy: new Set(labels.keys()) }, 1);
+        const { laid } = yield* run({ extra: new Map(), room: allRoomy }, 1);
         const first = yield* chartFrom(model, sized, titleTexts, beside, backward, laid);
         const itemOf = topLevelItems(model, beside);
         const ids = [...new Set(itemOf.values())];
@@ -838,9 +856,11 @@ export const layoutFlowchart = (
             Effect.flatMap((chart) => placeLayout(model, sized, titleTexts, labels, loops, backward, chart, [], options)),
             Effect.flatMap((placed) => {
               const { layout, crowded, cramped } = placed;
-              if (cramped !== undefined && !asked.roomy.has(cramped)) {
-                const roomy = asked.roomy.size < LABELS_HELPED_ONE_BY_ONE ? new Set([...asked.roomy, cramped]) : new Set(labels.keys());
-                const again = settle({ ...asked, roomy }, pass);
+              const given = cramped === undefined ? undefined : (asked.room.get(cramped) ?? firstRoom);
+              if (cramped !== undefined && given !== "roomy") {
+                const more: LabelRoom = given === "none" ? "snug" : "roomy";
+                const room = asked.room.has(cramped) || asked.room.size < LABELS_HELPED_ONE_BY_ONE ? new Map([...asked.room, [cramped, more]]) : allRoomy;
+                const again = settle({ ...asked, room }, pass);
                 return layout === undefined ? again : again.pipe(Effect.catch(() => Effect.succeed(layout)));
               }
               if (layout === undefined) return Effect.fail(engineFailure(`the label of edge ${cramped} has no room beside its line`));
@@ -853,7 +873,7 @@ export const layoutFlowchart = (
         ),
       );
     if (model.bands !== undefined) return banded(model.bands);
-    return settle({ extra: new Map(), roomy: new Set(model.kind === "state" ? [] : labels.keys()) }, 1);
+    return settle({ extra: new Map(), room: new Map() }, 1);
   };
 
   if (model.bands !== undefined) return attempt(new Map(), false);
@@ -901,7 +921,7 @@ const pinnedGraph = (
       "elk.edgeRouting": "ORTHOGONAL",
       // Less than the plan leaves anywhere, or ELK would push a state out of its row.
       "elk.spacing.nodeNode": "12",
-      "elk.layered.spacing.nodeNodeBetweenLayers": String(STATE_LAYER_GAP),
+      "elk.layered.spacing.nodeNodeBetweenLayers": String(LAYER_GAP.state),
       "elk.layered.spacing.edgeNodeBetweenLayers": "20",
       "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
       "elk.layered.layering.strategy": "INTERACTIVE",
@@ -1319,7 +1339,9 @@ const placeLayout = (
     ...(bands.length > 0 ? { bands: bands.map((b) => ({ ...shiftRect(b), titleBox: shiftRect(b.titleBox) })) } : {}),
     legend,
   };
-  return Effect.succeed({ layout, crowded: short, ...(placed.squeezed !== undefined ? { cramped: placed.squeezed } : {}) });
+  // A state diagram's labels are packed closer, so there a spot near another line will do.
+  const cramped = placed.squeezed ?? (model.kind === "flowchart" ? placed.misread : undefined);
+  return Effect.succeed({ layout, crowded: short, ...(cramped !== undefined ? { cramped } : {}) });
 };
 
 // ---------------------------------------------------------------- state diagrams
@@ -1796,7 +1818,7 @@ const placeEdgeLabels = (
   clusters: ReadonlyArray<Titled>,
   dividers: ReadonlyArray<RegionDivider>,
   roomUnder: number,
-): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number; readonly squeezed?: number } => {
+): { readonly edges: ReadonlyArray<PositionedFlowEdge>; readonly unplaced?: number; readonly squeezed?: number; readonly misread?: number } => {
   const segments = edges.flatMap((e) => e.points.slice(1).map((b, i) => ({ a: e.points[i]!, b })));
   const isLoop = (e: PositionedFlowEdge): boolean => e.edge.from === e.edge.to;
   // Self-loop labels were placed with their loops.
@@ -1874,15 +1896,22 @@ const placeEdgeLabels = (
     /** The first label with no spot off every border and line, and the first with no spot. */
     readonly squeezed?: number;
     readonly unplaced?: number;
+    /** The first label whose only good spots read as another line's. */
+    readonly misread?: number;
   }
   const labelled = edges.filter((e) => e.label !== undefined && !isLoop(e));
   const place = (order: ReadonlyArray<PositionedFlowEdge>): Try => {
     const spots = new Map<number, Rect>();
     let squeezed: number | undefined;
+    let misread: number | undefined;
     for (const e of order) {
       const placed = [...spots.values()];
       const good = (r: Rect): boolean => offBorders(r) && hidesNoLine(r) && fits(r, placed);
-      let spot = spotFor(e, (r) => good(r) && !readsAsAnothers(e, r)) ?? spotFor(e, good);
+      let spot = spotFor(e, (r) => good(r) && !readsAsAnothers(e, r));
+      if (spot === undefined) {
+        spot = spotFor(e, good);
+        if (spot !== undefined) misread ??= e.edge.index;
+      }
       if (spot === undefined) {
         squeezed ??= e.edge.index;
         spot = spotFor(e, (r) => offBorders(r) && fits(r, placed)) ?? spotFor(e, (r) => fits(r, placed));
@@ -1890,7 +1919,7 @@ const placeEdgeLabels = (
       if (spot === undefined) return { spots, squeezed: squeezed!, unplaced: e.edge.index };
       spots.set(e.edge.index, spot);
     }
-    return { spots, ...(squeezed !== undefined ? { squeezed } : {}) };
+    return { spots, ...(squeezed !== undefined ? { squeezed } : {}), ...(misread !== undefined ? { misread } : {}) };
   };
 
   let best = place(labelled);
@@ -1912,6 +1941,7 @@ const placeEdgeLabels = (
       return spot === undefined ? e : { ...e, label: { ...e.label!, x: spot.x, y: spot.y } };
     }),
     ...(best.squeezed !== undefined ? { squeezed: best.squeezed } : {}),
+    ...(best.misread !== undefined ? { misread: best.misread } : {}),
   };
 };
 
@@ -2198,6 +2228,9 @@ const legendItemsFor = (model: FlowchartModel, edges: ReadonlyArray<PositionedFl
   // with only one kind there is nothing to tell apart.
   const kinds = (state ? STATE_KINDS : SHAPE_KINDS).filter((k) => model.nodes.some((n) => k.shapes.includes(n.shape)));
   if (kinds.length > 1) for (const k of kinds) items.push({ kind: "shape", shape: k.glyph, label: k.label });
+  const staged = (stage: FlowNode["stage"]): boolean => model.nodes.some((n) => n.stage === stage && n.role === "backend");
+  if (staged("side")) items.push({ kind: "shape", shape: "rect", stage: "side", label: "Side state" });
+  if (staged("outcome")) items.push({ kind: "shape", shape: "rect", stage: "outcome", label: "Outcome" });
   const storesNamed = kinds.some((k) => k.glyph === "cylinder") && model.nodes.every((n) => n.role !== "store" || n.shape === "cylinder");
   if (model.nodes.some((n) => n.role === "focal")) items.push({ kind: "focal-node", label: state ? "Focal state" : "Focal step" });
   if (!storesNamed && model.nodes.some((n) => n.role === "store")) items.push({ kind: "store", label: "Data store" });

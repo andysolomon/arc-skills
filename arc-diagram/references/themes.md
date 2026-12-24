@@ -1,20 +1,18 @@
 # Built-in themes
 
-[`src/themes.ts`](../src/themes.ts) defines five original themes with Effect Schema. [`src/contrast.ts`](../src/contrast.ts) checks every text token against WCAG 2.1 contrast thresholds when you run `node src/cli.ts check-contrast`.
+[`src/themes.ts`](../src/themes.ts) defines five original themes with Effect Schema. `node src/cli.ts check-contrast` checks their WCAG 2.1 contrast.
 
 ## Available themes
 
-| Slug | Default mode | Light paper / ink / accent | Dark paper / ink / accent | Use when |
-|---|---|---|---|---|
-| `arc` | `dark` | `#fbfaf7` / `#141416` / `#d1006b` | `#000000` / `#ffffff` / `#ff2e93` | Matching Arc Design pages, T3 Code dark threads, or Postplan |
-| `chalk` | `light` | `#f6f7f5` / `#18201b` / `#0f766e` | `#111714` / `#eef2ef` / `#2dd4bf` | Writing general documentation or technical articles |
-| `amber` | `dark` | `#f8f5ef` / `#231d16` / `#9a5200` | `#141210` / `#f5efe6` / `#f5a524` | Building dark-mode documentation or slide decks |
-| `cobalt` | `light` | `#f5f7fa` / `#121c2d` / `#2553c4` | `#0d1320` / `#edf2fa` / `#6b9eff` | Documenting protocols, specifications, or deployments |
-| `ink` | `light` | `#f9f9f7` / `#1a1a1a` / `#000000` | `#121212` / `#f4f4f4` / `#ffffff` | Printing to PDF or grayscale paper |
+| Slug | Default mode | Light and dark accent | Use when |
+|---|---|---|---|
+| `arc` | `dark` | Magenta `#d1006b`, `#ff2e93` | Matching Arc Design pages, T3 Code dark threads, or Postplan |
+| `chalk` | `light` | Teal `#0f766e`, `#2dd4bf` | Writing general documentation or technical articles |
+| `amber` | `dark` | Amber `#9a5200`, `#f5a524` | Building dark-mode documentation or slide decks |
+| `cobalt` | `light` | Cobalt `#2553c4`, `#6b9eff` | Documenting protocols, specifications, or deployments |
+| `ink` | `light` | Black, white | Printing to PDF or grayscale paper |
 
 ## Semantic actor treatments
-
-Each actor role maps to a fill, stroke, and default badge from the active theme tokens.
 
 | Role | Fill | Stroke | Default badge |
 |---|---|---|---|
@@ -30,20 +28,22 @@ Each actor role maps to a fill, stroke, and default badge from the active theme 
 
 | Flag | Behavior |
 |---|---|
-| `--mode light` or `dark` | Writes that mode's concrete colors on every SVG element, HTML page, drawio.svg, and PNG. |
-| `--mode auto` | Writes concrete light colors as static fallbacks and adds a `@media (prefers-color-scheme: dark)` style block inside SVG and HTML so browsers switch to the dark palette automatically. |
-| `--mode both` | Writes both `<name>-light.*` and `<name>-dark.*` files in one run for GitHub `<picture>` embeds or dual slide decks. |
+| `--mode light` or `dark` | Writes every file in that mode's colors. |
+| `--mode auto` | Writes light colors, and CSS in the SVG and HTML that switches them to dark with the reader's system. |
+| `--mode both` | Writes `<name>-light.*` and `<name>-dark.*`, such as for a GitHub `<picture>`. |
 
 ## Contrast contract
 
-Every text token (`ink`, `muted`, `soft`, `accent`, `link`, and `ink` composited over `accentTint`) must reach a 4.5:1 contrast ratio against `paper` in both `light` and `dark` polarity, and so must `muted` on the tint behind a flowchart's start and end shapes.
+Every text color must reach 4.5:1 against what it sits on, in light and dark: the paper, a focal tint, and a flowchart's start and end tint.
 
 ## Typography
 
-| Slot | Font stack | Token |
-|---|---|---|
-| HTML page title | Newsreader, then system serif | `--arc-serif` |
-| Actor names and notes | Geist, then system sans | `--arc-sans` |
-| Tags, sublabels, message labels, eyebrows, and legend heading | Geist Mono, then system mono | `--arc-mono` |
+Titles of HTML pages are in Newsreader, names and notes in Geist, and tags, sublabels and labels in Geist Mono. The fonts are bundled in `assets/fonts` under the SIL Open Font License.
 
-The default font mode is `system`, which makes zero network requests. Pass `--fonts web` to include the Google Fonts stylesheet in generated HTML files.
+| Flag | SVG, drawio.svg and HTML |
+|---|---|
+| `--fonts embed` (default) | The fonts inside the file, about 45 KB |
+| `--fonts system` | The reader's own fonts |
+| `--fonts web` | The reader's own in SVG, and a Google Fonts link in HTML |
+
+A PNG is always drawn in the bundled fonts. They hold Latin letters, so other scripts use the reader's own, as does an SVG on a site that blocks its fonts, such as GitHub. The draw.io editor needs Geist installed, or uses Helvetica.

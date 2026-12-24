@@ -1,24 +1,12 @@
-import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { Effect } from "effect";
 import { DiagramRenderError } from "../errors.ts";
+import { PNG_FONT_FILES } from "./fonts.ts";
 
 export interface PngExportOptions {
   readonly scale?: number | undefined;
   readonly fontFiles?: ReadonlyArray<string> | undefined;
 }
-
-const discoverLocalFontFiles = (): ReadonlyArray<string> => {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    join(here, "..", "..", "assets", "fonts", "Geist-Regular.ttf"),
-    join(here, "..", "..", "assets", "fonts", "Geist-SemiBold.ttf"),
-    join(here, "..", "..", "assets", "fonts", "GeistMono-Regular.ttf"),
-  ];
-  return candidates.filter((file) => existsSync(file));
-};
 
 /**
  * What `sans-serif` means to resvg, which can't resolve `system-ui`. It must be a family the
@@ -38,7 +26,7 @@ export const renderSvgToPng = (
   Effect.try({
     try: () => {
       const scale = options.scale ?? 2;
-      const fontFiles = [...discoverLocalFontFiles(), ...(options.fontFiles ?? [])];
+      const fontFiles = [...PNG_FONT_FILES, ...(options.fontFiles ?? [])];
       const resvg = new Resvg(svg, {
         fitTo: { mode: "zoom", value: scale },
         font: {

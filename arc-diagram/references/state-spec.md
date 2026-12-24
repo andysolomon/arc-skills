@@ -36,7 +36,9 @@ A `band` is a titled strip `above` or `below` the main row of an `LR` or `RL` di
 %% @arc band below "Closed": Duplicate, Closed
 ```
 
-It holds states, not composites. Any band or state left out is listed under `warnings`.
+A state that leads back out of its band is drawn dashed, as a side state. One the flow never leaves the band from is tinted, as an outcome. A `role` or focal accent of its own wins over either.
+
+A band holds states, not composites. Any band or state left out is listed under `warnings`.
 
 ## What falls back to Mermaid
 
