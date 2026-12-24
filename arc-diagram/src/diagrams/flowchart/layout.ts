@@ -1783,12 +1783,12 @@ const rectsMeet = (a: Rect, b: Rect): boolean =>
  * Places each edge label beside its own line, LABEL_GAP away, never on it: next to its
  * longest segment first, as near that segment's middle as it fits (its own middle stays on the
  * segment), to the right of a vertical run or above a horizontal one before the other side. A
- * spot must keep off every node, subgraph title, label already placed and line. One that also
- * hides no part of a line or a subgraph's border comes first, then one that hides no border. If
- * that puts another line in the `roomUnder` the label, it moves to a spot with none there, best of
- * all with none just over it either. The lines between a composite state's regions count as lines
- * too. A label left without a good spot by the ones before it is placed first on another try.
- * Names the first edge whose label has no spot at all, if any.
+ * spot must keep off every node, subgraph title, label already placed and line. Best is one that
+ * also hides no part of a line or a subgraph's border, and either sits right over its own line or
+ * has no other line just over it or in the `roomUnder` it. Next is one that only hides nothing,
+ * then one that hides no border. The lines between a composite state's regions count as lines too.
+ * A label left without a good spot by the ones before it is placed first on another try. Names the
+ * first edge whose label has no spot at all, if any.
  */
 const placeEdgeLabels = (
   edges: ReadonlyArray<PositionedFlowEdge>,
@@ -1830,11 +1830,12 @@ const placeEdgeLabels = (
     e.points.slice(1).some((b, i) => horizontal(e.points[i]!, b) && crossesRect(e.points[i]!, b, strip));
   const under = (r: Rect, room: number): Rect => ({ ...r, y: r.y + r.height, height: room });
   const above = (r: Rect, room: number): Rect => ({ ...r, y: r.y - room, height: room });
-  // Just over another line, and not its own, a label reads as that line's.
-  const overAnother = (e: PositionedFlowEdge, r: Rect): boolean =>
-    !lineIn(e, under(r, 2 * LABEL_GAP)) && edges.some((o) => o !== e && lineIn(o, under(r, roomUnder)));
-  const underAnother = (e: PositionedFlowEdge, r: Rect): boolean =>
-    !lineIn(e, above(r, 2 * LABEL_GAP)) && edges.some((o) => o !== e && lineIn(o, above(r, LINE_ROOM)));
+  const middle = (r: Rect): Rect => ({ ...r, x: r.x + r.width / 2 - 1, width: 2 });
+  // Just over or just under another line, a label reads as that line's, unless its own runs right
+  // under its middle.
+  const readsAsAnothers = (e: PositionedFlowEdge, r: Rect): boolean =>
+    !lineIn(e, under(middle(r), 2 * LABEL_GAP)) &&
+    edges.some((o) => o !== e && (lineIn(o, under(r, roomUnder)) || lineIn(o, above(r, LINE_ROOM))));
 
   const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
     const { width: w, height: h } = e.label!;
@@ -1881,12 +1882,7 @@ const placeEdgeLabels = (
     for (const e of order) {
       const placed = [...spots.values()];
       const good = (r: Rect): boolean => offBorders(r) && hidesNoLine(r) && fits(r, placed);
-      let spot = spotFor(e, good);
-      if (spot !== undefined && overAnother(e, spot)) {
-        const apart = (r: Rect): boolean => good(r) && !overAnother(e, r);
-        // Best not to swap that for hanging just under another line, which reads as that line's too.
-        spot = spotFor(e, (r) => apart(r) && !underAnother(e, r)) ?? spotFor(e, apart) ?? spot;
-      }
+      let spot = spotFor(e, (r) => good(r) && !readsAsAnothers(e, r)) ?? spotFor(e, good);
       if (spot === undefined) {
         squeezed ??= e.edge.index;
         spot = spotFor(e, (r) => offBorders(r) && fits(r, placed)) ?? spotFor(e, (r) => fits(r, placed));

@@ -279,9 +279,9 @@ const endOf = (l: FlowchartLayout, id: string): PositionedFlowNode => {
 
 /**
  * @param most The most diagrams in 1,000 where a label may cover part of a line (`hiding`), or sit
- *   just over another transition's line (`misread`).
+ *   just over or under another transition's line.
  */
-const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: number; readonly misread: number }) => (): void => {
+const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: number; readonly over: number; readonly under: number }) => (): void => {
   const always = onEach(from);
 
   it("draws nothing off the canvas", always((l) => {
@@ -478,20 +478,22 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: numbe
     assert.ok(hidden.length <= Math.ceil((RUNS * most.hiding) / 1000), `${hidden.length} of ${RUNS}:\n${hidden.slice(0, 3).join("\n")}`);
   });
 
-  it(`puts a label just over another transition's line in at most ${most.misread} in 1,000 diagrams`, async () => {
-    const misread: Array<string> = [];
-    await fc.assert(
-      fc.asyncProperty(from, async (d) => {
-        const source = toMermaid(d);
-        const { layout: l } = await render(source);
-        const [first] = l === undefined ? [] : labelsByOtherLines(l, "over");
-        if (first !== undefined) misread.push(`${first}\n${source}`);
-      }),
-      params,
-    );
-    if (process.env["FC_REPORT"] === "1") console.log(`misread ${misread.length} of ${RUNS}`);
-    assert.ok(misread.length <= Math.ceil((RUNS * most.misread) / 1000), `${misread.length} of ${RUNS}:\n${misread.slice(0, 3).join("\n")}`);
-  });
+  for (const side of ["over", "under"] as const) {
+    it(`puts a label just ${side} another transition's line in at most ${most[side]} in 1,000 diagrams`, async () => {
+      const misread: Array<string> = [];
+      await fc.assert(
+        fc.asyncProperty(from, async (d) => {
+          const source = toMermaid(d);
+          const { layout: l } = await render(source);
+          const [first] = l === undefined ? [] : labelsByOtherLines(l, side);
+          if (first !== undefined) misread.push(`${first}\n${source}`);
+        }),
+        params,
+      );
+      if (process.env["FC_REPORT"] === "1") console.log(`${side} ${misread.length} of ${RUNS}`);
+      assert.ok(misread.length <= Math.ceil((RUNS * most[side]) / 1000), `${misread.length} of ${RUNS}:\n${misread.slice(0, 3).join("\n")}`);
+    });
+  }
 
   it("keeps every edge label off every arrowhead", always((l) => {
     for (const { edge, label } of l.edges) {
@@ -605,9 +607,9 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: numbe
   });
 };
 
-describe("state diagram layout properties (fast-check)", layoutRules(diagram, { hiding: 1, misread: 6 }));
+describe("state diagram layout properties (fast-check)", layoutRules(diagram, { hiding: 1, over: 6, under: 3 }));
 // Three or more transitions can share one side of a small choice, too close for a label between them.
-describe("state diagram layout properties, with bands (fast-check)", layoutRules(banded, { hiding: 5, misread: 25 }));
+describe("state diagram layout properties, with bands (fast-check)", layoutRules(banded, { hiding: 5, over: 25, under: 12 }));
 
 describe("state diagram band properties (fast-check)", () => {
   const always = onEach(banded);
@@ -1023,6 +1025,31 @@ describe("state diagram layout, by example", () => {
       OnHold --> Delivered : start
       Delivered --> Done`);
     assert.deepEqual(labelsByOtherLines(l, "over"), []);
+  });
+
+  it("keeps a label from reading as the label of a line above it", async () => {
+    // "after 7 days", to the right of its own line down, hung just under the line of "retry".
+    const { l } = await laidOut(`
+      direction TB
+      Approved --> Submitted : after 7 days
+      Approved --> Cancelled : retry
+      Cancelled --> Approved`);
+    assert.deepEqual(labelsByOtherLines(l, "under"), []);
+  });
+
+  it("doesn't take a stub of a label's own line under one end for the line it sits over", async () => {
+    // The label of Submitted --> Shipped hung just under the line to Paid, over 6px of its own.
+    const { l } = await laidOut(`
+      direction LR
+      %% @arc band above "Exceptions": Paid, Refunded
+      Escalated --> InReview : escalate to legal team
+      Escalated --> Delivered
+      Delivered --> Submitted
+      Submitted --> Paid
+      Submitted --> Shipped : escalate to legal team
+      Delivered --> Shipped
+      Shipped --> Shipped`);
+    assert.deepEqual(labelsByOtherLines(l, "under"), []);
   });
 
   it("keeps a label of a chart with bands from reading as the label of a line under it", async () => {

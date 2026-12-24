@@ -402,18 +402,20 @@ describe("flowchart layout properties (fast-check)", () => {
     assert.ok(hiding.length <= Math.ceil(RUNS / 1000), `${hiding.length} of ${RUNS}:\n${hiding.slice(0, 3).join("\n")}`);
   });
 
-  it("puts an edge label just over another edge's line in at most 2 flowcharts in 1,000", async () => {
-    const misread: Array<string> = [];
-    await fc.assert(
-      fc.asyncProperty(diagram, async (d) => {
-        const [first] = labelsByOtherLines(await laidOut(d), "over");
-        if (first !== undefined) misread.push(`${first}\n${toMermaid(d)}`);
-      }),
-      params,
-    );
-    if (process.env["FC_REPORT"] === "1") console.log(`misread ${misread.length} of ${RUNS}`);
-    assert.ok(misread.length <= Math.ceil((RUNS * 2) / 1000), `${misread.length} of ${RUNS}:\n${misread.slice(0, 3).join("\n")}`);
-  });
+  for (const side of ["over", "under"] as const) {
+    it(`puts an edge label just ${side} another edge's line in at most 2 flowcharts in 1,000`, async () => {
+      const misread: Array<string> = [];
+      await fc.assert(
+        fc.asyncProperty(diagram, async (d) => {
+          const [first] = labelsByOtherLines(await laidOut(d), side);
+          if (first !== undefined) misread.push(`${first}\n${toMermaid(d)}`);
+        }),
+        params,
+      );
+      if (process.env["FC_REPORT"] === "1") console.log(`${side} ${misread.length} of ${RUNS}`);
+      assert.ok(misread.length <= Math.ceil((RUNS * 2) / 1000), `${misread.length} of ${RUNS}:\n${misread.slice(0, 3).join("\n")}`);
+    });
+  }
 
   it("keeps every edge label off every edge's line", async () => {
     await fc.assert(
