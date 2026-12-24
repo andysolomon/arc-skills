@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const RUNS = 1000;
+const SAMPLE = 10;
 const [file, pattern, kept, properties = "1"] = process.argv.slice(2);
 if (file === undefined || pattern === undefined || !/^\d+$/.test(kept ?? "") || !/^[1-9]$/.test(properties)) {
   console.log("usage: check.ts <test file> <test name pattern> <kept examples> [properties]");
@@ -16,12 +17,21 @@ const TESTS = Number(properties) + Number(kept); // the properties, and shrunk c
 const root = process.env["CODE_ROOT"] ?? process.cwd();
 const env: NodeJS.ProcessEnv = { ...process.env, FC_RUNS: String(RUNS) };
 delete env["FC_SEED"]; // the test file's fixed seed, so a failure is the same everywhere
+// formal.mjs reads Node's coverage only for the files that were loaded, and a few diagrams load
+// them all. Collected over every diagram it made the entity check three times as slow.
+// Node's child_process copies the parent's NODE_V8_COVERAGE if the key is missing, so set it to
+// empty to turn coverage off in the full run.
+const loads = env["NODE_V8_COVERAGE"];
+env["NODE_V8_COVERAGE"] = "";
+const run = (extra: NodeJS.ProcessEnv) =>
+  spawnSync(
+    process.execPath,
+    ["--test", "--test-reporter=tap", `--test-name-pattern=${pattern}`, file],
+    { cwd: join(root, "arc-diagram"), env: { ...env, ...extra }, encoding: "utf8", maxBuffer: 1 << 26 },
+  );
+if (loads !== undefined && loads !== "") run({ FC_RUNS: String(SAMPLE), NODE_V8_COVERAGE: loads });
 
-const r = spawnSync(
-  process.execPath,
-  ["--test", "--test-reporter=tap", `--test-name-pattern=${pattern}`, file],
-  { cwd: join(root, "arc-diagram"), env, encoding: "utf8", maxBuffer: 1 << 26 },
-);
+const r = run({});
 const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
 const count = (name: string): number => Number(new RegExp(`^# ${name} (\\d+)$`, "m").exec(out)?.[1] ?? -1);
 const tests = count("tests");

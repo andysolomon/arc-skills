@@ -13,4 +13,16 @@ npm ci --no-audit --no-fund
 npm run check
 
 cd ..
-node .agents/skills/formal-arc-diagram/scripts/formal.mjs verify
+# The claims don't depend on each other, so they run side by side. Each report is printed whole.
+formal=.agents/skills/formal-arc-diagram
+reports=$(mktemp -d)
+trap 'rm -rf "$reports"' EXIT
+pids=()
+for claim in "$formal"/claims/*/; do
+  node "$formal/scripts/formal.mjs" verify "$(basename "$claim")" > "$reports/$(basename "$claim")" 2>&1 &
+  pids+=("$!")
+done
+failed=0
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+cat "$reports"/*
+exit "$failed"
