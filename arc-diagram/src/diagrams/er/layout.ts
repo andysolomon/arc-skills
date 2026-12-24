@@ -4,6 +4,7 @@ import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { edgeLabelSize, edgeLabelText, routeOf, type Point, type PositionedEdgeLabel, type Rect } from "../flowchart/layout.ts";
 import { elk } from "../shared/elk.ts";
 import { boldTextWidth, estimateTextWidth, round4, snap4, wrapWords } from "../shared/text.ts";
+import { foldRows, type Drawing } from "./fold.ts";
 import type { Cardinality, ErEntity, ErField, ErModel, ErRelationship } from "./model.ts";
 
 /** A field as drawn: its key marks, name and type on one line, and its comment under them. */
@@ -231,19 +232,15 @@ const evenColumns = (sized: ReadonlyMap<string, SizedEntity>, boxes: ReadonlyMap
 
 const failure = (reason: string) => new CuratedRenderUnsupportedError({ diagramType: "er", reason });
 
-interface Drawn {
-  readonly boxes: ReadonlyMap<string, Rect>;
-  readonly routes: ReadonlyMap<number, ReadonlyArray<Point>>;
-  readonly labels: ReadonlyMap<number, Point>;
-}
+type Drawn = Drawing<PositionedEdgeLabel>;
 
 /** Puts the entities with no relationship in even rows under the others. */
-const loneGrid = (lone: ReadonlyArray<SizedEntity>, { boxes, routes, labels }: Drawn, labelHeight: number): Drawn => {
+const withLoneGrid = (lone: ReadonlyArray<SizedEntity>, { boxes, routes, labels }: Drawn): Drawn => {
   if (lone.length === 0) return { boxes, routes, labels };
   const related = [...boxes.values()];
   const left = Math.min(...related.map((b) => b.x), ...(related.length === 0 ? [0] : []));
   const right = Math.max(left + LONE_ROW, ...related.map((b) => b.x + b.width));
-  const under = [...related.map((b) => b.y + b.height), ...[...routes.values()].flat().map((p) => p.y), ...[...labels.values()].map((l) => l.y + labelHeight)];
+  const under = [...related.map((b) => b.y + b.height), ...[...routes.values()].flat().map((p) => p.y), ...[...labels.values()].map((l) => l.y + l.height)];
   const step = Math.max(...lone.map((s) => s.width)) + NODE_GAP;
   const columns = Math.max(1, Math.floor((right - left + NODE_GAP) / step));
   const placedLone = new Map<string, Rect>();
@@ -260,7 +257,7 @@ const loneGrid = (lone: ReadonlyArray<SizedEntity>, { boxes, routes, labels }: D
  * Lays out a curated entity relationship diagram with ELK's layered algorithm: entities in
  * columns, orthogonal lines between them, each meeting the field that holds the key at the side
  * of its row. Labels sit over their line, in room ELK keeps for them. Entities with no
- * relationship go under the rest.
+ * relationship go under the rest. A wide diagram is folded into rows.
  */
 export const layoutErDiagram = (
   model: ErModel,
@@ -362,7 +359,10 @@ export const layoutErDiagram = (
           labels: new Map(
             planned.flatMap((e) => {
               const l = laidEdges.get(String(e.r.index))?.labels?.[0];
-              return l?.x !== undefined && l.y !== undefined ? [[e.r.index, { x: l.x, y: l.y }] as const] : [];
+              const text = labels.get(e.r.index);
+              return text !== undefined && l?.x !== undefined && l.y !== undefined
+                ? [[e.r.index, { x: l.x, y: l.y, ...edgeLabelSize(text), ...text }] as const]
+                : [];
             }),
           ),
         };
@@ -392,9 +392,10 @@ export const layoutErDiagram = (
       drawn = yield* run;
     }
 
+    const loops = new Set(model.relationships.flatMap((r) => (r.from.entity === r.to.entity ? [r.index] : [])));
     const alone = [...sized.values()].filter((s) => !related.has(s.entity.id));
-    const labelHeight = Math.max(0, ...[...labels.values()].map((l) => edgeLabelSize(l).height));
-    return placed(model, sized, loneGrid(alone, drawn, labelHeight), labels, planned, options);
+    const folded = related.size > 0 ? foldRows(settleLoopLabels(drawn, planned), loops, model.direction === "RL" ? "right" : "left") : drawn;
+    return placed(model, sized, withLoneGrid(alone, folded), planned, options);
   });
 
 const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });
@@ -406,7 +407,8 @@ const meet = (a: Rect, b: Rect): boolean => a.x < b.x + b.width && b.x < a.x + a
  * entity's line to itself, where other lines may pass. One that something is in the way of moves
  * to the nearest free place beside its loop.
  */
-const settleLoopLabels = (boxes: Map<number, PositionedEdgeLabel>, drawn: Drawn, planned: ReadonlyArray<PlannedEdge>): void => {
+const settleLoopLabels = (drawn: Drawn, planned: ReadonlyArray<PlannedEdge>): Drawn => {
+  const boxes = new Map(drawn.labels);
   const lines = [...drawn.routes.values()].flatMap((route) =>
     route.slice(1).map((b, i): Rect => {
       const a = route[i]!;
@@ -439,6 +441,7 @@ const settleLoopLabels = (boxes: Map<number, PositionedEdgeLabel>, drawn: Drawn,
     const best = spots.sort((a, b) => a.cost - b.cost).find(free);
     if (best !== undefined) boxes.set(e.r.index, { ...label, x: best.x, y: best.y });
   }
+  return { ...drawn, labels: boxes };
 };
 
 /** Moves what ELK drew inside the margins, and adds the legend and the canvas around it. */
@@ -446,17 +449,10 @@ const placed = (
   model: ErModel,
   sized: ReadonlyMap<string, SizedEntity>,
   drawn: Drawn,
-  labels: ReadonlyMap<number, ReturnType<typeof edgeLabelText>>,
   planned: ReadonlyArray<PlannedEdge>,
   options: ErLayoutOptions,
 ): ErLayout => {
-  const labelBoxes = new Map(
-    [...drawn.labels].map(([index, at]): [number, PositionedEdgeLabel] => {
-      const text = labels.get(index)!;
-      return [index, { ...at, ...edgeLabelSize(text), ...text }];
-    }),
-  );
-  settleLoopLabels(labelBoxes, drawn, planned);
+  const labelBoxes = drawn.labels;
   const rects: ReadonlyArray<Rect> = [...drawn.boxes.values(), ...labelBoxes.values()];
   const points = [...drawn.routes.values()].flat();
   const minX = Math.min(...rects.map((r) => r.x), ...points.map((p) => p.x));
@@ -479,13 +475,13 @@ const placed = (
   });
   const relationships = planned.map((e): PositionedRelationship => {
     const route = drawn.routes.get(e.r.index)!.map((p) => shift(p));
-    const [from, to] = e.flipped ? [e.head, e.tail] : [e.tail, e.head];
+    const leaving = (at: Point, next: Point): 1 | -1 => (next.x > at.x ? 1 : -1);
     const label = labelBoxes.get(e.r.index);
     return {
       relationship: e.r,
       points: route,
-      start: { at: route[0]!, toward: from.side === "EAST" ? 1 : -1, cardinality: e.r.from.cardinality },
-      end: { at: route.at(-1)!, toward: to.side === "EAST" ? 1 : -1, cardinality: e.r.to.cardinality },
+      start: { at: route[0]!, toward: leaving(route[0]!, route[1]!), cardinality: e.r.from.cardinality },
+      end: { at: route.at(-1)!, toward: leaving(route.at(-1)!, route.at(-2)!), cardinality: e.r.to.cardinality },
       ...(label !== undefined ? { label: shift(label) } : {}),
     };
   });
