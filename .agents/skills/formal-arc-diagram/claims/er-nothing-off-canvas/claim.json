@@ -13,7 +13,7 @@
     "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
     "Line widths reach a pixel or two past a relationship's points. The 48px margin is there for them.",
     "An entity's text stays inside its card. Another property in the same test file checks that, and this claim doesn't run it.",
-    "Text is as wide as estimateTextWidth says. Real fonts can be a little wider or narrower."
+    "Text is as wide as estimateTextWidth and boldTextWidth say. Real fonts can be a little wider or narrower."
   ],
   "notCovered": [
     "Diagrams the normalizer hands to plain Mermaid, such as those with their own styles or subgraphs.",

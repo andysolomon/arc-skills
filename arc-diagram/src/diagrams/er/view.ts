@@ -1,7 +1,6 @@
 import type { Html } from "effect/ui/html";
 import { entityTreatment, rgba, type ActorRole, type ResolvedTheme } from "../../themes.ts";
 import { EDGE_LABEL, type Point } from "../flowchart/layout.ts";
-import { roundedPath } from "../flowchart/view.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import {
   CARDINALITY_MARK,
@@ -20,6 +19,7 @@ import {
   type PositionedErEnd,
   type PositionedRelationship,
 } from "./layout.ts";
+import { drawnLines, type DrawnLine } from "./lines.ts";
 import type { Cardinality, ErEntity, ErModel, ErRelationship, FieldKey } from "./model.ts";
 
 export interface ErSvgProps {
@@ -104,21 +104,20 @@ const renderMark = <M>(h: Html.H<M>, end: PositionedErEnd, tone: Tone, theme: Re
   );
 };
 
-const renderRelationship = <M>(h: Html.H<M>, p: PositionedRelationship, theme: ResolvedTheme) => {
-  const r = p.relationship;
+const renderRelationship = <M>(h: Html.H<M>, { line, path, marks }: DrawnLine, theme: ResolvedTheme) => {
+  const r = line.relationship;
   const tone = relationshipTone(r);
   return h.g.attrs({ "data-relationship-index": String(r.index) }).children(
     h.path.attrs({
       class: `arc-edge-${tone}`,
-      d: roundedPath(p.points),
+      d: path,
       fill: "none",
       stroke: relationshipColor(r, theme),
       "stroke-width": String(relationshipWidth(r)),
       "stroke-linejoin": "round",
       ...(r.identifying ? {} : { "stroke-dasharray": NON_IDENTIFYING_DASH }),
     }),
-    renderMark(h, p.start, tone, theme, !r.identifying),
-    renderMark(h, p.end, tone, theme, !r.identifying),
+    ...marks.map((end) => renderMark(h, end, tone, theme, !r.identifying)),
   );
 };
 
@@ -322,8 +321,7 @@ const renderLegendItem = <M>(h: Html.H<M>, item: ErLegendItem, theme: ResolvedTh
 export const renderErSvgView = <M>(h: Html.H<M>, props: ErSvgProps) => {
   const { layout, model, theme, adaptiveDarkTheme, dots } = props;
   const t = theme.tokens;
-  // Accented lines last, over any other that shares a key with them.
-  const relationships = [...layout.relationships].sort((a, b) => Number(a.relationship.focal) - Number(b.relationship.focal));
+  const lines = drawnLines(layout.relationships);
   return h.svg
     .attrs({
       xmlns: "http://www.w3.org/2000/svg",
@@ -340,8 +338,9 @@ export const renderErSvgView = <M>(h: Html.H<M>, props: ErSvgProps) => {
       ...(dots ? [h.defs(renderDotPatternDef(h, theme))] : []),
       h.rect.attrs({ class: "arc-bg", width: String(layout.width), height: String(layout.height), fill: t.paper }),
       ...(dots ? [renderDotOverlay(h, layout.width, layout.height)] : []),
-      ...relationships.map((r) => renderRelationship(h, r, theme)),
-      ...relationships.filter((r) => r.label !== undefined).map((r) => renderLabel(h, r, theme)),
+      // Accented lines last, over any they cross.
+      ...[...lines].reverse().map((l) => renderRelationship(h, l, theme)),
+      ...layout.relationships.filter((r) => r.label !== undefined).map((r) => renderLabel(h, r, theme)),
       ...layout.entities.map((e) => renderEntity(h, e, theme)),
       ...(layout.legend !== undefined
         ? [

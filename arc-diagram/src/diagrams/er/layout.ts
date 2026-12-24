@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { edgeLabelSize, edgeLabelText, routeOf, type Point, type PositionedEdgeLabel, type Rect } from "../flowchart/layout.ts";
 import { elk } from "../shared/elk.ts";
-import { estimateTextWidth, round4, snap4, wrapWords } from "../shared/text.ts";
+import { boldTextWidth, estimateTextWidth, round4, snap4, wrapWords } from "../shared/text.ts";
 import type { Cardinality, ErEntity, ErField, ErModel, ErRelationship } from "./model.ts";
 
 /** A field as drawn: its key marks, name and type on one line, and its comment under them. */
@@ -67,7 +67,7 @@ export interface ErLayoutOptions {
   readonly showLegend?: boolean | undefined;
 }
 
-export const ENTITY_NAME = { size: 12.5, advance: 0.62 } as const;
+export const ENTITY_NAME = { size: 12.5 } as const;
 export const ENTITY_SUB = { size: 9, advance: 0.62, lineHeight: 13 } as const;
 export const ENTITY_TAG = { size: 7.5, advance: 0.62, spacing: 0.1 } as const;
 export const FIELD_NAME = { size: 10, advance: 0.62 } as const;
@@ -95,6 +95,12 @@ export const CARDINALITY_MARK = { length: 18, half: 5 } as const;
 const PORT_GAP = 14;
 /** Lines run straight out of a card for this long: past the mark and into the bend. */
 const STUB = 28;
+
+const NODE_GAP = 40;
+/** Between the related entities and the grid of those with no relationship. */
+const LONE_GAP = 48;
+/** The grid is at least this wide, for four plain cards side by side. */
+const LONE_ROW = 4 * MIN_CARD + 3 * NODE_GAP;
 
 const MARGIN = 48;
 const LEGEND_MIN_ROW = 560;
@@ -199,7 +205,7 @@ const sizeEntity = (entity: ErEntity, ports: ReadonlyArray<Port>): SizedEntity =
   const tag = entity.tag !== undefined ? 16 + estimateTextWidth(entity.tag, ENTITY_TAG.size, ENTITY_TAG.advance, ENTITY_TAG.spacing) : 0;
   const width = Math.max(
     MIN_CARD,
-    CARD_PAD * 2 + estimateTextWidth(entity.label, ENTITY_NAME.size, ENTITY_NAME.advance) + tag,
+    CARD_PAD * 2 + boldTextWidth(entity.label, ENTITY_NAME.size) + tag,
     CARD_PAD * 2 + (entity.sublabel !== undefined ? estimateTextWidth(entity.sublabel, ENTITY_SUB.size, ENTITY_SUB.advance) : 0),
     ...entity.fields.map(
       (f) => nameX + CARD_PAD + estimateTextWidth(f.name, FIELD_NAME.size, FIELD_NAME.advance) + (f.type.length > 0 ? TYPE_GAP + estimateTextWidth(f.type, FIELD_TYPE.size, FIELD_TYPE.advance) : 0),
@@ -213,10 +219,11 @@ const sizeEntity = (entity: ErEntity, ports: ReadonlyArray<Port>): SizedEntity =
 const evenColumns = (sized: ReadonlyMap<string, SizedEntity>, boxes: ReadonlyMap<string, Rect>): Map<string, SizedEntity> =>
   new Map(
     [...sized].map(([id, s]) => {
-      const box = boxes.get(id)!;
+      const box = boxes.get(id);
+      if (box === undefined) return [id, s];
       const beside = [...sized.values()].filter((o) => {
-        const b = boxes.get(o.entity.id)!;
-        return b.x < box.x + box.width && box.x < b.x + b.width && o.width - s.width <= COLUMN_SLACK;
+        const b = boxes.get(o.entity.id);
+        return b !== undefined && b.x < box.x + box.width && box.x < b.x + b.width && o.width - s.width <= COLUMN_SLACK;
       });
       return [id, { ...s, width: Math.max(...beside.map((o) => o.width)) }];
     }),
@@ -230,10 +237,30 @@ interface Drawn {
   readonly labels: ReadonlyMap<number, Point>;
 }
 
+/** Puts the entities with no relationship in even rows under the others. */
+const loneGrid = (lone: ReadonlyArray<SizedEntity>, { boxes, routes, labels }: Drawn, labelHeight: number): Drawn => {
+  if (lone.length === 0) return { boxes, routes, labels };
+  const related = [...boxes.values()];
+  const left = Math.min(...related.map((b) => b.x), ...(related.length === 0 ? [0] : []));
+  const right = Math.max(left + LONE_ROW, ...related.map((b) => b.x + b.width));
+  const under = [...related.map((b) => b.y + b.height), ...[...routes.values()].flat().map((p) => p.y), ...[...labels.values()].map((l) => l.y + labelHeight)];
+  const step = Math.max(...lone.map((s) => s.width)) + NODE_GAP;
+  const columns = Math.max(1, Math.floor((right - left + NODE_GAP) / step));
+  const placedLone = new Map<string, Rect>();
+  let y = under.length > 0 ? Math.max(...under) + LONE_GAP : 0;
+  for (let i = 0; i < lone.length; i += columns) {
+    const row = lone.slice(i, i + columns);
+    row.forEach((s, k) => placedLone.set(s.entity.id, { x: left + k * step, y, width: s.width, height: s.height }));
+    y += Math.max(...row.map((s) => s.height)) + NODE_GAP;
+  }
+  return { boxes: new Map([...boxes, ...placedLone]), routes, labels };
+};
+
 /**
  * Lays out a curated entity relationship diagram with ELK's layered algorithm: entities in
  * columns, orthogonal lines between them, each meeting the field that holds the key at the side
- * of its row. Labels sit over their line, in room ELK keeps for them.
+ * of its row. Labels sit over their line, in room ELK keeps for them. Entities with no
+ * relationship go under the rest.
  */
 export const layoutErDiagram = (
   model: ErModel,
@@ -244,6 +271,10 @@ export const layoutErDiagram = (
     const ports = new Map<string, Port>();
     for (const e of planned) for (const p of [e.tail, e.head]) ports.set(p.id, p);
     let sized = new Map(model.entities.map((e) => [e.id, sizeEntity(e, [...ports.values()].filter((p) => p.entity === e.id))]));
+    const related = new Set(model.relationships.flatMap((r) => [r.from.entity, r.to.entity]));
+    const lone = [...sized.values()].filter((s) => !related.has(s.entity.id));
+    const loneWidth = Math.max(0, ...lone.map((s) => s.width));
+    for (const s of lone) if (loneWidth - s.width <= COLUMN_SLACK) sized.set(s.entity.id, { ...s, width: loneWidth });
     const labels = new Map(
       model.relationships.flatMap((r) => (r.label !== undefined ? [[r.index, edgeLabelText(r.label)] as const] : [])),
     );
@@ -266,8 +297,9 @@ export const layoutErDiagram = (
         "elk.direction": model.direction === "RL" ? "LEFT" : "RIGHT",
         "elk.edgeRouting": "ORTHOGONAL",
         "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-        "elk.spacing.nodeNode": "40",
-        "elk.spacing.componentComponent": "48",
+        // Entities that nothing joins still share columns.
+        "elk.separateConnectedComponents": "false",
+        "elk.spacing.nodeNode": String(NODE_GAP),
         "elk.layered.spacing.nodeNodeBetweenLayers": "44",
         "elk.spacing.edgeNode": "20",
         "elk.layered.spacing.edgeNodeBetweenLayers": String(STUB),
@@ -281,7 +313,7 @@ export const layoutErDiagram = (
         "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
         "elk.layered.thoroughness": "20",
       },
-      children: [...sized.values()].map((s) => ({
+      children: [...sized.values()].filter((s) => related.has(s.entity.id)).map((s) => ({
         id: s.entity.id,
         width: s.width,
         height: s.height,
@@ -360,7 +392,9 @@ export const layoutErDiagram = (
       drawn = yield* run;
     }
 
-    return placed(model, sized, drawn, labels, planned, options);
+    const alone = [...sized.values()].filter((s) => !related.has(s.entity.id));
+    const labelHeight = Math.max(0, ...[...labels.values()].map((l) => edgeLabelSize(l).height));
+    return placed(model, sized, loneGrid(alone, drawn, labelHeight), labels, planned, options);
   });
 
 const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });

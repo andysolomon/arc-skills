@@ -27,10 +27,12 @@ import {
   type PositionedErEnd,
   type PositionedRelationship,
 } from "../src/diagrams/er/layout.ts";
+import { drawnLines } from "../src/diagrams/er/lines.ts";
 import type { ErModel } from "../src/diagrams/er/model.ts";
 import { normalizeErModel } from "../src/diagrams/er/normalize.ts";
 import type { Point, Rect } from "../src/diagrams/flowchart/layout.ts";
-import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
+import { roundedPath } from "../src/diagrams/flowchart/view.ts";
+import { boldTextWidth, estimateTextWidth } from "../src/diagrams/shared/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
@@ -182,6 +184,19 @@ const same = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 0.01 && Math
 const fanOut = (a: PositionedRelationship, b: PositionedRelationship): boolean =>
   [a.start, a.end].some((p) => [b.start, b.end].some((q) => same(p.at, q.at)));
 
+/** The straight pieces of a path, and the points where it starts, bends and ends. */
+const readPath = (d: string): { readonly straight: ReadonlyArray<Segment>; readonly stops: ReadonlyArray<Point> } => {
+  const straight: Array<Segment> = [];
+  const stops: Array<Point> = [];
+  for (const [, command, rest] of d.matchAll(/([MLQ]) ([^MLQ]+)/g)) {
+    const n = rest!.trim().split(" ").map(Number);
+    const to = { x: n.at(-2)!, y: n.at(-1)! };
+    if (command === "L") straight.push({ a: stops.at(-1)!, b: to });
+    stops.push(to);
+  }
+  return { straight, stops };
+};
+
 const THEME = await Effect.runPromise(resolveTheme("arc", "light"));
 
 // ---------------------------------------------------------------- properties
@@ -246,6 +261,37 @@ describe("entity relationship layout properties (fast-check)", () => {
       ),
     ));
 
+  it("draws a stretch that lines share once, and each line from a card or another line", () =>
+    holds(({ layout: l }) => {
+      const wrong: Array<string> = [];
+      const lines = drawnLines(l.relationships).map((d) => ({ ...d, ...readPath(d.path), r: d.line.relationship }));
+      lines.forEach((a, i) => {
+        for (const b of lines.slice(i + 1)) {
+          // A dashed line can't stand in for a solid one, so an accented one may be drawn over it.
+          if (!a.r.identifying && b.r.identifying) continue;
+          if (a.straight.some((s) => b.straight.some((t) => sharedStretch(s, t) > 0.1))) wrong.push(`${a.r.index} and ${b.r.index} are drawn over each other`);
+        }
+        const ends = [a.line.start.at, a.line.end.at];
+        const [first, last] = [a.stops[0]!, a.stops.at(-1)!];
+        if (a.marks.length === 2) {
+          if (!same(first, ends[0]!) || !same(last, ends[1]!)) wrong.push(`${a.r.index} is cut short`);
+          return;
+        }
+        if (!same(last, a.marks[0]!.at)) wrong.push(`${a.r.index} doesn't reach its mark`);
+        // From where it starts, it is the line's own route to the end.
+        const whole = [a.line.points, [...a.line.points].reverse()].map(roundedPath).find((d) => d.endsWith(a.path.replace(/^M \S+ \S+ /, "")));
+        const before = whole === undefined ? undefined : readPath(whole).stops.at(-a.stops.length);
+        const next = a.stops[1]!;
+        const along = before !== undefined && Math.abs(Math.hypot(first.x - before.x, first.y - before.y) + Math.hypot(next.x - first.x, next.y - first.y) - Math.hypot(next.x - before.x, next.y - before.y)) < 0.01;
+        if (before === undefined || !(same(first, before) || along)) wrong.push(`${a.r.index} leaves its route`);
+        const on = (s: Segment): boolean => segmentCrosses(s, { x: first.x - 0.1, y: first.y - 0.1, width: 0.2, height: 0.2 }, 0);
+        if (!lines.slice(0, i).some((o) => o.straight.some(on))) wrong.push(`${a.r.index} starts in the open`);
+        const other = ends.find((e) => !same(e, last))!;
+        if (!lines.slice(0, i).some((o) => o.marks.some((m) => same(m.at, other)))) wrong.push(`the shared mark of ${a.r.index} is missing`);
+      });
+      return wrong;
+    }));
+
   it("ends each line at the field that holds its key, or else at the header", () =>
     holds(({ model, layout: l }) => {
       const at = new Map(l.entities.map((e) => [e.entity.id, e]));
@@ -270,7 +316,7 @@ describe("entity relationship layout properties (fast-check)", () => {
       const inside = (e: PositionedEntity): ReadonlyArray<string> => {
         const wrong: Array<string> = [];
         const room = e.width - 2 * CARD_PAD;
-        if (width(e.entity.label, ENTITY_NAME) + (e.entity.tag !== undefined ? 12 + width(e.entity.tag, ENTITY_TAG) : 0) > room) wrong.push(`the header of ${e.entity.id}`);
+        if (boldTextWidth(e.entity.label, ENTITY_NAME.size) + (e.entity.tag !== undefined ? 12 + width(e.entity.tag, ENTITY_TAG) : 0) > room) wrong.push(`the header of ${e.entity.id}`);
         let bottom = e.y + e.headerHeight;
         for (const f of e.fields) {
           if (f.y < bottom - 0.01) wrong.push(`${f.field.name} of ${e.entity.id} is over the row above`);
