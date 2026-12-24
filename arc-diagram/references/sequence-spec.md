@@ -1,28 +1,22 @@
 # Sequence diagram specification
 
-Standard Mermaid `sequenceDiagram` sources are drawn by the curated renderer.
-
 ## Supported Mermaid syntax
 
-- Participant declarations using `participant` and `actor`, including `as` display aliases, `<br/>` sublabels, and Mermaid participant type metadata such as `@{ "type": "database" }`.
-- Participant groups written with `box <Label> ... end`.
-- Message numbering with `autonumber`.
-- Standard Mermaid message arrows:
-  - `->>` draws a solid line with a filled arrowhead. HTTP and API messages such as `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `gRPC`, or `/path` labels use the `link` color, and other sync calls use `muted`.
-  - `-->>` draws a dashed line with a filled arrowhead for return messages.
-  - `-)` and `--)` draw a dashed line with an open arrowhead for asynchronous messages.
-  - `-x` and `--x` draw a cross terminator.
-  - `<<->>` and `<<-->>` draw filled arrowheads at both ends.
-  - `->` and `-->` draw lines without arrowheads.
-- Self-messages such as `A->>A: Render MDX`, drawn as rectangular U-loops with the label placed to the right.
-- Activation bars from `activate` and `deactivate` statements or `+` and `-` arrow shorthands, stacked horizontally for nested calls.
-- Combined fragments for `alt`, `opt`, `loop`, `par`, `critical`, `break`, and `rect` up to two nesting levels deep.
-- Notes using `Note over`, `Note left of`, and `Note right of`.
-- Accessibility strings using `accTitle:` and `accDescr:`.
+- `participant` and `actor`, with `as` aliases, `<br/>` sublabels, and types such as `@{ "type": "database" }`.
+- `box <Label> ... end` groups and `autonumber`.
+- Message arrows:
+  - `->>` is a solid call, in the `link` color when its label names an HTTP method, `gRPC` or a `/path`.
+  - `-->>` is a dashed return.
+  - `-)` and `--)` are asynchronous: dashed, with an open arrowhead.
+  - `-x` and `--x` end in a cross, `<<->>` and `<<-->>` have two heads, and `->` and `-->` have none.
+- Self-messages such as `A->>A: Render MDX`.
+- Activation bars from `activate` and `deactivate`, or `+` and `-` after an arrow.
+- `alt`, `opt`, `loop`, `par`, `critical`, `break` and `rect`, up to two levels deep.
+- `Note over`, `Note left of` and `Note right of`, `accTitle:` and `accDescr:`.
 
 ## Optional `%% @arc` annotations
 
-Add visual hints as standard Mermaid comments so stock Mermaid renderers ignore them without error:
+Hints are Mermaid comments, which other renderers ignore:
 
 ```mermaid
 sequenceDiagram
@@ -42,23 +36,15 @@ Command line flags (`--theme`, `--mode`, `--title`, `--eyebrow`, `--dots`, `--no
 
 ## Layout and accent limits
 
-- When no `%% @arc focal-message` comment is present, the normalizer highlights at most one primary success return (`200`, `201`, `OK`, or `SUCCESS`) outside an `else` branch.
-- Keep sequence diagrams to at most five or six lifelines and twelve messages. Split larger flows into an overview diagram and a detail diagram.
+- Without a `focal-message`, one success return (`200`, `201`, `OK` or `SUCCESS`) outside an `else` is accented.
+- Keep to six lifelines and twelve messages. Split larger flows into an overview and a detail diagram.
 
 ## Automatic Mermaid fallback
 
 The pipeline falls back to themed `mermaid.render()` when:
 
-- The input is a Mermaid type with no curated renderer, such as `erDiagram`, `classDiagram`, `gitGraph`, or `gantt`.
-- A sequence diagram uses dynamic `create` or `destroy` participant lifecycles, or nests combined fragments more than two levels deep.
+- The input is a Mermaid type with no curated renderer, such as `classDiagram`, `gitGraph`, or `gantt`.
+- A sequence diagram uses `create` or `destroy`, or a third level of fragments.
 - The caller passes `--engine mermaid`.
 
-[Flowcharts](flowchart-spec.md#what-falls-back-to-mermaid) and [state diagrams](state-spec.md#what-falls-back-to-mermaid) have cases of their own.
-
-Fallback mode still writes all four formats in the theme's colors.
-
-## Adding another curated diagram type
-
-1. Create `src/diagrams/<type>/` containing `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` using Effect UI, and `drawio.ts`. Take text widths, the 4px grid, the dot pattern and the draw.io helpers from `src/diagrams/shared/`. A type drawn as boxes and lines needs only `normalize.ts`, as `state/` does, if it fits the flowchart model.
-2. Implement the `DiagramRenderer` interface from [`src/diagrams/registry.ts`](../src/diagrams/registry.ts). Build a `CuratedView` (from `src/diagrams/shared/svg.ts`) and pass it to `renderCuratedSvgString` and `renderDiagramHtml`. Add the type's engine name to `CuratedEngine` in `src/engine.ts`.
-3. Register the renderer in `CURATED_RENDERERS` under the `diagramType` string returned by `mermaid.prepare()`.
+The specs of the other curated types list their own cases. A fallback still writes all four formats in the theme's colors.

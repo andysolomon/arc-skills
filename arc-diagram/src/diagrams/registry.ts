@@ -8,6 +8,10 @@ import type { ResolvedTheme } from "../themes.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
+import { buildErMxFile } from "./er/drawio.ts";
+import { layoutErDiagram } from "./er/layout.ts";
+import { normalizeErModel } from "./er/normalize.ts";
+import { erCuratedView } from "./er/view.ts";
 import { buildFlowchartMxFile } from "./flowchart/drawio.ts";
 import { layoutFlowchart } from "./flowchart/layout.ts";
 import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
@@ -188,11 +192,70 @@ export const flowchartDiagramRenderer = flowRenderer("flowchart-v2", "curated-fl
 /** Mermaid reports `stateDiagram` and `stateDiagram-v2` sources both as `stateDiagram`. */
 export const stateDiagramRenderer = flowRenderer("stateDiagram", "curated-state", normalizeStateModel);
 
+export const erDiagramRenderer: DiagramRenderer = {
+  diagramType: "er",
+  render: (req) =>
+    Effect.gen(function* () {
+      const model = yield* normalizeErModel(req.prepared.model, req.prepared.annotations, {
+        title: req.title,
+        eyebrow: req.eyebrow,
+        forced: req.forced,
+      });
+      const layout = yield* layoutErDiagram(model, { showLegend: req.showLegend ?? req.prepared.annotations.legend });
+      const view = erCuratedView({
+        model,
+        layout,
+        theme: req.theme,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+        dots: req.dots,
+      });
+      const engine = "curated-er" as const;
+      const svg = yield* renderCuratedSvgString({
+        view,
+        engine,
+        title: model.title,
+        description: model.description,
+        mermaidSource: req.prepared.source,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+      });
+      const html = yield* renderDiagramHtml({
+        title: model.title,
+        eyebrow: model.eyebrow,
+        theme: req.theme,
+        adaptiveDarkTheme: req.adaptiveDarkTheme,
+        framed: req.framed,
+        engine,
+        mermaidSource: req.prepared.source,
+        curated: view,
+      });
+      return {
+        engine,
+        title: model.title,
+        eyebrow: model.eyebrow,
+        width: layout.width,
+        height: layout.height,
+        svg,
+        mxFileXml: buildErMxFile(model, layout, req.theme),
+        html,
+        warnings: model.warnings,
+      };
+    }),
+};
+
 /**
  * Extensible registry of curated diagram renderers.
- * Sequence diagrams, flowcharts and state diagrams so far; add `er`, `class`, etc. here as each
- * style is curated.
+ * Sequence diagrams, flowcharts, state diagrams and entity relationship diagrams so far; add
+ * `class`, etc. here as each style is curated.
  * Any unregistered diagram type automatically falls back to mermaid.js.
+ *
+ * To add a type:
+ * 1. Create `src/diagrams/<type>/` with `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` (Effect
+ *    UI) and `drawio.ts`. Text widths, the 4px grid, ELK, the dot pattern and the draw.io helpers
+ *    are in `src/diagrams/shared/`. If it fits the flowchart model, `normalize.ts` is enough, as in
+ *    `state/`.
+ * 2. Write a `DiagramRenderer` here: build a `CuratedView` and pass it to `renderCuratedSvgString`
+ *    and `renderDiagramHtml`. Add the engine's name to `CuratedEngine` in `src/engine.ts`.
+ * 3. Register it below, under the `diagramType` that `mermaid.prepare()` returns.
  */
 export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
   string,
@@ -201,4 +264,5 @@ export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
   [sequenceDiagramRenderer.diagramType, sequenceDiagramRenderer],
   [flowchartDiagramRenderer.diagramType, flowchartDiagramRenderer],
   [stateDiagramRenderer.diagramType, stateDiagramRenderer],
+  [erDiagramRenderer.diagramType, erDiagramRenderer],
 ]);

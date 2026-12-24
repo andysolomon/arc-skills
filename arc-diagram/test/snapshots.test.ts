@@ -56,6 +56,33 @@ const STATES = `stateDiagram-v2
   note right of Placed : Expires after 30 minutes
   note left of Live : Both parts run at once`;
 
+/** Every cardinality, a self-reference, a join table, comments, and entities without fields. */
+const TABLES = `erDiagram
+  direction RL
+  %% @arc node OFFICE role=external tag=hr sub="synced nightly"
+  EMPLOYEE ||--o{ EMPLOYEE : manages
+  DEPARTMENT ||--|{ EMPLOYEE : employs
+  EMPLOYEE ||--o{ ASSIGNMENT : has
+  PROJECT ||--o{ ASSIGNMENT : has
+  OFFICE |o..o| DEPARTMENT : houses
+  EMPLOYEE {
+    int id PK
+    int manager_id FK "The person this employee reports to"
+    int department_id FK
+    varchar(255) email UK
+  }
+  DEPARTMENT {
+    int id PK
+    text name
+  }
+  ASSIGNMENT {
+    int employee_id PK, FK
+    int project_id PK, FK
+  }
+  PROJECT {
+    int id PK
+  }`;
+
 const cases: ReadonlyArray<{
   readonly name: string;
   readonly source: string;
@@ -72,6 +99,8 @@ const cases: ReadonlyArray<{
   { name: "ingest-cobalt-light-dots", source: example("ingest-pipeline"), options: { theme: "cobalt", mode: "light", dots: true } },
   { name: "order-states-amber-dark", source: example("order-states"), options: { theme: "amber", mode: "dark" } },
   { name: "ticket-states-cobalt-light", source: example("ticket-states"), options: { theme: "cobalt", mode: "light" } },
+  { name: "shop-tables-arc-light", source: example("shop-tables"), options: { theme: "arc", mode: "light", dots: true } },
+  { name: "tables-curated-cobalt-auto", source: TABLES, options: { theme: "cobalt", mode: "auto" } },
   { name: "states-curated-arc-auto", source: STATES, options: { theme: "arc", mode: "auto" } },
 ];
 

@@ -367,6 +367,33 @@ export const sideTreatment = (theme: ResolvedTheme): NodeTreatment => {
   };
 };
 
+/** Opacity of the ink tint behind an entity's name, over the fill of its card. */
+export const ENTITY_HEADER_TINT = 0.05;
+
+export interface EntityTreatment {
+  /** The card behind the fields. */
+  readonly fill: string;
+  /** Laid over the card behind the name. */
+  readonly header: string;
+  readonly stroke: string;
+  readonly strokeDasharray: string | undefined;
+  readonly tag: string;
+}
+
+/** How an entity's card is painted. `join` is a table that only ties others together. */
+export const entityTreatment = (theme: ResolvedTheme, look: ActorRole | "join"): EntityTreatment => {
+  const t = theme.tokens;
+  const role = look === "join" ? undefined : actorTreatment(theme, look);
+  const accented = look === "focal" || look === "security";
+  return {
+    fill: look === "focal" || look === "backend" || look === "security" ? t.backendFill : t.paper,
+    header: look === "focal" ? t.accentTint : rgba(accented ? t.accentRgb : t.inkRgb, ENTITY_HEADER_TINT),
+    stroke: look === "join" || look === "backend" ? t.muted : role!.stroke,
+    strokeDasharray: look === "join" ? "4,3" : role!.strokeDasharray,
+    tag: accented ? t.accent : t.muted,
+  };
+};
+
 /** Opacity of the muted tint behind a flowchart's start and end shapes. */
 export const TERMINAL_TINT = 0.08;
 

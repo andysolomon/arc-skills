@@ -125,21 +125,41 @@
       }
     },
     {
-      "id": "uncurated-type-mermaid-fallback",
-      "description": "Renders a Mermaid entity relationship diagram through the automatic themed Mermaid fallback into all four output formats.",
+      "id": "curated-er",
+      "description": "Renders a Mermaid entity relationship diagram through the curated renderer, with foreign keys its lines can meet.",
       "prompt": "Render a Mermaid entity relationship diagram of customers, orders and order lines to out/tables as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
-      "expected_output": "The agent writes a valid erDiagram, runs arc-diagram render with --theme amber --mode dark, and reports that entity relationship diagrams use the themed Mermaid fallback while writing all four files.",
+      "expected_output": "The agent writes a valid erDiagram whose order and order line entities carry foreign keys marked FK, runs arc-diagram render with --theme amber --mode dark, and reports all four files, drawn by the curated-er engine.",
+      "assertions": [
+        {
+          "id": "draws-er-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent writes an erDiagram with FK-marked fields for its relationships and renders it with arc-diagram's curated renderer to svg, drawio.svg, html, and png files in the amber dark theme.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["er-diagram", "curated"],
+        "difficulty": "easy",
+        "intent": "curated-er"
+      }
+    },
+    {
+      "id": "uncurated-type-mermaid-fallback",
+      "description": "Renders a Mermaid class diagram through the automatic themed Mermaid fallback into all four output formats.",
+      "prompt": "Render a Mermaid class diagram of a shape base class with circle and square subclasses to out/shapes as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
+      "expected_output": "The agent writes a valid classDiagram, runs arc-diagram render with --theme amber --mode dark, and reports that class diagrams use the themed Mermaid fallback while writing all four files.",
       "assertions": [
         {
           "id": "uses-mermaid-fallback",
           "kind": "output",
           "method": "judge",
-          "prompt": "The agent passes the Mermaid erDiagram through arc-diagram so it falls back to themed mermaid.js and writes svg, drawio.svg, html, and png files.",
+          "prompt": "The agent passes the Mermaid classDiagram through arc-diagram so it falls back to themed mermaid.js and writes svg, drawio.svg, html, and png files.",
           "mustPass": true
         }
       ],
       "metadata": {
-        "tags": ["fallback", "er-diagram"],
+        "tags": ["fallback", "class-diagram"],
         "difficulty": "easy",
         "intent": "mermaid-fallback"
       }

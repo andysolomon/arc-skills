@@ -88,12 +88,12 @@ describe("end-to-end rendering pipeline", () => {
   });
 
   it("automatically falls back to themed mermaid.js for diagram types with no curated renderer", async () => {
-    const er = `erDiagram
-      CUSTOMER ||--o{ ORDER : places
-      ORDER ||--|{ LINE : has
+    const classes = `classDiagram
+      Animal <|-- Duck
+      Animal : +int age
     `;
     const out = await Effect.runPromise(
-      renderDiagram(er, { theme: "amber", mode: "dark", title: "Order tables" }),
+      renderDiagram(classes, { theme: "amber", mode: "dark", title: "Animals" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.ok(out.fallbackReason?.includes("no curated renderer yet"));
@@ -557,5 +557,26 @@ describe("end-to-end rendering pipeline", () => {
         ),
       );
     assert.notDeepEqual(Buffer.from(await png(600)), Buffer.from(await png(400)));
+  });
+
+  it("draws an entity relationship diagram curated in every format, with dark colors for --mode auto", async () => {
+    const er = readFileSync(join(rootDir, "examples", "shop-tables.mmd"), "utf8");
+    const out = await Effect.runPromise(renderDiagram(er, { theme: "chalk", mode: "auto" }));
+    assert.equal(out.engine, "curated-er");
+    assert.equal(out.title, "Shop orders");
+    assert.match(out.svg, /data-entity-id="ORDER" data-entity-look="focal"/);
+    assert.match(out.svg, /data-entity-id="ORDER_ITEM" data-entity-look="join"/);
+    assert.match(out.svg, /data-field="customer_id"/);
+    assert.match(out.svg, /data-cardinality="zeroOrMore"/);
+    assert.match(out.svg, /prefers-color-scheme: dark/);
+    assert.match(out.svg, /arc-diagram-mermaid-source/);
+    assert.match(out.drawioSvg ?? "", /ERzeroToMany/);
+    assert.match(out.html ?? "", /data-arc-diagram="er"/);
+    assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+    // Every class painted in the drawing has a dark color of its own.
+    const css = /<style>(@media[^]*?)<\/style>/.exec(out.svg)?.[1] ?? "";
+    const body = out.svg.replace(/<style>[^]*?<\/style>/g, "");
+    const classes = new Set([...body.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(" ")));
+    assert.deepEqual([...classes].filter((c) => !css.includes(`.${c} `) && !css.includes(`.${c},`)), []);
   });
 });

@@ -87,3 +87,19 @@ export const estimateTextWidth = (
   }
   return snap4(Math.ceil(units * fontSize));
 };
+
+/** Breaks text into lines of at most `maxChars`, only at spaces: a long word keeps its line. */
+export const wrapWords = (text: string, maxChars: number): ReadonlyArray<string> => {
+  const lines: Array<string> = [];
+  let current = "";
+  for (const word of text.split(/\s+/).filter((w) => w.length > 0)) {
+    if (current.length === 0) current = word;
+    else if (current.length + 1 + word.length <= maxChars) current = `${current} ${word}`;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current.length > 0) lines.push(current);
+  return lines.length > 0 ? lines : [text];
+};
