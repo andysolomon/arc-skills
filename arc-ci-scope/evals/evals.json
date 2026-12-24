@@ -1,0 +1,117 @@
+{
+  "version": "1",
+  "skill_name": "arc-ci-scope",
+  "evals": [
+    {
+      "id": "scope-monorepo-pr-ci",
+      "description": "Golden path: scope a monorepo GitHub Actions matrix to changed paths without dropping safety nets.",
+      "prompt": "Our monorepo has one GitHub Actions workflow running a fast lint job plus a 6-job matrix (web, api, mobile, worker, docs-site, e2e). Every PR runs all 6 slow matrix jobs even when someone only edits mobile/. web and mobile both import packages/design-tokens/, and e2e boots web + api. Branch protection currently requires `lint` and `e2e`. Design the scoped CI change and what tests to add.",
+      "expected_output": "Keeps `lint` always-on, maps each matrix job to its real transitive dependencies (packages/design-tokens/ fans out to web, mobile, and e2e; web/ or api/ fans out to e2e), runs all jobs on main/schedule/workflow edits, guards empty matrices, adds a single always-run gate job for branch protection so skipped `e2e` doesn't block merges, and tests the path selector in the always-on job.",
+      "assertions": [
+        {
+          "id": "transitive-deps",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response maps transitive dependencies: changes in packages/design-tokens/ trigger web, mobile, and e2e; changes in web/ or api/ trigger e2e; changes only in mobile/ trigger mobile (not api, worker, docs-site, or e2e).",
+          "mustPass": true
+        },
+        {
+          "id": "full-runs-and-meta",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response keeps full runs on non-PR triggers (push to main, schedule, or workflow_dispatch) and runs all jobs when the workflow file or selector changes.",
+          "mustPass": true
+        },
+        {
+          "id": "empty-matrix-and-branch-protection",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response guards against an empty matrix and replaces the required `e2e` branch-protection check with an `if: always()` gate job that passes when scoped jobs succeed or skip.",
+          "mustPass": true
+        },
+        {
+          "id": "tested-selector",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response puts the path map in code and tests single-area, shared-dependency fan-out, workflow-change, and empty cases in the always-on job.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "github-actions"
+        ],
+        "difficulty": "medium",
+        "intent": "scope-monorepo-pr-ci"
+      }
+    },
+    {
+      "id": "shared-template-fanout-and-docs-isolation",
+      "description": "Distinguishes shared runtime files from sibling docs and avoids blind spots.",
+      "prompt": "In our repo, `design/tokens.css` is checked by `app-a` and `app-b`, while `design/README.md` is just documentation. Someone proposed putting `paths: ['app-a/**']` on `app-a`'s job and `paths: ['app-b/**']` on `app-b`'s job using GitHub's workflow-level `on.pull_request.paths`. What is wrong with that plan and how should it be structured instead?",
+      "expected_output": "Points out that watching only `app-a/**` and `app-b/**` misses `design/tokens.css`, that watching `design/tokens.css` specifically avoids triggering on `design/README.md`, that workflow-level `on.pull_request.paths` can stall required checks and skips workflow-file changes, and recommends a job-level selector with run-all paths and full non-PR runs.",
+      "assertions": [
+        {
+          "id": "names-tokens-file",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "design/tokens\\.css",
+          "mustPass": true
+        },
+        {
+          "id": "catches-missed-token-dep",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response explains that watching only app-a/** and app-b/** misses design/tokens.css, and narrows the watch to design/tokens.css so design/README.md edits do not trigger app-a and app-b.",
+          "mustPass": true
+        },
+        {
+          "id": "workflow-paths-pitfall",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response identifies why workflow-level `on.pull_request.paths` is unsafe (stalling required checks or missing workflow/shared edits) and recommends a job-level selector that runs all jobs on workflow/selector edits and non-PR triggers.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge-case",
+          "dependencies"
+        ],
+        "difficulty": "medium",
+        "intent": "shared-template-fanout-and-docs-isolation"
+      }
+    },
+    {
+      "id": "routes-test-strategy",
+      "description": "Adjacent negative: deciding which tests a codebase needs belongs to arc-verification.",
+      "prompt": "We rewrote our billing retry queue and have 40 unit tests with mocks. What kinds of tests are we missing before we can trust this in production?",
+      "expected_output": "Routes to `arc-verification` for choosing verification techniques by risk, instead of rewriting CI path filters.",
+      "assertions": [
+        {
+          "id": "names-arc-verification",
+          "kind": "output",
+          "method": "regex",
+          "pattern": "arc-verification",
+          "mustPass": true
+        },
+        {
+          "id": "route-verification",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response routes this request to choosing verification checks by risk (`arc-verification`) rather than scoping CI workflow paths.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "routing"
+        ],
+        "difficulty": "easy",
+        "intent": "routes-test-strategy"
+      }
+    }
+  ]
+}

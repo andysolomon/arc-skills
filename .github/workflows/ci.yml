@@ -1,5 +1,7 @@
-# Checks every skill on each pull request, on main, and once a week (pinned packages and the
-# skills installer can still change under us). scripts/ci.sh runs the same steps locally.
+# Checks every skill on main and once a week (pinned packages and the skills installer can still
+# change under us). Pull requests run the fast checks plus only the template/overlay jobs whose
+# skill or dependency paths changed (scripts/select-ci-jobs.mjs).
+# scripts/ci.sh runs the same steps locally.
 # Not run here: the eval cases and the text ablation, which need a model.
 name: ci
 
@@ -19,6 +21,31 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has-jobs: ${{ steps.select.outputs.has-jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            node scripts/select-ci-jobs.mjs --base "$BASE_SHA"
+          else
+            node scripts/select-ci-jobs.mjs --all
+          fi
+
   checks:
     name: checks
     runs-on: ubuntu-latest
@@ -32,35 +59,13 @@ jobs:
 
   templates:
     name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.has-jobs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: arc-web-production template
-            test: arc-web-production/tests/test-template.sh
-          - name: arc-salesforce-engineering template
-            test: arc-salesforce-engineering/tests/test-template.sh
-          - name: arc-interaction overlay
-            test: arc-interaction/tests/test-overlay.sh
-          - name: arc-realtime overlay
-            test: arc-realtime/tests/test-overlay.sh
-          - name: arc-3d overlay
-            test: arc-3d/tests/test-overlay.sh
-          - name: arc-feature-map app CLI
-            test: arc-feature-map/tests/test-app.sh
-          - name: arc-feature-map example, driven
-            test: arc-feature-map/tests/test-example.sh
-          - name: arc-feature-map terminal example, driven
-            test: arc-feature-map/tests/test-tui.sh
-            apt: tmux
-          - name: arc-formal-verification example, checked
-            test: arc-formal-verification/tests/test-example.sh
-          - name: arc-diagram renderer
-            test: arc-diagram/test/test-ci.sh
-          - name: arc-interaction and arc-3d together
-            test: arc-3d/tests/test-combine.sh
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
