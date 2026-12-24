@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html";
-import { actorTreatment, rgba, terminalTreatment, type ActorRole, type ResolvedTheme } from "../../themes.ts";
+import { actorTreatment, rgba, sideTreatment, terminalTreatment, type ActorRole, type ResolvedTheme } from "../../themes.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import {
   ARROWHEAD,
@@ -44,16 +44,22 @@ const ALL_ROLES: ReadonlyArray<ActorRole> = [
   "security",
 ];
 
-/** How a node is painted: its role, or the start/end tint for an unassigned terminal shape. */
-type NodeLook = ActorRole | "terminal";
-const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal"];
+/**
+ * How a node is painted: its role, or with none of its own, the start/end tint for a terminal
+ * shape or an outcome, or the dashes of a side state.
+ */
+type NodeLook = ActorRole | "terminal" | "side";
+const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal", "side"];
 const TERMINAL_SHAPES: ReadonlySet<FlowShape> = new Set(["stadium", "circle", "doublecircle"]);
 
 export const lookOf = (node: FlowNode): NodeLook =>
-  node.role === "backend" && TERMINAL_SHAPES.has(node.shape) ? "terminal" : node.role;
+  node.role !== "backend" ? node.role
+  : node.stage === "side" ? "side"
+  : node.stage === "outcome" || TERMINAL_SHAPES.has(node.shape) ? "terminal"
+  : "backend";
 
 export const treatmentFor = (theme: ResolvedTheme, look: NodeLook) =>
-  look === "terminal" ? terminalTreatment(theme) : actorTreatment(theme, look);
+  look === "terminal" ? terminalTreatment(theme) : look === "side" ? sideTreatment(theme) : actorTreatment(theme, look);
 
 type Tone = "muted" | "ink" | "accent";
 const TONES: ReadonlyArray<Tone> = ["muted", "ink", "accent"];
@@ -153,7 +159,7 @@ export const buildStateDarkCss = (darkTheme: ResolvedTheme): string => {
 // ---------------------------------------------------------------- markers
 
 const markerId = (head: Exclude<FlowHead, "none">, tone: Tone, atStart: boolean): string =>
-  `arc-fc-${head}-${tone}${atStart && head === "arrow" ? "-start" : ""}`;
+  `arc-fc-${head}-${tone}${atStart ? "-start" : ""}`;
 
 /** Arrow, circle and cross ends in each tone, sized in canvas units so thick edges keep them. */
 const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
@@ -170,30 +176,33 @@ const renderMarkers = <M>(h: Html.H<M>, theme: ResolvedTheme) =>
       h.marker
         .attrs({ ...base, id: markerId("arrow", tone, true), ...size, refX: "0", refY })
         .children(h.polygon.attrs({ class: `arc-marker-fill-${tone}`, points: `${length} 0, 0 ${width / 2}, ${length} ${width}`, fill: c })),
-      h.marker
-        .attrs({ ...base, id: markerId("circle", tone, false), markerWidth: "10", markerHeight: "10", refX: "9", refY: "5" })
-        .children(
-          h.circle.attrs({
-            class: `arc-marker-hollow arc-marker-stroke-${tone}`,
-            cx: "5",
-            cy: "5",
-            r: "3.6",
-            fill: theme.tokens.paper,
-            stroke: c,
-            "stroke-width": "1.4",
-          }),
-        ),
-      h.marker
-        .attrs({ ...base, id: markerId("cross", tone, false), markerWidth: "10", markerHeight: "10", refX: "5", refY: "5" })
-        .children(
-          h.path.attrs({
-            class: `arc-marker-stroke-${tone}`,
-            d: "M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5",
-            fill: "none",
-            stroke: c,
-            "stroke-width": "1.4",
-          }),
-        ),
+      // A circle or cross sits wholly outside its node at either end of a line.
+      ...[false, true].flatMap((atStart) => [
+        h.marker
+          .attrs({ ...base, id: markerId("circle", tone, atStart), markerWidth: "10", markerHeight: "10", refX: atStart ? "1" : "9", refY: "5" })
+          .children(
+            h.circle.attrs({
+              class: `arc-marker-hollow arc-marker-stroke-${tone}`,
+              cx: "5",
+              cy: "5",
+              r: "3.6",
+              fill: theme.tokens.paper,
+              stroke: c,
+              "stroke-width": "1.4",
+            }),
+          ),
+        h.marker
+          .attrs({ ...base, id: markerId("cross", tone, atStart), markerWidth: "10", markerHeight: "10", refX: atStart ? "0" : "10", refY: "5" })
+          .children(
+            h.path.attrs({
+              class: `arc-marker-stroke-${tone}`,
+              d: "M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5",
+              fill: "none",
+              stroke: c,
+              "stroke-width": "1.4",
+            }),
+          ),
+      ]),
     ];
   });
 
@@ -584,8 +593,8 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
   const swatch = (cls: string, fill: string, stroke: string) =>
     h.rect.attrs({ class: cls, x: String(item.x + 8), y: String(item.y - 6), width: "18", height: "12", rx: "2", fill, stroke, "stroke-width": "1" });
   // A shape item's glyph is the shape itself, small, painted as that kind of node is.
-  const glyph = (shape: FlowShape) => {
-    const node: FlowNode = { id: "", label: "", shape, role: shape === "cylinder" ? "store" : "backend" };
+  const glyph = (shape: FlowShape, stage?: FlowNode["stage"]) => {
+    const node: FlowNode = { id: "", label: "", shape, role: shape === "cylinder" ? "store" : "backend", stage };
     const x = item.x + 6;
     const y = item.y - 7;
     const g: PositionedFlowNode = {
@@ -604,13 +613,18 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
     const look = lookOf(node);
     const tr = treatmentFor(theme, look);
     return [
-      ...shapeElements(h, g, `arc-node-box-${look}`, { fill: tr.fill, stroke: tr.stroke, "stroke-width": "1" }),
+      ...shapeElements(h, g, `arc-node-box-${look}`, {
+        fill: tr.fill,
+        stroke: tr.stroke,
+        "stroke-width": "1",
+        ...(tr.strokeDasharray !== undefined ? { "stroke-dasharray": "3,2" } : {}),
+      }),
       ...shapeDetails(h, g, `arc-node-line-${look}`, tr.stroke),
     ];
   };
   switch (item.kind) {
     case "shape":
-      return h.g(...glyph(item.shape!), label);
+      return h.g(...glyph(item.shape!, item.stage), label);
     case "focal-node":
       return h.g(swatch("arc-legend-focal-swatch", t.accentTint, t.accent), label);
     case "store":

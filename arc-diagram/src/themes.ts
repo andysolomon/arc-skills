@@ -22,7 +22,8 @@ export type ColorMode = typeof ColorModeSchema.Type;
 export const ModeOptionSchema = Schema.Literals(["light", "dark", "auto", "both"]);
 export type ModeOption = typeof ModeOptionSchema.Type;
 
-export const FontSourceSchema = Schema.Literals(["system", "web"]);
+/** Where the fonts come from: inside the file, the reader's own machine, or Google Fonts (HTML only). */
+export const FontSourceSchema = Schema.Literals(["embed", "system", "web"]);
 export type FontSource = typeof FontSourceSchema.Type;
 
 export const ActorRoleSchema = Schema.Literals([
@@ -69,6 +70,8 @@ export interface FontStacks {
   readonly serif: string;
   readonly mono: string;
   readonly webStylesheetUrl: string | undefined;
+  /** Whether SVG and HTML files carry the bundled fonts. */
+  readonly embedded: boolean;
 }
 
 export interface NodeTreatment {
@@ -96,6 +99,7 @@ export const resolveFonts = (fontSource: FontSource): FontStacks => ({
   serif: "'Newsreader', ui-serif, Georgia, 'Liberation Serif', 'Times New Roman', serif",
   mono: "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace",
   webStylesheetUrl: fontSource === "web" ? GOOGLE_FONTS_URL : undefined,
+  embedded: fontSource === "embed",
 });
 
 export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
@@ -311,7 +315,7 @@ export const THEME_NAMES: ReadonlyArray<ThemeName> = Object.keys(THEMES) as Read
 export const resolveTheme = (
   themeName: string,
   mode?: ColorMode,
-  fontSource: FontSource = "system",
+  fontSource: FontSource = "embed",
 ): Effect.Effect<ResolvedTheme, ThemeNotFoundError> => {
   const found = (THEMES as Readonly<Record<string, ThemeDefinition | undefined>>)[themeName];
   if (found === undefined) {
@@ -346,6 +350,18 @@ export const terminalTreatment = (theme: ResolvedTheme): NodeTreatment => {
     fill: rgba(t.mutedRgb, TERMINAL_TINT),
     stroke: t.muted,
     strokeDasharray: undefined,
+    tagStroke: rgba(t.mutedRgb, 0.4),
+    tagFill: t.soft,
+  };
+};
+
+/** A state in a band that the flow comes back from, set apart from the main row by its dashes. */
+export const sideTreatment = (theme: ResolvedTheme): NodeTreatment => {
+  const t = theme.tokens;
+  return {
+    fill: t.paper,
+    stroke: t.muted,
+    strokeDasharray: "4,3",
     tagStroke: rgba(t.mutedRgb, 0.4),
     tagFill: t.soft,
   };

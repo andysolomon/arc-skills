@@ -74,9 +74,9 @@ const renderCmd = Command.make(
         "Color mode: light, dark, auto (system prefers-color-scheme in SVG/HTML), or both (-light and -dark files)",
       ),
     ),
-    fonts: Flag.Literals("fonts", ["system", "web"] as const).pipe(
-      Flag.withDefault("system" as FontSource),
-      Flag.withDescription("Font loading mode: system (offline) or web (Google Fonts link)"),
+    fonts: Flag.Literals("fonts", ["embed", "system", "web"] as const).pipe(
+      Flag.withDefault("embed" as FontSource),
+      Flag.withDescription("Fonts in SVG and HTML: embed (inside the file), system (the reader's own), or web (Google Fonts link, HTML only)"),
     ),
     formats: Flag.String("formats").pipe(
       Flag.withAlias("f"),

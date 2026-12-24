@@ -28,7 +28,7 @@ Write every diagram in valid Mermaid syntax. Render it through the Effect TS and
 
    - `--dots` adds a 22 by 22 dot pattern to the paper background.
    - `--framed` wraps the SVG inside a bordered container in the HTML output.
-   - `--fonts web` adds a Google Fonts stylesheet link to the HTML output instead of offline system fonts.
+   - `--fonts system` leaves the fonts out of the SVG and HTML files, which are then about 45 KB smaller.
    - `--no-legend` omits the bottom legend strip.
    - `--engine mermaid` skips the curated renderer and renders through `mermaid.js`.
    - `--engine curated` draws a flowchart or state diagram that sets its own styles without them, instead of falling back.

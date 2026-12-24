@@ -762,6 +762,16 @@ describe("flowchart layout regressions", () => {
     }
   });
 
+  it("keeps steps an even distance apart, whether or not the line between them has a label", async () => {
+    const l = await layoutOf(SKILL_FLOW.join("\n"));
+    const { edge } = finder(l);
+    const lengths = ([["Start", "Manual"], ["Manual", "Q1"], ["Q1", "Q2"], ["Q2", "Skill"]] as const).map(([from, to]) => {
+      const [a, b] = edge(from, to).points;
+      return Math.round(b!.y - a!.y);
+    });
+    assert.deepEqual(lengths, [40, 40, 40, 40]);
+  });
+
   it("sends a side exit that leads on out of a side vertex, where ELK places its target", async () => {
     const l = await layoutOf([...SKILL_FLOW, "  OneOff --> Archive[Archive it]"].join("\n"));
     const { edge, node } = finder(l);

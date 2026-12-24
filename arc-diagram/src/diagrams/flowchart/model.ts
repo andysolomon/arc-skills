@@ -57,6 +57,11 @@ export interface FlowNode {
   /** URL from a Mermaid `click` statement. */
   readonly link?: string | undefined;
   readonly tooltip?: string | undefined;
+  /**
+   * What a state in a band is to the main row: a `side` state leads back out of its band, and
+   * the flow never leaves the band again from an `outcome`.
+   */
+  readonly stage?: "side" | "outcome" | undefined;
 }
 
 export interface FlowEdge {

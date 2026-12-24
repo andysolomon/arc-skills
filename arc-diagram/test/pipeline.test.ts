@@ -174,6 +174,64 @@ describe("end-to-end rendering pipeline", () => {
     assert.deepEqual(["NeedsInfo", "Escalated", "Closed", "Resolved"].map((id) => cells.get(`n-${id}`)!.parent), ["b-0", "b-0", "b-1", "1"]);
   });
 
+  it("tells the side states of a band from its outcomes, unless a state has a look of its own", async () => {
+    const source = `stateDiagram-v2
+      direction LR
+      %% @arc focal-node: Lost
+      %% @arc node Held role=external
+      %% @arc band above "Waiting": Retry, Held
+      %% @arc band below "Closed": Failed, Archived, Lost
+      [*] --> Sending
+      Sending --> Sent
+      Sending --> Retry : error
+      Retry --> Sending : again
+      Sending --> Held : pause
+      Held --> Sending : resume
+      Sending --> Failed : give up
+      Failed --> Archived
+      Archived --> [*]
+      Sending --> Lost : no reply`;
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg", "drawio.svg"] }));
+    assert.equal(out.engine, "curated-state");
+    assert.match(out.svg, /data-band/);
+    const look = (id: string) => /arc-node-box-(\w+)/.exec(out.svg.slice(out.svg.indexOf(`data-node-id="${id}"`)))![1];
+    assert.deepEqual(
+      ["Sending", "Sent", "Retry", "Held", "Failed", "Archived", "Lost"].map((id) => [id, look(id)]),
+      [["Sending", "backend"], ["Sent", "backend"], ["Retry", "side"], ["Held", "external"], ["Failed", "terminal"], ["Archived", "terminal"], ["Lost", "focal"]],
+    );
+    const legend = [...out.svg.matchAll(/class="arc-legend-label"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    assert.deepEqual(legend.filter((l) => l === "Side state" || l === "Outcome"), ["Side state", "Outcome"]);
+    assert.match(out.drawioSvg!, /dashPattern=4 3/);
+  });
+
+  it("carries its fonts in SVG and HTML files, unless asked for the reader's own", async () => {
+    const source = "flowchart LR\n  A[One<br/>first] --> B[Two]";
+    const faces = (text: string) => [...text.matchAll(/@font-face \{ font-family: "([^"]+)"; font-weight: (\d+); src: url\(data:font\/woff2;base64,d09GMg/g)].map((m) => `${m[1]} ${m[2]}`);
+    const own = await Effect.runPromise(renderDiagram(source));
+    const diagram = ["Geist 400", "Geist 600", "Geist Mono 400"];
+    assert.deepEqual(faces(own.svg), diagram);
+    assert.deepEqual(faces(own.drawioSvg!), diagram);
+    assert.deepEqual(faces(own.html!), [...diagram, "Newsreader 400"]);
+    assert.match(own.svg, /^<svg[^>]*><title[^>]*>/);
+    const fallback = await Effect.runPromise(renderDiagram("pie\n  \"A\" : 1", { formats: ["svg", "html"] }));
+    assert.equal(fallback.engine, "mermaid-fallback");
+    assert.ok(faces(fallback.svg).includes("Geist 400") && faces(fallback.html!).includes("Geist 400"));
+    for (const fonts of ["system", "web"] as const) {
+      const out = await Effect.runPromise(renderDiagram(source, { fonts, formats: ["svg", "html"] }));
+      assert.doesNotMatch(out.svg + out.html!, /@font-face/);
+    }
+  });
+
+  it("draws a circle or cross wholly outside the node, at both ends of a line", async () => {
+    const out = await Effect.runPromise(renderDiagram("flowchart LR\n  A o--o B\n  B x--x C", { formats: ["svg"] }));
+    const markerAt = (end: string) => [...out.svg.matchAll(new RegExp(`marker-${end}="url\\(#([^)]+)\\)"`, "g"))].map((m) => m[1]!);
+    const refX = (id: string) => Number(new RegExp(`<marker[^>]*id="${id}"[^>]*refX="([\\d.]+)"|<marker[^>]*refX="([\\d.]+)"[^>]*id="${id}"`).exec(out.svg)!.slice(1).find((v) => v !== undefined));
+    assert.equal(markerAt("start").length, 2);
+    // The glyphs run from 1.4 to 8.6 in a marker 10 long, and the line's end sits at refX.
+    for (const id of markerAt("start")) assert.ok(refX(id) <= 1.4, `${id} is behind the node`);
+    for (const id of markerAt("end")) assert.ok(refX(id) >= 8.6, `${id} is behind the node`);
+  });
+
   it("draws a state diagram without its bands when they leave a label no room, and says so", async () => {
     const source = `stateDiagram-v2
       direction LR
@@ -491,8 +549,7 @@ describe("end-to-end rendering pipeline", () => {
     assert.match(node("C"), /arc-node-box-focal/);
   });
 
-  // resvg drops font-weight when it finds none of the families. A bare Linux box may lack them.
-  it("draws weight-600 names heavier than regular text in the PNG", { skip: process.platform === "linux" }, async () => {
+  it("draws weight-600 names heavier than regular text in the PNG", async () => {
     const png = (weight: number) =>
       Effect.runPromise(
         renderSvgToPng(

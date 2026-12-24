@@ -8,6 +8,7 @@ import {
   ThemeNotFoundError,
 } from "./errors.ts";
 import { buildFallbackMxFile, embedDrawioContent } from "./export/drawio.ts";
+import { embedSvgFonts } from "./export/fonts.ts";
 import { renderDiagramHtml } from "./export/html.ts";
 import { renderSvgToPng } from "./export/png.ts";
 import { enrichSvgAccessibilityAndSource } from "./export/svg.ts";
@@ -85,7 +86,7 @@ export const renderDiagram = (
     const annMode: SingleRenderMode | undefined =
       ann.mode === "both" ? undefined : ann.mode;
     const requestedMode: SingleRenderMode | undefined = options.mode ?? annMode;
-    const fonts = options.fonts ?? "system";
+    const fonts = options.fonts ?? "embed";
 
     const isAuto = requestedMode === "auto";
     const theme = yield* resolveTheme(themeName, isAuto ? "light" : requestedMode, fonts);
@@ -196,12 +197,14 @@ export const renderDiagram = (
       }
     }
 
-    const drawioSvg = formats.has("drawio.svg")
-      ? yield* embedDrawioContent(svg, mxFileXml)
-      : undefined;
-
+    // The rasterizer reads the bundled font files itself, so it gets the SVG without them.
     const png = formats.has("png")
       ? yield* renderSvgToPng(svg, { scale: options.pngScale })
+      : undefined;
+    if (theme.fonts.embedded) svg = embedSvgFonts(svg);
+
+    const drawioSvg = formats.has("drawio.svg")
+      ? yield* embedDrawioContent(svg, mxFileXml)
       : undefined;
 
     return {
