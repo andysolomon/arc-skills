@@ -6,10 +6,10 @@
 
 - Entities left to right, or right to left with `direction RL`. `TB` is drawn as `LR`.
 - A wide diagram in rows that run to and fro.
-- A crowd around one entity in columns.
+- A crowd around one entity in columns, or on both sides.
 - Fields with their type, keys and comment.
 - All cardinalities as crow's feet, and a non-identifying (`..`) line dashed.
-- Aliases (`p["Person"]`), an entity's relationship to itself, `accTitle:` and `accDescr:`.
+- Aliases (`p["Person"]`), a relationship to itself, `accTitle:` and `accDescr:`.
 - A join table dashed, tagged `JOIN`: two or more foreign keys, and no `PK` but those.
 
 ## Which field a line meets

@@ -3,6 +3,7 @@ import { snap4 } from "../shared/text.ts";
 import type { Drawing } from "./fold.ts";
 import type { PlannedEdge } from "./layout.ts";
 import type { ErRelationship } from "./model.ts";
+import { straightened } from "./untangle.ts";
 
 /** Entities whose only relationship is to one hub, all of them ending there in the same way. */
 export interface Cluster {
@@ -47,21 +48,52 @@ const LABEL_TAIL = 24;
 const MIN_LEAD = 60;
 const LABEL_OVER_LINE = 2;
 
-/** The clusters of a model, in source order. */
-export const clustersOf = (planned: ReadonlyArray<PlannedEdge>): ReadonlyArray<Cluster> => {
+/** The lines that are the only one of an entity, each with the end where that entity is. */
+const onlyLines = (planned: ReadonlyArray<PlannedEdge>): ReadonlyArray<{ readonly e: PlannedEdge; readonly card: PlannedEdge["tail"] }> => {
   const lines = new Map<string, number>();
   for (const { r } of planned) for (const { entity } of [r.from, r.to]) lines.set(entity, (lines.get(entity) ?? 0) + 1);
+  // Twice one entity counts as two lines, so a line to itself is never the only one.
+  return planned.flatMap((e) => [e.head, e.tail].filter((p) => lines.get(p.entity) === 1).slice(0, 1).map((card) => ({ e, card })));
+};
+
+/** The clusters of a model, in source order. */
+export const clustersOf = (planned: ReadonlyArray<PlannedEdge>): ReadonlyArray<Cluster> => {
   const found = new Map<string, Cluster>();
-  for (const { r, tail, head } of planned) {
-    // Twice one entity counts as two lines, so a line to itself never makes it a member.
-    const card = [head, tail].find((p) => lines.get(p.entity) === 1);
-    if (card === undefined) continue;
+  for (const { e: { r, tail, head }, card } of onlyLines(planned)) {
     const port = card === head ? tail : head;
     const which = r.from.entity === port.entity ? "from" : "to";
     const id = ["cluster", port.entity, port.side, port.field ?? "head", r[which].cardinality].join("|");
     found.set(id, { id, hub: port.entity, hubOn: card.side === "WEST" ? "left" : "right", members: [...(found.get(id)?.members ?? []), r] });
   }
   return [...found.values()].filter((c) => c.members.length >= MIN_MEMBERS);
+};
+
+/**
+ * The lines to turn round so that a crowd around a hub is on both its sides. These are the lines
+ * of entities that lead nowhere else and are in no cluster, such as the tables a fact table has a
+ * key to. In source order, each goes to the side with less on it. `heightOf` is that of a card.
+ */
+export const turnedOf = (planned: ReadonlyArray<PlannedEdge>, clusters: ReadonlyArray<Cluster>, heightOf: (entity: string) => number): ReadonlySet<number> => {
+  const hanging = new Set(clusters.flatMap((c) => c.members));
+  const free = onlyLines(planned).filter(({ e }) => !hanging.has(e.r));
+  const hubOf = ({ e, card }: (typeof free)[number]): string => (card === e.head ? e.tail : e.head).entity;
+  const turned = new Set<number>();
+  for (const hub of new Set(free.map(hubOf))) {
+    const crowd = free.filter((f) => hubOf(f) === hub);
+    if (crowd.length < MIN_MEMBERS) continue;
+    const among = new Set(crowd.map(({ e }) => e));
+    // What is ahead of the hub, and what is behind it, whichever way the crowd goes.
+    const settled = (ahead: boolean): number =>
+      planned.filter((e) => !among.has(e) && (ahead ? e.tail : e.head).entity === hub && e.tail.entity !== e.head.entity).reduce((sum, e) => sum + heightOf((ahead ? e.head : e.tail).entity), 0);
+    const sides = { ahead: settled(true), behind: settled(false) };
+    for (const { e, card } of crowd) {
+      const own = card === e.head ? "ahead" : "behind";
+      const side = sides.ahead === sides.behind ? own : sides.ahead < sides.behind ? "ahead" : "behind";
+      sides[side] += heightOf(card.entity);
+      if (side !== own) turned.add(e.r.index);
+    }
+  }
+  return turned;
 };
 
 /** The columns, filled one after the other, when none may be taller than `most`. */
@@ -124,17 +156,6 @@ const gridOf = (members: ReadonlyArray<Hanging>, most: number, hubOn: "left" | "
     labels: new Map([...labels].map(([index, l]) => [index, flip(l)])),
   };
 };
-
-const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
-
-/** Leaves out the points where a route doesn't turn. */
-const straightened = (points: ReadonlyArray<Point>): ReadonlyArray<Point> =>
-  points.reduce<ReadonlyArray<Point>>((done, p) => {
-    const [before, last] = [done.at(-2), done.at(-1)];
-    if (last !== undefined && near(last.x, p.x) && near(last.y, p.y)) return done;
-    const straight = before !== undefined && last !== undefined && ((near(before.x, last.x) && near(last.x, p.x)) || (near(before.y, last.y) && near(last.y, p.y)));
-    return [...(straight ? done.slice(0, -1) : done), p];
-  }, []);
 
 /** A cluster that is drawn as one box, and the grid that goes in it. */
 export interface Boxed {
