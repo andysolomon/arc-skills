@@ -44,6 +44,57 @@ describe("layoutErDiagram", () => {
     assert.ok(at(l, "B").x > at(l, "A").x + at(l, "A").width);
   });
 
+  /** A long line of entities, each with a key to the one before it. */
+  const chain = (count: number, more = ""): string =>
+    `${Array.from({ length: count }, (_, i) => `E${i} {\n int id PK\n int e${i - 1}_id FK\n }`).join("\n")}\n${Array.from({ length: count - 1 }, (_, i) => `E${i} ||--o{ E${i + 1} : has`).join("\n")}\n${more}`;
+  /** The entities of each row, from left to right. Those of one row overlap in height, and rows don't. */
+  const rowsOf = (l: ErLayout): ReadonlyArray<ReadonlyArray<string>> => {
+    const rows: Array<Array<PositionedEntity>> = [];
+    let bottom = -Infinity;
+    for (const e of [...l.entities].sort((a, b) => a.y - b.y)) {
+      if (e.y > bottom) rows.push([]);
+      rows.at(-1)!.push(e);
+      bottom = Math.max(bottom, e.y + e.height);
+    }
+    return rows.map((es) => es.sort((a, b) => a.x - b.x).map((e) => e.entity.id));
+  };
+
+  it("folds a wide diagram into rows that run to and fro", async () => {
+    const l = await layoutOf(chain(8));
+    assert.deepEqual(rowsOf(l), [["E0", "E1", "E2", "E3"], ["E7", "E6", "E5", "E4"]]);
+    // The line between the rows turns the corner past both of them.
+    const between = l.relationships[3]!;
+    assert.equal(between.points.length, 4);
+    assert.ok(between.points[1]!.x > at(l, "E3").x + at(l, "E3").width);
+    assert.deepEqual([between.start.toward, between.end.toward], [1, 1]);
+  });
+
+  it("starts the first row at the right when the diagram runs from there", async () => {
+    const l = await layoutOf(`direction RL\n${chain(8)}`);
+    assert.deepEqual(rowsOf(l), [["E3", "E2", "E1", "E0"], ["E4", "E5", "E6", "E7"]]);
+  });
+
+  it("leaves a diagram that is easy to read in one row", async () => {
+    assert.equal(rowsOf(await layoutOf(chain(4))).length, 1);
+  });
+
+  it("keeps thirty entities within the width of a page", async () => {
+    const l = await layoutOf(chain(30));
+    assert.ok(l.width <= 1700, `${l.width} wide`);
+    assert.equal(rowsOf(l).length, 6);
+  });
+
+  it("gives a line that passes through a row room of its own", async () => {
+    const l = await layoutOf(chain(12, "E0 ||--|| E11 : closes"));
+    const closing = l.relationships.at(-1)!;
+    for (const e of l.entities)
+      for (const [i, b] of closing.points.slice(1).entries()) {
+        const a = closing.points[i]!;
+        const apart = Math.max(a.x, b.x) <= e.x || Math.min(a.x, b.x) >= e.x + e.width || Math.max(a.y, b.y) <= e.y || Math.min(a.y, b.y) >= e.y + e.height;
+        assert.ok(apart, `it runs through ${e.entity.id}`);
+      }
+  });
+
   it("draws the trunk and mark of a shared key once", async () => {
     const l = await layoutOf(["B", "C", "D"].map((e) => `A ||--o{ ${e} : has\n ${e} {\n int a_id FK\n }`).join("\n") + "\n A {\n int id PK\n }");
     const lines = drawnLines(l.relationships);

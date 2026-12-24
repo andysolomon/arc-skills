@@ -1,12 +1,13 @@
 # Entity relationship diagram specification
 
-`erDiagram` sources are drawn curated: a card per entity, a row per field, and lines that meet the foreign key.
+`erDiagram` sources are drawn curated: a card per entity, and lines that meet the foreign key.
 
 ## What is drawn
 
-- Up to 30 entities, left to right, or right to left with `direction RL`. Lines meet a row from its side, so `TB` is drawn as `LR`.
-- Every field with its type, keys and comment.
-- All four cardinalities as crow's feet, and a non-identifying (`..`) relationship dashed.
+- Up to 30 entities, left to right, or right to left with `direction RL`. `TB` is drawn as `LR`.
+- A diagram too wide to read, folded into rows that run to and fro.
+- Fields with their type, keys and comment.
+- All cardinalities as crow's feet, and a non-identifying (`..`) line dashed.
 - Aliases (`p["Person"]`), an entity's relationship to itself, `accTitle:` and `accDescr:`.
 - A join table dashed, tagged `JOIN`: two or more foreign keys, and no `PK` but those.
 
