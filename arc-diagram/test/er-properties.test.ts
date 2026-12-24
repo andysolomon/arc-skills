@@ -28,7 +28,7 @@ import {
   type PositionedRelationship,
 } from "../src/diagrams/er/layout.ts";
 import { drawnLines } from "../src/diagrams/er/lines.ts";
-import type { ErModel } from "../src/diagrams/er/model.ts";
+import { MAX_CURATED_ENTITIES, type ErModel } from "../src/diagrams/er/model.ts";
 import { normalizeErModel } from "../src/diagrams/er/normalize.ts";
 import type { Point, Rect } from "../src/diagrams/flowchart/layout.ts";
 import { roundedPath } from "../src/diagrams/flowchart/view.ts";
@@ -44,7 +44,13 @@ const params = { numRuns: RUNS, seed: SEED, includeErrorInReport: true };
 
 // ---------------------------------------------------------------- generators
 
-const NAMES = ["CUSTOMER", "order", "LineItem", "PRODUCT", "address", "Payment", "TAG", "Role", "users", "AUDIT-LOG"] as const;
+const NAMES = [
+  ...["CUSTOMER", "order", "LineItem", "PRODUCT", "address", "Payment", "TAG", "Role", "users", "AUDIT-LOG"],
+  ...["Invoice", "SHIPMENT", "refund", "Coupon", "cart", "REVIEW", "Supplier", "warehouse", "STOCK", "Category"],
+  ...["team", "PROJECT", "Issue", "comment", "SPRINT", "Label", "session", "DEVICE", "Webhook", "plan"],
+];
+/** Up to this many entities, most diagrams fit in one row. */
+const FEW = 10;
 
 const word = fc.oneof(
   { weight: 6, arbitrary: fc.constantFrom("places", "belongs to", "has", "ships", "uses") },
@@ -69,7 +75,10 @@ interface Diagram {
   readonly focal: ReadonlyArray<number>;
 }
 
-const diagram: fc.Arbitrary<Diagram> = fc.integer({ min: 1, max: NAMES.length }).chain((count) => {
+/** One in six is large, up to the most that is drawn: those are the ones that get folded into rows. */
+const size = fc.oneof({ weight: 5, arbitrary: fc.integer({ min: 1, max: FEW }) }, { weight: 1, arbitrary: fc.integer({ min: FEW + 1, max: MAX_CURATED_ENTITIES }) });
+
+const diagram: fc.Arbitrary<Diagram> = size.chain((count) => {
   const index = fc.integer({ min: 0, max: count - 1 });
   const field = fc.record({
     of: fc.oneof(fc.constant(-1), index),
@@ -99,7 +108,7 @@ const diagram: fc.Arbitrary<Diagram> = fc.integer({ min: 1, max: NAMES.length })
         line: fc.constantFrom("--", "--", ".."),
         label: fc.oneof({ weight: 4, arbitrary: text(3) }, { weight: 1, arbitrary: fc.constant("") }),
       }),
-      { maxLength: 14 },
+      count > FEW ? { minLength: count >> 1, maxLength: count + 12 } : { maxLength: 14 },
     ),
     focal: fc.array(index, { maxLength: 3 }),
   });
