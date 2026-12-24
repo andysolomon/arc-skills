@@ -5,7 +5,8 @@ import { edgeLabelSize, edgeLabelText, routeOf, type Point, type PositionedEdgeL
 import { elk } from "../shared/elk.ts";
 import { boldTextWidth, estimateTextWidth, round4, snap4, wrapWords } from "../shared/text.ts";
 import { foldRows, sizeOnPage, WORTH_FOLDING, type Drawing } from "./fold.ts";
-import { boxed, clustersOf, opened, type Cluster } from "./hub.ts";
+import { untangled } from "./untangle.ts";
+import { boxed, clustersOf, opened, turnedOf, type Cluster } from "./hub.ts";
 import type { Cardinality, ErEntity, ErField, ErModel, ErRelationship } from "./model.ts";
 
 /** A field as drawn: its key marks, name and type on one line, and its comment under them. */
@@ -135,10 +136,10 @@ export interface PlannedEdge {
 }
 
 /**
- * Turns relationships round where needed so that none lead back, in source order. Those of a
- * cluster share one port at their hub, even at its header.
+ * Turns relationships round where needed so that none lead back, in source order, and then
+ * those that are `turned`. Those of a cluster share one port at their hub, even at its header.
  */
-const planEdges = (model: ErModel, clusters: ReadonlyArray<Cluster>): ReadonlyArray<PlannedEdge> => {
+const planEdges = (model: ErModel, clusters: ReadonlyArray<Cluster>, turned: ReadonlySet<number>): ReadonlyArray<PlannedEdge> => {
   const [ahead, behind]: readonly [Side, Side] = model.direction === "RL" ? ["WEST", "EAST"] : ["EAST", "WEST"];
   const next = new Map<string, Set<string>>();
   const leadsTo = (from: string, to: string): boolean => {
@@ -156,7 +157,7 @@ const planEdges = (model: ErModel, clusters: ReadonlyArray<Cluster>): ReadonlyAr
     model.relationships.map((r): [number, boolean] => {
       const [a, b] = [r.from.entity, r.to.entity];
       if (a === b) return [r.index, false];
-      const flip = leadsTo(b, a);
+      const flip = leadsTo(b, a) !== turned.has(r.index);
       const [tail, head] = flip ? [b, a] : [a, b];
       next.set(tail, (next.get(tail) ?? new Set()).add(head));
       return [r.index, flip];
@@ -286,35 +287,61 @@ const extentOf = ({ boxes, routes, labels }: Drawn): Rect => {
  * Lays out a curated entity relationship diagram with ELK's layered algorithm: entities in
  * columns, orthogonal lines between them, each meeting the field that holds the key at the side
  * of its row. Labels sit over their line, in room ELK keeps for them. Entities with no
- * relationship go under the rest. A wide diagram is folded into rows, and a tall one has the
- * entities that hang from a single other one put in several columns.
+ * relationship go under the rest. A wide diagram is folded into rows. A tall one has the
+ * entities that lead only to one other put in several columns, or on both its sides.
  */
 export const layoutErDiagram = (
   model: ErModel,
   options: ErLayoutOptions = {},
 ): Effect.Effect<ErLayout, CuratedRenderUnsupportedError> =>
   Effect.gen(function* () {
-    let best = yield* arranged(model, [], 0);
+    const none: ReadonlySet<number> = new Set();
+    let best = yield* arranged(model, [], 0, none);
     const extent = extentOf(best.drawn);
     if (extent.height > TOO_TALL) {
       const clusters = clustersOf(best.planned);
+      const turned = turnedOf(best.planned, clusters, (id) => best.sized.get(id)!.height + NODE_GAP);
       let toBeat = WORTH_FOLDING * sizeOnPage(extent.width, extent.height);
-      for (let columns = 1; clusters.length > 0 && columns <= MAX_CLUSTER_COLUMNS && toBeat <= 1; columns += 1) {
-        const next = yield* arranged(model, clusters, columns);
-        const { width, height } = extentOf(next.drawn);
-        const size = sizeOnPage(width, height);
-        if (size < toBeat) continue;
-        best = next;
-        toBeat = size + 0.01;
-      }
+      /** Lays it out another way, and keeps that if it does better. */
+      const take = (columns: number, turn: ReadonlySet<number>) =>
+        toBeat > 1
+          ? Effect.succeed(false)
+          : arranged(model, columns > 0 ? clusters : [], columns, turn).pipe(
+              Effect.map((next) => {
+                const { width, height } = extentOf(next.drawn);
+                const size = sizeOnPage(width, height);
+                if (size < toBeat) return false;
+                [best, toBeat] = [next, size + 0.01];
+                return true;
+              }),
+            );
+      /** Tries more and more columns. They make it less tall and wider, so once one more does no better, no more will. */
+      const inColumns = (from: number, to: number, turn: ReadonlySet<number>) =>
+        Effect.gen(function* () {
+          let columns = 0;
+          for (let n = from; clusters.length > 0 && n <= to; n += 1) {
+            if (yield* take(n, turn)) columns = n;
+            else if (columns > 0) break;
+          }
+          return columns;
+        });
+      // The plainest first: both sides of a hub, then columns, then columns with what is left on both sides.
+      const sides = turned.size > 0 && (yield* take(0, turned)) ? turned : none;
+      const columns = yield* inColumns(1, MAX_CLUSTER_COLUMNS, sides);
+      if (sides !== turned && turned.size > 0) yield* inColumns(columns || 1, columns || MAX_CLUSTER_COLUMNS, turned);
     }
     return placed(model, best.sized, best.drawn, best.planned, options);
   });
 
-/** Lays the diagram out with each cluster in a grid, the largest in so many columns and the others as tall. */
-const arranged = (model: ErModel, clusters: ReadonlyArray<Cluster>, columns: number): Effect.Effect<Arranged, CuratedRenderUnsupportedError> =>
+/**
+ * Lays the diagram out with each cluster in a grid, the largest in so many columns and the others
+ * as tall, and with the `turned` relationships the other way round.
+ */
+const arranged = (model: ErModel, clusters: ReadonlyArray<Cluster>, columns: number, turned: ReadonlySet<number>): Effect.Effect<Arranged, CuratedRenderUnsupportedError> =>
   Effect.gen(function* () {
-    const planned = planEdges(model, clusters);
+    const planned = planEdges(model, clusters, turned);
+    /** A hub is level with what is around it only with ELK's other way to place nodes. */
+    const simplex = clusters.length > 0 || turned.size > 0;
     const ports = new Map<string, Port>();
     for (const e of planned) for (const p of [e.tail, e.head]) ports.set(p.id, p);
     let sized = new Map(model.entities.map((e) => [e.id, sizeEntity(e, [...ports.values()].filter((p) => p.entity === e.id))]));
@@ -334,8 +361,8 @@ const arranged = (model: ErModel, clusters: ReadonlyArray<Cluster>, columns: num
         .filter((o) => o.entity === p.entity && o.side === p.side && o.field === p.field)
         .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
       const cy = p.field === undefined ? s.headerHeight / 2 : s.rows[p.field]!.cy;
-      // Beside a grid, ELK puts entities at whole pixels, and would leave a line to the same one behind.
-      const middle = clusters.length > 0 ? Math.round(cy) : cy;
+      // Placed like this, entities are at whole pixels, and a line to the same one would be left behind.
+      const middle = simplex ? Math.round(cy) : cy;
       return middle + (together.indexOf(p) - (together.length - 1) / 2) * PORT_GAP;
     };
 
@@ -409,7 +436,7 @@ const arranged = (model: ErModel, clusters: ReadonlyArray<Cluster>, columns: num
         "elk.spacing.edgeLabel": "2",
         "elk.spacing.nodeSelfLoop": String(STUB),
         "elk.layered.edgeLabels.sideSelection": "ALWAYS_UP",
-        "elk.layered.nodePlacement.strategy": boxes.length > 0 ? "NETWORK_SIMPLEX" : "BRANDES_KOEPF",
+        "elk.layered.nodePlacement.strategy": simplex ? "NETWORK_SIMPLEX" : "BRANDES_KOEPF",
         "elk.layered.nodePlacement.favorStraightEdges": "true",
         "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
         "elk.layered.thoroughness": "20",
@@ -492,7 +519,7 @@ const arranged = (model: ErModel, clusters: ReadonlyArray<Cluster>, columns: num
 
     const loops = new Set(model.relationships.flatMap((r) => (r.from.entity === r.to.entity ? [r.index] : [])));
     const alone = [...sized.values()].filter((s) => !related.has(s.entity.id));
-    const folded = related.size > 0 ? foldRows(settleLoopLabels(opened(drawn, boxes), planned), { loops, groups: boxes.map((b) => [...b.grid.cards.keys()]) }, model.direction === "RL" ? "right" : "left") : drawn;
+    const folded = related.size > 0 ? foldRows(settleLoopLabels(untangled(opened(drawn, boxes), roomFor), planned), { loops, groups: boxes.map((b) => [...b.grid.cards.keys()]) }, model.direction === "RL" ? "right" : "left") : drawn;
     return { planned, sized, drawn: withLoneGrid(alone, folded) };
   });
 
@@ -500,13 +527,8 @@ const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width:
 
 const meet = (a: Rect, b: Rect): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/**
- * ELK keeps room for the label of a line between two entities, but not always for that of an
- * entity's line to itself, where other lines may pass. One that something is in the way of moves
- * to the nearest free place beside its loop.
- */
-const settleLoopLabels = (drawn: Drawn, planned: ReadonlyArray<PlannedEdge>): Drawn => {
-  const boxes = new Map(drawn.labels);
+/** Tells whether the label of a line would be clear of the cards, the other labels, and every line and mark. */
+const roomFor = (drawn: Drawn, index: number): ((at: Rect) => boolean) => {
   const lines = [...drawn.routes.values()].flatMap((route) =>
     route.slice(1).map((b, i): Rect => {
       const a = route[i]!;
@@ -519,12 +541,23 @@ const settleLoopLabels = (drawn: Drawn, planned: ReadonlyArray<PlannedEdge>): Dr
       return { x: Math.min(end!.x, end!.x + out), y: end!.y - CARDINALITY_MARK.half, width: CARDINALITY_MARK.length, height: 2 * CARDINALITY_MARK.half };
     }),
   );
+  const others = [...drawn.labels].flatMap(([of, box]) => (of === index ? [] : [box]));
+  const inTheWay = [...[...drawn.boxes.values(), ...others].map((r) => grown(r, 2)), ...[...lines, ...marks].map((r) => grown(r, 1))];
+  return (at) => !inTheWay.some((r) => meet(at, r));
+};
+
+/**
+ * ELK keeps room for the label of a line between two entities, but not always for that of an
+ * entity's line to itself, where other lines may pass. One that something is in the way of moves
+ * to the nearest free place beside its loop.
+ */
+const settleLoopLabels = (drawn: Drawn, planned: ReadonlyArray<PlannedEdge>): Drawn => {
+  const boxes = new Map(drawn.labels);
   for (const e of planned) {
     const label = boxes.get(e.r.index);
     if (label === undefined || e.r.from.entity !== e.r.to.entity) continue;
-    const others = [...boxes].flatMap(([index, box]) => (index === e.r.index ? [] : [box]));
-    const inTheWay = [...[...drawn.boxes.values(), ...others].map((r) => grown(r, 2)), ...[...lines, ...marks].map((r) => grown(r, 1))];
-    const free = (at: Point): boolean => !inTheWay.some((r) => meet({ ...label, ...at }, r));
+    const room = roomFor({ ...drawn, labels: boxes }, e.r.index);
+    const free = (at: Point): boolean => room({ ...label, ...at });
     if (free(label)) continue;
     const route = drawn.routes.get(e.r.index)!;
     const card = drawn.boxes.get(e.r.from.entity)!;
