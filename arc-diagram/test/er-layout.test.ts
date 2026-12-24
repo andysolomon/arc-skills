@@ -95,6 +95,56 @@ describe("layoutErDiagram", () => {
       }
   });
 
+  /** One entity that all the others lead to, each with a key to it unless they are bare. */
+  const hub = (count: number, { bare = false, more = "" } = {}): string =>
+    `${bare ? "" : `HUB {\n int id PK\n }\n${Array.from({ length: count }, (_, i) => `E${i} {\n int id PK\n int hub_id FK\n }`).join("\n")}`}\n${Array.from({ length: count }, (_, i) => `HUB ||--o{ E${i} : has`).join("\n")}\n${more}`;
+  const columnsOf = (l: ErLayout, ids: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> => {
+    const xs = [...new Set(ids.map((id) => at(l, id).x))].sort((a, b) => a - b);
+    return xs.map((x) => ids.filter((id) => at(l, id).x === x).sort((a, b) => at(l, a).y - at(l, b).y));
+  };
+  const ids = (count: number): ReadonlyArray<string> => Array.from({ length: count }, (_, i) => `E${i}`);
+
+  it("hangs a crowd of entities from their hub in even columns", async () => {
+    const l = await layoutOf(hub(24));
+    assert.deepEqual(columnsOf(l, ids(24)), [ids(24).slice(0, 12), ids(24).slice(12)]);
+    assert.ok(l.height < 1700, `${l.height} tall`);
+    // The hub is level with the line along the top, and its mark is drawn once.
+    assert.ok(at(l, "HUB").y < at(l, "E0").y);
+    assert.equal(new Set(l.relationships.map((r) => `${r.start.at.x} ${r.start.at.y}`)).size, 1);
+    assert.equal(drawnLines(l.relationships).filter((d) => d.marks.length === 2).length, 1);
+  });
+
+  it("does so on the other side of a hub that is named last, or that runs from the right", async () => {
+    const reversed = hub(24).replace(/HUB \|\|--o\{ (E\d+)/g, "$1 }o--|| HUB");
+    for (const source of [reversed, `direction RL\n${hub(24)}`]) {
+      const l = await layoutOf(source);
+      assert.deepEqual(columnsOf(l, ids(24)), [ids(24).slice(12), ids(24).slice(0, 12)]);
+      assert.ok(at(l, "HUB").x > at(l, "E0").x);
+    }
+  });
+
+  it("joins a crowd to the header of a hub with no fields at one point", async () => {
+    const l = await layoutOf(hub(29, { bare: true }));
+    assert.equal(columnsOf(l, ids(29)).length, 2);
+    assert.equal(at(l, "HUB").height, 32);
+  });
+
+  it("keeps an entity that leads elsewhere, or in another way, out of the crowd", async () => {
+    const l = await layoutOf(hub(24, { more: "E3 ||--o{ OTHER : has\n HUB |o--o{ LAST : has" }));
+    const crowd = ids(24).filter((id) => id !== "E3");
+    assert.deepEqual(columnsOf(l, crowd).flat(), crowd);
+    const inside = (id: string): boolean => crowd.some((c) => at(l, c).x === at(l, id).x && Math.abs(at(l, c).y - at(l, id).y) < at(l, c).height + 40 && at(l, id).y > at(l, "E0").y && at(l, id).y < at(l, crowd[11]!).y);
+    assert.ok(!inside("E3") && !inside("LAST"));
+    // The hub stays level with the crowd, wherever such an entity ends up.
+    const beside = await layoutOf(hub(24, { more: "LAST {\n int hub_id FK\n }\n HUB |o--o{ LAST : has" }));
+    assert.ok(at(beside, "HUB").y < at(beside, "E0").y && at(beside, "LAST").y > at(beside, "E11").y);
+    assert.equal(at(beside, "LAST").x, Math.min(...beside.relationships[0]!.points.slice(1, -1).map((p) => p.x)));
+  });
+
+  it("leaves a few entities around a hub in one column", async () => {
+    assert.equal(columnsOf(await layoutOf(hub(8)), ids(8)).length, 1);
+  });
+
   it("draws the trunk and mark of a shared key once", async () => {
     const l = await layoutOf(["B", "C", "D"].map((e) => `A ||--o{ ${e} : has\n ${e} {\n int a_id FK\n }`).join("\n") + "\n A {\n int id PK\n }");
     const lines = drawnLines(l.relationships);

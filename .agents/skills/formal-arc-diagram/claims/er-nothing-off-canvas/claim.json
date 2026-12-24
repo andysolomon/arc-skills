@@ -8,7 +8,7 @@
     "draws nothing off the canvas",
     "0"
   ],
-  "bounds": "Testing, not proof: 1,000 entity relationship diagrams generated from a fixed seed. Five in six have one to ten entities and up to fourteen relationships, and the rest up to thirty entities and forty-two relationships. They have up to eight fields an entity, and relationships of every cardinality (to the same entity, cycles and parallel ones too), some held by a foreign key and some not, with long unbroken words, CJK text, aliases, tags and comments, left to right and right to left, run through the real Mermaid parser, normalizer and layout.",
+  "bounds": "Testing, not proof: 1,000 entity relationship diagrams generated from a fixed seed. Four in five have one to ten entities and up to fourteen relationships, and the rest up to thirty entities and forty-two relationships, most of them with one entity that nearly all the others lead to. They have up to eight fields an entity, and relationships of every cardinality (to the same entity, cycles and parallel ones too), some held by a foreign key and some not, with long unbroken words, CJK text, aliases, tags and comments, left to right and right to left, run through the real Mermaid parser, normalizer and layout.",
   "assumptions": [
     "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
     "Line widths reach a pixel or two past a relationship's points. The 48px margin is there for them.",

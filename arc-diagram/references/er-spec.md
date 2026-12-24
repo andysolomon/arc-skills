@@ -4,8 +4,9 @@
 
 ## What is drawn
 
-- Up to 30 entities, left to right, or right to left with `direction RL`. `TB` is drawn as `LR`.
-- A diagram too wide to read, folded into rows that run to and fro.
+- Entities left to right, or right to left with `direction RL`. `TB` is drawn as `LR`.
+- A wide diagram in rows that run to and fro.
+- A crowd around one entity in columns.
 - Fields with their type, keys and comment.
 - All cardinalities as crow's feet, and a non-identifying (`..`) line dashed.
 - Aliases (`p["Person"]`), an entity's relationship to itself, `accTitle:` and `accDescr:`.
@@ -42,4 +43,4 @@ Accent the entity the model is about. A hint that names no entity is listed unde
 
 - Its own styles, as in a flowchart.
 - A `subgraph`, or the `u--` cardinality.
-- More than 30 entities. Split the model instead.
+- More than 30 entities. Split it.
