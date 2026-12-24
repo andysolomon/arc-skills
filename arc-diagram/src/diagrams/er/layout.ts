@@ -4,7 +4,8 @@ import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { edgeLabelSize, edgeLabelText, routeOf, type Point, type PositionedEdgeLabel, type Rect } from "../flowchart/layout.ts";
 import { elk } from "../shared/elk.ts";
 import { boldTextWidth, estimateTextWidth, round4, snap4, wrapWords } from "../shared/text.ts";
-import { foldRows, type Drawing } from "./fold.ts";
+import { foldRows, sizeOnPage, WORTH_FOLDING, type Drawing } from "./fold.ts";
+import { boxed, clustersOf, opened, type Cluster } from "./hub.ts";
 import type { Cardinality, ErEntity, ErField, ErModel, ErRelationship } from "./model.ts";
 
 /** A field as drawn: its key marks, name and type on one line, and its comment under them. */
@@ -103,6 +104,10 @@ const LONE_GAP = 48;
 /** The grid is at least this wide, for four plain cards side by side. */
 const LONE_ROW = 4 * MIN_CARD + 3 * NODE_GAP;
 
+/** A drawing this tall has the cards around its busiest entities put in several columns. */
+const TOO_TALL = 1800;
+const MAX_CLUSTER_COLUMNS = 6;
+
 const MARGIN = 48;
 const LEGEND_MIN_ROW = 560;
 
@@ -121,7 +126,7 @@ interface Port {
   readonly field: number | undefined;
 }
 
-interface PlannedEdge {
+export interface PlannedEdge {
   readonly r: ErRelationship;
   /** The way round it is handed to ELK, which reads every edge as going with the direction. */
   readonly tail: Port;
@@ -129,8 +134,11 @@ interface PlannedEdge {
   readonly flipped: boolean;
 }
 
-/** Turns relationships round where needed so that none lead back, in source order. */
-const planEdges = (model: ErModel): ReadonlyArray<PlannedEdge> => {
+/**
+ * Turns relationships round where needed so that none lead back, in source order. Those of a
+ * cluster share one port at their hub, even at its header.
+ */
+const planEdges = (model: ErModel, clusters: ReadonlyArray<Cluster>): ReadonlyArray<PlannedEdge> => {
   const [ahead, behind]: readonly [Side, Side] = model.direction === "RL" ? ["WEST", "EAST"] : ["EAST", "WEST"];
   const next = new Map<string, Set<string>>();
   const leadsTo = (from: string, to: string): boolean => {
@@ -170,7 +178,8 @@ const planEdges = (model: ErModel): ReadonlyArray<PlannedEdge> => {
       const side = loop ? loopSide : (which === "from") !== flip ? ahead : behind;
       // Only at the key pointed at: the foreign key ends stay apart, so shared lines always fan out from one key.
       const keyEnd = !loop && end.field !== undefined && r.foreignKey !== which;
-      const own = keyEnd ? end.cardinality : `${r.index}${which}`;
+      const cluster = clusters.find((c) => c.hub === end.entity && c.members.includes(r));
+      const own = cluster !== undefined || keyEnd ? end.cardinality : `${r.index}${which}`;
       return { id: `${end.entity}|${side}|${end.field ?? "head"}|${own}`, entity: end.entity, side, field: end.field };
     };
     const [from, to] = [port("from"), port("to")];
@@ -253,18 +262,59 @@ const withLoneGrid = (lone: ReadonlyArray<SizedEntity>, { boxes, routes, labels 
   return { boxes: new Map([...boxes, ...placedLone]), routes, labels };
 };
 
+interface Arranged {
+  readonly planned: ReadonlyArray<PlannedEdge>;
+  readonly sized: ReadonlyMap<string, SizedEntity>;
+  readonly drawn: Drawn;
+}
+
+/** How large a drawing is on its own, before the margins. */
+const extentOf = ({ boxes, routes, labels }: Drawn): Rect => {
+  const rects = [...boxes.values(), ...labels.values()];
+  const points = [...routes.values()].flat();
+  const x = Math.min(...rects.map((r) => r.x), ...points.map((p) => p.x));
+  const y = Math.min(...rects.map((r) => r.y), ...points.map((p) => p.y));
+  return {
+    x,
+    y,
+    width: Math.max(...rects.map((r) => r.x + r.width), ...points.map((p) => p.x)) - x,
+    height: Math.max(...rects.map((r) => r.y + r.height), ...points.map((p) => p.y)) - y,
+  };
+};
+
 /**
  * Lays out a curated entity relationship diagram with ELK's layered algorithm: entities in
  * columns, orthogonal lines between them, each meeting the field that holds the key at the side
  * of its row. Labels sit over their line, in room ELK keeps for them. Entities with no
- * relationship go under the rest. A wide diagram is folded into rows.
+ * relationship go under the rest. A wide diagram is folded into rows, and a tall one has the
+ * entities that hang from a single other one put in several columns.
  */
 export const layoutErDiagram = (
   model: ErModel,
   options: ErLayoutOptions = {},
 ): Effect.Effect<ErLayout, CuratedRenderUnsupportedError> =>
   Effect.gen(function* () {
-    const planned = planEdges(model);
+    let best = yield* arranged(model, [], 0);
+    const extent = extentOf(best.drawn);
+    if (extent.height > TOO_TALL) {
+      const clusters = clustersOf(best.planned);
+      let toBeat = WORTH_FOLDING * sizeOnPage(extent.width, extent.height);
+      for (let columns = 1; clusters.length > 0 && columns <= MAX_CLUSTER_COLUMNS && toBeat <= 1; columns += 1) {
+        const next = yield* arranged(model, clusters, columns);
+        const { width, height } = extentOf(next.drawn);
+        const size = sizeOnPage(width, height);
+        if (size < toBeat) continue;
+        best = next;
+        toBeat = size + 0.01;
+      }
+    }
+    return placed(model, best.sized, best.drawn, best.planned, options);
+  });
+
+/** Lays the diagram out with each cluster in a grid, the largest in so many columns and the others as tall. */
+const arranged = (model: ErModel, clusters: ReadonlyArray<Cluster>, columns: number): Effect.Effect<Arranged, CuratedRenderUnsupportedError> =>
+  Effect.gen(function* () {
+    const planned = planEdges(model, clusters);
     const ports = new Map<string, Port>();
     for (const e of planned) for (const p of [e.tail, e.head]) ports.set(p.id, p);
     let sized = new Map(model.entities.map((e) => [e.id, sizeEntity(e, [...ports.values()].filter((p) => p.entity === e.id))]));
@@ -283,10 +333,64 @@ export const layoutErDiagram = (
       const together = [...ports.values()]
         .filter((o) => o.entity === p.entity && o.side === p.side && o.field === p.field)
         .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-      const middle = p.field === undefined ? s.headerHeight / 2 : s.rows[p.field]!.cy;
+      const cy = p.field === undefined ? s.headerHeight / 2 : s.rows[p.field]!.cy;
+      // Beside a grid, ELK puts entities at whole pixels, and would leave a line to the same one behind.
+      const middle = clusters.length > 0 ? Math.round(cy) : cy;
       return middle + (together.indexOf(p) - (together.length - 1) / 2) * PORT_GAP;
     };
 
+    for (const { hub, members } of clusters) {
+      const cards = members.map((r) => sized.get(r.from.entity === hub ? r.to.entity : r.from.entity)!);
+      const widest = Math.max(...cards.map((s) => s.width));
+      for (const s of cards) if (widest - s.width <= COLUMN_SLACK) sized.set(s.entity.id, { ...s, width: widest });
+    }
+    const boxes = boxed(
+      clusters,
+      (r, entity) => {
+        const label = labels.get(r.index);
+        const port = [...ports.values()].find((p) => p.entity === entity)!;
+        const { width, height } = sized.get(entity)!;
+        return { index: r.index, entity, width, height, portY: portY(port), ...(label !== undefined ? { label: { ...label, ...edgeLabelSize(label) } } : {}) };
+      },
+      columns,
+    );
+    // ELK places a cluster as one box, and the line of its first member leads there.
+    const boxOf = new Map(boxes.flatMap((b) => [...b.grid.cards.keys()].map((id) => [id, b] as const)));
+    const lines = planned.flatMap((e): ReadonlyArray<PlannedEdge> => {
+      const box = boxOf.get(e.tail.entity) ?? boxOf.get(e.head.entity);
+      if (box === undefined) return [e];
+      if (box.cluster.members[0] !== e.r) return [];
+      const at = (p: Port): Port => (boxOf.has(p.entity) ? { id: box.cluster.id, entity: box.cluster.id, side: p.side, field: undefined } : p);
+      return [{ ...e, tail: at(e.tail), head: at(e.head) }];
+    });
+    const toBox = ({ r }: PlannedEdge): boolean => boxOf.has(r.from.entity) || boxOf.has(r.to.entity);
+
+    /** ELK gives labels a layer, so a grid without one would end up before the cards beside it. */
+    const besideLabels = ({ tail, head }: PlannedEdge): boolean =>
+      lines.some((o) => labels.has(o.r.index) && !toBox(o) && (o.tail.entity === tail.entity || o.head.entity === head.entity));
+    // Beside a grid, a card with lines on one side only stays near what they lead to.
+    const alignment = (s: SizedEntity): Record<string, string> => {
+      const sides = new Set([...ports.values()].filter((p) => p.entity === s.entity.id).map((p) => p.side));
+      return boxes.length > 0 && sides.size === 1 ? { "elk.alignment": sides.has("WEST") ? "LEFT" : "RIGHT" } : {};
+    };
+    const card = (s: SizedEntity): ElkNode => ({
+      id: s.entity.id,
+      width: s.width,
+      height: s.height,
+      layoutOptions: { "elk.portConstraints": "FIXED_POS", ...alignment(s) },
+      ports: [...ports.values()]
+        .filter((p) => p.entity === s.entity.id)
+        .map(
+          (p): ElkPort => ({
+            id: p.id,
+            width: 0,
+            height: 0,
+            x: p.side === "EAST" ? s.width : 0,
+            y: portY(p),
+            layoutOptions: { "elk.port.side": p.side },
+          }),
+        ),
+    });
     const graph = (): ElkNode => ({
       id: "root",
       layoutOptions: {
@@ -305,39 +409,33 @@ export const layoutErDiagram = (
         "elk.spacing.edgeLabel": "2",
         "elk.spacing.nodeSelfLoop": String(STUB),
         "elk.layered.edgeLabels.sideSelection": "ALWAYS_UP",
-        "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+        "elk.layered.nodePlacement.strategy": boxes.length > 0 ? "NETWORK_SIMPLEX" : "BRANDES_KOEPF",
         "elk.layered.nodePlacement.favorStraightEdges": "true",
         "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
         "elk.layered.thoroughness": "20",
       },
-      children: [...sized.values()].filter((s) => related.has(s.entity.id)).map((s) => ({
-        id: s.entity.id,
-        width: s.width,
-        height: s.height,
-        layoutOptions: { "elk.portConstraints": "FIXED_POS" },
-        ports: [...ports.values()]
-          .filter((p) => p.entity === s.entity.id)
-          .map(
-            (p): ElkPort => ({
-              id: p.id,
-              width: 0,
-              height: 0,
-              x: p.side === "EAST" ? s.width : 0,
-              y: portY(p),
-              layoutOptions: { "elk.port.side": p.side },
-            }),
-          ),
-      })),
-      edges: planned.map((e) => {
-        const label = labels.get(e.r.index);
+      children: [...sized.values()].filter((s) => related.has(s.entity.id)).flatMap((s): ReadonlyArray<ElkNode> => {
+        const box = boxOf.get(s.entity.id);
+        if (box === undefined) return [card(s)];
+        const { cluster: { id, hubOn }, grid: { width, height, cards } } = box;
+        if ([...cards.keys()][0] !== s.entity.id) return [];
+        const port: ElkPort = { id, width: 0, height: 0, x: hubOn === "left" ? 0 : width, y: 0, layoutOptions: { "elk.port.side": hubOn === "left" ? "WEST" : "EAST" } };
+        return [{ id, width, height, layoutOptions: { "elk.portConstraints": "FIXED_POS" }, ports: [port] }];
+      }),
+      edges: lines.map((e) => {
+        const label = toBox(e) ? undefined : labels.get(e.r.index);
         return {
           id: String(e.r.index),
           sources: [e.tail.id],
           targets: [e.head.id],
+          // An entity is level with the line along the top of its grid.
+          ...(toBox(e) ? { layoutOptions: { "elk.layered.priority.straightness": "10" } } : {}),
           labels:
             label !== undefined
               ? [{ text: label.text, ...edgeLabelSize(label), layoutOptions: { "elk.edgeLabels.placement": "CENTER" } }]
-              : [],
+              : toBox(e) && besideLabels(e)
+                ? [{ text: "-", width: 1, height: 1, layoutOptions: { "elk.edgeLabels.placement": "CENTER" } }]
+                : [],
         };
       }),
     });
@@ -351,13 +449,13 @@ export const layoutErDiagram = (
         return {
           boxes: new Map((laid.children ?? []).map((c) => [c.id, { x: c.x ?? 0, y: c.y ?? 0, width: c.width ?? 0, height: c.height ?? 0 }])),
           routes: new Map(
-            planned.map((e) => {
+            lines.map((e) => {
               const route = routeOf(laidEdges.get(String(e.r.index)), { x: 0, y: 0 });
               return [e.r.index, e.flipped ? [...route].reverse() : route];
             }),
           ),
           labels: new Map(
-            planned.flatMap((e) => {
+            lines.flatMap((e) => {
               const l = laidEdges.get(String(e.r.index))?.labels?.[0];
               const text = labels.get(e.r.index);
               return text !== undefined && l?.x !== undefined && l.y !== undefined
@@ -375,7 +473,7 @@ export const layoutErDiagram = (
     sized = evenColumns(sized, drawn.boxes);
     for (let i = 0; i < 3; i += 1) {
       const leadsTo = (id: string): number => {
-        const ys = planned.flatMap((e) => {
+        const ys = lines.flatMap((e) => {
           const route = drawn.routes.get(e.r.index)!;
           const forward = e.flipped ? [...route].reverse() : route;
           return [...(e.tail.id === id ? [forward.at(-1)!.y] : []), ...(e.head.id === id ? [forward[0]!.y] : [])];
@@ -394,8 +492,8 @@ export const layoutErDiagram = (
 
     const loops = new Set(model.relationships.flatMap((r) => (r.from.entity === r.to.entity ? [r.index] : [])));
     const alone = [...sized.values()].filter((s) => !related.has(s.entity.id));
-    const folded = related.size > 0 ? foldRows(settleLoopLabels(drawn, planned), loops, model.direction === "RL" ? "right" : "left") : drawn;
-    return placed(model, sized, withLoneGrid(alone, folded), planned, options);
+    const folded = related.size > 0 ? foldRows(settleLoopLabels(opened(drawn, boxes), planned), { loops, groups: boxes.map((b) => [...b.grid.cards.keys()]) }, model.direction === "RL" ? "right" : "left") : drawn;
+    return { planned, sized, drawn: withLoneGrid(alone, folded) };
   });
 
 const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });

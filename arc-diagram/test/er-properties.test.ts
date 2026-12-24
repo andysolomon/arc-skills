@@ -75,8 +75,8 @@ interface Diagram {
   readonly focal: ReadonlyArray<number>;
 }
 
-/** One in six is large, up to the most that is drawn: those are the ones that get folded into rows. */
-const size = fc.oneof({ weight: 5, arbitrary: fc.integer({ min: 1, max: FEW }) }, { weight: 1, arbitrary: fc.integer({ min: FEW + 1, max: MAX_CURATED_ENTITIES }) });
+/** One in five is large, up to the most that is drawn: those are the ones that get folded into rows. */
+const size = fc.oneof({ weight: 4, arbitrary: fc.integer({ min: 1, max: FEW }) }, { weight: 1, arbitrary: fc.integer({ min: FEW + 1, max: MAX_CURATED_ENTITIES }) });
 
 const diagram: fc.Arbitrary<Diagram> = size.chain((count) => {
   const index = fc.integer({ min: 0, max: count - 1 });
@@ -87,6 +87,19 @@ const diagram: fc.Arbitrary<Diagram> = size.chain((count) => {
     keys: fc.constantFrom([], ["FK"], ["FK"], ["PK", "FK"], ["UK"], ["FK", "UK"]),
     comment: fc.option(text(8), { nil: undefined, freq: 5 }),
   });
+  const relationship = fc.record({
+    a: index,
+    b: index,
+    left: fc.constantFrom("||", "|o", "}|", "}o"),
+    right: fc.constantFrom("||", "o|", "|{", "o{"),
+    line: fc.constantFrom("--", "--", ".."),
+    label: fc.oneof({ weight: 4, arbitrary: text(3) }, { weight: 1, arbitrary: fc.constant("") }),
+  });
+  const anywhere = fc.array(relationship, count > FEW ? { minLength: count >> 1, maxLength: count + 12 } : { maxLength: 14 });
+  /** The first entity leads to nearly every other one, mostly in the same way, and a few more lines go anywhere. */
+  const around = fc.record({ lines: fc.array(relationship, { minLength: count - 1, maxLength: count + 3 }), alike: fc.integer({ min: 40, max: 100 }) }).map(({ lines, alike }) =>
+    lines.map((l, i) => (i >= count - 1 ? l : (i * 37) % 100 < alike ? { ...l, a: 0, b: i + 1, left: "||" } : l.a % 2 === 0 ? { ...l, a: 0, b: i + 1 } : { ...l, a: i + 1, b: 0 })),
+  );
   return fc.record({
     dir: fc.option(fc.constantFrom("TB", "LR", "RL"), { nil: undefined }),
     entities: fc.array(
@@ -99,17 +112,7 @@ const diagram: fc.Arbitrary<Diagram> = size.chain((count) => {
       }),
       { minLength: count, maxLength: count },
     ),
-    relationships: fc.array(
-      fc.record({
-        a: index,
-        b: index,
-        left: fc.constantFrom("||", "|o", "}|", "}o"),
-        right: fc.constantFrom("||", "o|", "|{", "o{"),
-        line: fc.constantFrom("--", "--", ".."),
-        label: fc.oneof({ weight: 4, arbitrary: text(3) }, { weight: 1, arbitrary: fc.constant("") }),
-      }),
-      count > FEW ? { minLength: count >> 1, maxLength: count + 12 } : { maxLength: 14 },
-    ),
+    relationships: count > FEW ? fc.oneof(anywhere, around, around) : anywhere,
     focal: fc.array(index, { maxLength: 3 }),
   });
 });

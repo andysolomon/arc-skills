@@ -7,12 +7,20 @@ export interface Drawing<Label extends Rect> {
   readonly labels: ReadonlyMap<number, Label>;
 }
 
+/** What a fold must not cut through. */
+export interface Whole {
+  /** The lines from a card to itself, each with its label. */
+  readonly loops: ReadonlySet<number>;
+  /** Cards that share a grid. */
+  readonly groups: ReadonlyArray<ReadonlyArray<string>>;
+}
+
 const FOLD_ABOVE_WIDTH = 1400;
 const MAX_ROWS = 6;
 /** A drawing is judged by how large it can be on a page of this size. */
 const PAGE = { width: 1200, height: 1500 } as const;
 /** How much larger a folded drawing has to be there to be worth its turns. */
-const WORTH_FOLDING = 1.2;
+export const WORTH_FOLDING = 1.2;
 /** What each line that turns, and each pair that crosses as it does, takes off that size. */
 const TURN_COST = 0.03;
 /** What a first row that leaves the top corner empty takes off it, at most. */
@@ -48,11 +56,12 @@ const around = (points: ReadonlyArray<Point>): Rect => {
 const corners = (r: Rect): ReadonlyArray<Point> => [r, { x: r.x + r.width, y: r.y + r.height }];
 
 /** The places between two columns where every line crosses once, and level. One for each gap, where the fewest do. */
-const cutsBetweenColumns = <L extends Rect>({ boxes, routes, labels }: Drawing<L>, loops: ReadonlySet<number>): ReadonlyArray<Cut> => {
+const cutsBetweenColumns = <L extends Rect>({ boxes, routes, labels }: Drawing<L>, { loops, groups }: Whole): ReadonlyArray<Cut> => {
   const cards = [...boxes.values()];
   // The label of a line to the same card is beside it, not on it, and has to stay with it.
   const withLoop = ([index, l]: readonly [number, L]): Rect => (loops.has(index) ? around([...corners(l), ...routes.get(index)!]) : l);
-  const solid = [...cards, ...[...labels].map(withLoop)];
+  const grouped = groups.map((ids) => around(ids.flatMap((id) => corners(boxes.get(id)!))));
+  const solid = [...cards, ...grouped, ...[...labels].map(withLoop)];
   const stops = [...new Set([...solid.flatMap((r) => [r.x, r.x + r.width]), ...[...routes.values()].flat().map((p) => p.x)])].sort((a, b) => a - b);
   const best = new Map<number, Cut>();
   stops.slice(1).forEach((stop, i) => {
@@ -84,7 +93,7 @@ const rowBetween = <L extends Rect>({ boxes, routes, labels }: Drawing<L>, from:
   };
 };
 
-const sizeOnPage = (width: number, height: number): number => Math.min(1, PAGE.width / width, PAGE.height / height);
+export const sizeOnPage = (width: number, height: number): number => Math.min(1, PAGE.width / width, PAGE.height / height);
 
 const lanesWidth = (cuts: ReadonlyArray<Cut>): number =>
   cuts.length === 0 ? 0 : TURN_GAP + LANE_GAP * (Math.max(...cuts.map((c) => c.lines.length)) - 1);
@@ -100,13 +109,13 @@ const scoreOf = ({ cuts, rows }: Plan): number => {
   return (sizeOnPage(width, height) * (1 - EMPTY_CORNER_COST * emptyCorner)) / (1 + TURN_COST * turns);
 };
 
-const bestPlan = <L extends Rect>(drawing: Drawing<L>, loops: ReadonlySet<number>): Plan | undefined => {
-  const cuts = cutsBetweenColumns(drawing, loops);
+const bestPlan = <L extends Rect>(drawing: Drawing<L>, whole: Whole): Plan | undefined => {
+  const cuts = cutsBetweenColumns(drawing, whole);
   const bounds = [-Infinity, ...cuts.map((c) => c.x), Infinity];
   const last = bounds.length - 1;
   const rows = bounds.map((from, i) => bounds.map((to, k) => (k > i ? rowBetween(drawing, from, to, [...(cuts[i - 1]?.lines ?? []), ...(cuts[k - 1]?.lines ?? [])]) : undefined)));
-  const whole = rows[0]![last]!;
-  if (whole.right - whole.left <= FOLD_ABOVE_WIDTH) return undefined;
+  const all = rows[0]![last]!;
+  if (all.right - all.left <= FOLD_ABOVE_WIDTH) return undefined;
   let best: { readonly plan: Plan; readonly score: number } | undefined;
   const extend = (plan: Plan, from: number): void => {
     // The rows so far already take up this much, whatever comes under them.
@@ -120,7 +129,7 @@ const bestPlan = <L extends Rect>(drawing: Drawing<L>, loops: ReadonlySet<number
     for (let to = from + 1; to < last; to += 1) extend({ cuts: [...plan.cuts, cuts[to - 1]!], rows: [...plan.rows, rows[from]![to]!] }, to);
   };
   extend({ cuts: [], rows: [] }, 0);
-  return best !== undefined && best.score >= WORTH_FOLDING * sizeOnPage(whole.right - whole.left, whole.bottom - whole.top) ? best.plan : undefined;
+  return best !== undefined && best.score >= WORTH_FOLDING * sizeOnPage(all.right - all.left, all.bottom - all.top) ? best.plan : undefined;
 };
 
 const mirrored = <L extends Rect>({ boxes, routes, labels }: Drawing<L>): Drawing<L> => {
@@ -136,14 +145,13 @@ const mirrored = <L extends Rect>({ boxes, routes, labels }: Drawing<L>): Drawin
  * Folds a drawing that is too wide to read into rows that run to and fro, like a path down a
  * hillside: each row starts under the end of the one before it, so a line between them only has
  * to turn the corner. Relationships have no direction to read them in, so a row can run back.
- * The first row starts at the left, or at the right of a drawing that runs from there. `loops`
- * are the lines from a card to itself.
+ * The first row starts at the left, or at the right of a drawing that runs from there.
  */
-export const foldRows = <L extends Rect>(drawing: Drawing<L>, loops: ReadonlySet<number>, from: "left" | "right"): Drawing<L> =>
-  from === "right" ? mirrored(foldedFromLeft(mirrored(drawing), loops)) : foldedFromLeft(drawing, loops);
+export const foldRows = <L extends Rect>(drawing: Drawing<L>, whole: Whole, from: "left" | "right"): Drawing<L> =>
+  from === "right" ? mirrored(foldedFromLeft(mirrored(drawing), whole)) : foldedFromLeft(drawing, whole);
 
-const foldedFromLeft = <L extends Rect>(drawing: Drawing<L>, loops: ReadonlySet<number>): Drawing<L> => {
-  const plan = bestPlan(drawing, loops);
+const foldedFromLeft = <L extends Rect>(drawing: Drawing<L>, whole: Whole): Drawing<L> => {
+  const plan = bestPlan(drawing, whole);
   if (plan === undefined) return drawing;
   const { cuts, rows } = plan;
 
