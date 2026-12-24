@@ -1,5 +1,5 @@
 {
-  "commit": "6673ee0",
+  "commit": "91cced1",
   "uncommitted": false,
   "covered": {
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
@@ -16,5 +16,5 @@
     "arc-diagram/src/parser/mermaid.ts": "13becf4c05b28efd4dd79a84d1610b07313fc304efdd97767cf4ce6802c3cd31",
     "arc-diagram/test/properties.test.ts": "7013064a2bcf3d469cd59879d78db6be36d6c9e5b5d67e049e2fcdf25649f687"
   },
-  "claim": "589145278157fe453744a777c32c0efe5f39d6c5cb54eacf5c5103c0bfedb9d8"
+  "claim": "80dab2f4e2d23d1134eb9769b9a51978b07f2d1c4520a008b60b143b1edfd357"
 }
