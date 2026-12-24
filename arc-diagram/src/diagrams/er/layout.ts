@@ -315,15 +315,20 @@ export const layoutErDiagram = (
                 return true;
               }),
             );
+      /** Tries more and more columns. They make it less tall and wider, so once one more does no better, no more will. */
+      const inColumns = (from: number, to: number, turn: ReadonlySet<number>) =>
+        Effect.gen(function* () {
+          let columns = 0;
+          for (let n = from; clusters.length > 0 && n <= to; n += 1) {
+            if (yield* take(n, turn)) columns = n;
+            else if (columns > 0) break;
+          }
+          return columns;
+        });
       // The plainest first: both sides of a hub, then columns, then columns with what is left on both sides.
       const sides = turned.size > 0 && (yield* take(0, turned)) ? turned : none;
-      let columns = 0;
-      // More columns make it less tall and wider, so once one more does no better, no more will.
-      for (let n = 1; clusters.length > 0 && n <= MAX_CLUSTER_COLUMNS; n += 1) {
-        if (yield* take(n, sides)) columns = n;
-        else if (columns > 0) break;
-      }
-      if (sides !== turned && turned.size > 0 && columns > 0) yield* take(columns, turned);
+      const columns = yield* inColumns(1, MAX_CLUSTER_COLUMNS, sides);
+      if (sides !== turned && turned.size > 0) yield* inColumns(columns || 1, columns || MAX_CLUSTER_COLUMNS, turned);
     }
     return placed(model, best.sized, best.drawn, best.planned, options);
   });
