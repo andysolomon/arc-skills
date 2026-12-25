@@ -1,6 +1,6 @@
 # Built-in themes
 
-[`src/themes.ts`](../src/themes.ts) defines five original themes with Effect Schema. `node src/cli.ts check-contrast` checks their WCAG 2.1 contrast.
+Defined in [`src/themes.ts`](../src/themes.ts).
 
 ## Available themes
 
@@ -30,7 +30,6 @@ An entity's or class's card is stroked by role, `muted` by default, under a head
 
 | Flag | Behavior |
 |---|---|
-| `--mode light` or `dark` | Writes every file in that mode's colors. |
 | `--mode auto` | Writes light colors, and CSS in the SVG and HTML that switches them to dark with the reader's system. |
 | `--mode both` | Writes `<name>-light.*` and `<name>-dark.*`, such as for a GitHub `<picture>`. |
 

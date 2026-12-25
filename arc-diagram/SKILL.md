@@ -12,7 +12,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
 
 1. **Check that Mermaid fits the request.** Use this skill for diagrams expressible in Mermaid syntax. Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram` and `classDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts such as bar, line, donut, or heatmap figures. Completion: the Mermaid diagram type and output formats (`svg`, `drawio.svg`, `html`, `png`, `ascii`, `ansi`) are chosen.
 2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Keep the syntax valid for stock Mermaid so fallback works without edits. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md), [references/er-spec.md](references/er-spec.md) or [references/class-spec.md](references/class-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
-3. **Select a theme and color mode.** Pick `arc`, `chalk`, `amber`, `cobalt`, or `ink`. Pick `light`, `dark`, `auto` for SVG and HTML that follow the reader's system, or `both` for `-light` and `-dark` files. Read [references/themes.md](references/themes.md) to compare palettes and actor treatments, or run `node <skill-dir>/src/cli.ts themes`. Completion: a theme slug and color mode are set.
+3. **Select a theme and color mode.** Pick `light`, `dark`, `auto` for SVG and HTML that follow the reader's system, or `both` for `-light` and `-dark` files. [references/themes.md](references/themes.md) compares the themes. Completion: a theme slug and color mode are set.
 4. **Render the outputs.** Run `npm install` inside `<skill-dir>` if `node_modules` does not exist. Then run the renderer:
 
    ```sh
@@ -36,7 +36,14 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
    - `--json` prints the engine, size, warnings and written paths.
 
    Completion: the command exits 0 and every requested file exists.
-5. **Check the rendered output or deliver Mermaid fallback.** Read the PNG, not the SVG or HTML (15 times the tokens or more), to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing, return the valid fenced `mermaid` code block and state the exact blocker. Completion: the rendered files pass visual inspection, or the Mermaid source and exact blocker are reported.
+5. **Check the output.** Read the PNG, not the SVG or HTML (15 times the tokens or more), to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing, return the valid fenced `mermaid` code block and state the exact blocker.
+
+## Review and share
+
+Only when the user asks, because these upload the source to arc-diagram-web:
+
+- `cli.ts review <diagram.mmd> --proposed <new.mmd> --from <your name>` prints an address and waits. Run it in the background and give the user the address. There they keep, drop or comment on each change; then it saves what they kept and prints what they said. If it stops first, run it again. In the new file, `%% @arc change "Title": NodeA, A->B | why` groups and explains changes.
+- `cli.ts link <diagram.mmd>` makes or updates a page that walks through the diagram, and prints its address and a README picture. `%% @arc step A->B: Title | detail` sets the steps. `--delete` removes it.
 
 ## Rules
 

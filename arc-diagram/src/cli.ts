@@ -11,6 +11,7 @@ import {
   writeDiagramArtifacts,
   type OutputFormat,
 } from "./pipeline.ts";
+import { linkCmd, reviewCmd } from "./remote/commands.ts";
 import { THEMES, THEME_NAMES, type FontSource, type ModeOption } from "./themes.ts";
 
 const VALID_FORMATS = new Set<string>([...ALL_FORMATS, ...TEXT_FORMATS]);
@@ -296,7 +297,7 @@ export const rootCommand = Command.make("arc-diagram").pipe(
   Command.withDescription(
     "Mermaid-first curated diagram renderer (Effect TS + Effect UI) exporting SVG, drawio.svg, HTML, PNG, and text",
   ),
-  Command.withSubcommands([renderCmd, themesCmd, checkContrastCmd]),
+  Command.withSubcommands([renderCmd, reviewCmd, linkCmd, themesCmd, checkContrastCmd]),
 );
 
 const program = Command.run(rootCommand, {
