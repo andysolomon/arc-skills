@@ -47,9 +47,10 @@ export interface ArcDiagramApi {
 }
 
 /**
- * To write one, copy the shape of a built-in type: read `req.prepared.model`, which is what
- * Mermaid's parser made of the source, lay it out, and return the picture. Text widths, the 4px
- * grid, ELK, the dot pattern, the draw.io cells and `selectorOf` are all exports of `arc-diagram`.
+ * `extensions/git-graph.ts` is a whole one, in one file. To write another, read
+ * `req.prepared.model`, which is what Mermaid's parser made of the source, lay it out, and return
+ * the picture. Text widths, the 4px grid, ELK, the dot pattern, the draw.io cells and `selectorOf`
+ * are all exports of `arc-diagram`.
  * If the type fits the flowchart's model, `flowDiagram` needs only a normalizer, as in
  * `src/diagrams/state/extension.ts`.
  */

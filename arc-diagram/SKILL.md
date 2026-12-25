@@ -10,7 +10,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
 
 ## Steps
 
-1. **Check that Mermaid fits the request.** Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram` and `classDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts. Completion: the Mermaid diagram type and output formats are chosen.
+1. **Check that Mermaid fits the request.** Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram` and `classDiagram`, and Mermaid draws the others in the selected theme. Skip numeric charts. Completion: the Mermaid diagram type and output formats are chosen.
 2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md), [references/er-spec.md](references/er-spec.md) or [references/class-spec.md](references/class-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
 3. **Select a theme and color mode.** Pick `light`, `dark`, `auto` for SVG and HTML that follow the reader's system, or `both` for `-light` and `-dark` files. [references/themes.md](references/themes.md) compares the themes. Completion: a theme slug and color mode are set.
 4. **Render the outputs.** Run `npm install` inside `<skill-dir>` if `node_modules` does not exist. Then run the renderer:
@@ -48,7 +48,7 @@ Only when the user asks, because these upload the source to arc-diagram-web:
 
 ## Extensions
 
-An extension adds a diagram type or a theme. [src/extension.ts](src/extension.ts) says how to write one and where to put it, and `cli.ts extensions` lists what is loaded. A project's extensions are programs that run with the user's permissions: run `extensions trust` only when the user asks for it.
+An extension adds a diagram type or a theme: `-x <skill-dir>/extensions/git-graph.ts` draws a `gitGraph`. [src/extension.ts](src/extension.ts) says how to write one and where to put it, and `cli.ts extensions` lists what is loaded. A project's extensions run with the user's permissions: run `extensions trust` only when the user asks.
 
 ## Rules
 
