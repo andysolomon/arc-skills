@@ -29,7 +29,9 @@ done
   import { readFileSync } from "node:fs";
   const { CURATED_RENDERERS } = await import(`${process.cwd()}/src/diagrams/registry.ts`);
   const probed = new Set(readFileSync(process.argv[1], "utf8").split("\n"));
-  const left = [...CURATED_RENDERERS.keys()].filter((t) => !probed.has(t));
+  // A renderer can be registered under more than one of the names Mermaid has for its type.
+  const tried = new Set([...probed].map((t) => CURATED_RENDERERS.get(t)));
+  const left = [...CURATED_RENDERERS].filter(([, r]) => !tried.has(r)).map(([t]) => t);
   if (left.length) { console.log("curated types no film was tried with:", left.join(", "), "- add an example to arc-diagram/examples and teach scripts/lib/chart-probe.mjs the type"); process.exit(1); }' "$film/types")
 
 # A recording with a tone for each word, and the words where the tones are.
