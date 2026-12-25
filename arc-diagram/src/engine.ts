@@ -1,5 +1,5 @@
-/** The engines that draw a diagram with arc-diagram's own layout and view, one per curated type. */
+/** The engines that draw a built-in type with arc-diagram's own layout and view. */
 export type CuratedEngine = "curated-sequence" | "curated-flowchart" | "curated-state" | "curated-er" | "curated-class";
 
-/** Every engine a render can report: a curated one, or Mermaid's own renderer. */
-export type RenderEngine = CuratedEngine | "mermaid-fallback";
+/** Every engine a render can report: a built-in one, an extension's, or Mermaid's own renderer. */
+export type RenderEngine = CuratedEngine | `curated-${string}` | "mermaid-fallback";

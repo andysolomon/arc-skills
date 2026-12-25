@@ -1,5 +1,4 @@
-import type { ActorRole, ModeOption, ThemeName } from "../themes.ts";
-import { THEME_NAMES } from "../themes.ts";
+import type { ActorRole, ModeOption } from "../themes.ts";
 
 export interface ActorAnnotation {
   readonly id: string;
@@ -19,7 +18,8 @@ export interface BoxBoundsOverride {
 export interface ArcAnnotations {
   readonly title?: string | undefined;
   readonly eyebrow?: string | undefined;
-  readonly theme?: ThemeName | undefined;
+  /** As written, in lower case. It may name a theme that isn't there. */
+  readonly theme?: string | undefined;
   readonly mode?: ModeOption | undefined;
   readonly dots?: boolean | undefined;
   readonly legend?: boolean | undefined;
@@ -59,8 +59,6 @@ const VALID_ROLES: ReadonlySet<string> = new Set([
   "optional",
   "security",
 ]);
-
-const VALID_THEMES: ReadonlySet<string> = new Set(THEME_NAMES);
 
 const parseBoolean = (value: string): boolean | undefined => {
   const normalized = value.trim().toLowerCase();
@@ -130,7 +128,7 @@ const parseKeyValues = (input: string): Record<string, string> => {
 export const extractArcAnnotations = (source: string): ArcAnnotations => {
   let title: string | undefined;
   let eyebrow: string | undefined;
-  let theme: ThemeName | undefined;
+  let theme: string | undefined;
   let mode: ModeOption | undefined;
   let dots: boolean | undefined;
   let legend: boolean | undefined;
@@ -172,13 +170,9 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
         case "subtitle":
           eyebrow = value;
           break;
-        case "theme": {
-          const lower = value.toLowerCase();
-          if (VALID_THEMES.has(lower)) {
-            theme = lower as ThemeName;
-          }
+        case "theme":
+          theme = value.toLowerCase();
           break;
-        }
         case "mode": {
           const lower = value.toLowerCase();
           if (lower === "light" || lower === "dark" || lower === "auto" || lower === "both") {

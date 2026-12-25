@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import { CURATED_RENDERERS } from "./diagrams/registry.ts";
+import { BUILT_IN, type Registry } from "./diagrams/registry.ts";
 import { partColors, type DiagramParts } from "./diagrams/shared/parts.ts";
 import type { RenderEngine } from "./engine.ts";
 import {
@@ -59,6 +59,8 @@ export interface RenderDiagramOptions {
   readonly pngScale?: number | undefined;
   /** What the text formats draw with: box-drawing characters, or `+`, `-` and `|` only. */
   readonly charset?: Charset | undefined;
+  /** The diagram types and themes to draw with, when extensions add to the built-in ones. */
+  readonly registry?: Registry | undefined;
 }
 
 export interface RenderedDiagramArtifacts {
@@ -86,7 +88,7 @@ export interface RenderedDiagramArtifacts {
  * End-to-end Effect pipeline:
  * 1. Parse Mermaid source with `mermaid.prepare()`.
  * 2. Resolve theme & polarity (CLI overrides `%% @arc` annotations, which override defaults).
- * 3. Attempt curated renderer from `CURATED_RENDERERS` (unless `engine === "mermaid"`).
+ * 3. Attempt curated renderer from the registry (unless `engine === "mermaid"`).
  * 4. Automatically fall back to `mermaid.render()` if diagram type is unsupported or curated renderer declines.
  * 5. Emit requested outputs (`svg`, `drawio.svg`, `html`, `png`, and from a curated renderer `ascii`, `ansi` and `parts.json`).
  */
@@ -101,15 +103,22 @@ export const renderDiagram = (
     const prepared = yield* prepareMermaid(source);
     const ann = prepared.annotations;
 
-    const themeName = options.theme ?? ann.theme ?? "arc";
+    const registry = options.registry ?? BUILT_IN;
+    const warnings = [...prepared.warnings];
+    let themeName = options.theme ?? ann.theme ?? "arc";
+    // A diagram may name a theme that only its author has
+    if (options.theme === undefined && !registry.themes.has(themeName)) {
+      warnings.push(`Drew it in arc: the diagram asks for the theme "${themeName}", which isn't here.`);
+      themeName = "arc";
+    }
     const annMode: SingleRenderMode | undefined =
       ann.mode === "both" ? undefined : ann.mode;
     const requestedMode: SingleRenderMode | undefined = options.mode ?? annMode;
     const fonts = options.fonts ?? "embed";
 
     const isAuto = requestedMode === "auto";
-    const theme = yield* resolveTheme(themeName, isAuto ? "light" : requestedMode, fonts);
-    const adaptiveDarkTheme = isAuto ? yield* resolveTheme(themeName, "dark", fonts) : undefined;
+    const theme = yield* resolveTheme(themeName, isAuto ? "light" : requestedMode, fonts, registry.themes);
+    const adaptiveDarkTheme = isAuto ? yield* resolveTheme(themeName, "dark", fonts, registry.themes) : undefined;
     const effectiveMode: SingleRenderMode = isAuto ? "auto" : theme.mode;
 
     const dots = options.dots ?? ann.dots ?? false;
@@ -118,7 +127,7 @@ export const renderDiagram = (
     const engineChoice = options.engine ?? "auto";
 
     const curatedRenderer =
-      engineChoice !== "mermaid" ? CURATED_RENDERERS.get(prepared.diagramType) : undefined;
+      engineChoice !== "mermaid" ? registry.diagrams.get(prepared.diagramType) : undefined;
 
     let engine: RenderEngine = "mermaid-fallback";
     let fallbackReason: string | undefined;
@@ -133,7 +142,6 @@ export const renderDiagram = (
     let ansi: string | undefined;
     let parts: DiagramParts | undefined;
     const charset = options.charset ?? "unicode";
-    const warnings = [...prepared.warnings];
 
     if (curatedRenderer !== undefined) {
       const curatedAttempt = yield* curatedRenderer
@@ -148,10 +156,23 @@ export const renderDiagram = (
           showLegend: options.legend,
           forced: engineChoice === "curated",
         })
-        .pipe(Effect.result);
+        .pipe(
+          Effect.flatMap((res) =>
+            Effect.try({
+              try: () => ({
+                res,
+                ascii: formats.has("ascii") ? res.text?.({ charset, color: false }) : undefined,
+                ansi: formats.has("ansi") ? res.text?.({ charset, color: true }) : undefined,
+              }),
+              catch: (cause) => new DiagramRenderError({ stage: "layout", message: `the ${curatedRenderer.name} renderer broke: ${String(cause)}`, cause }),
+            }),
+          ),
+          Effect.result,
+        );
 
       if (curatedAttempt._tag === "Success") {
-        const res = curatedAttempt.success;
+        const { res } = curatedAttempt.success;
+        ({ ascii, ansi } = curatedAttempt.success);
         engine = res.engine;
         title = res.title;
         eyebrow = res.eyebrow;
@@ -160,8 +181,6 @@ export const renderDiagram = (
         svg = res.svg;
         mxFileXml = res.mxFileXml;
         html = formats.has("html") ? res.html : undefined;
-        ascii = formats.has("ascii") ? res.text({ charset, color: false }) : undefined;
-        ansi = formats.has("ansi") ? res.text({ charset, color: true }) : undefined;
         parts = res.parts;
         warnings.push(...(res.warnings ?? []));
       } else if (
@@ -183,9 +202,12 @@ export const renderDiagram = (
           : `no curated renderer yet for diagram type "${prepared.diagramType}"`;
     }
 
+    const skipped = TEXT_FORMATS.filter((f) => formats.has(f) && (f === "ascii" ? ascii : ansi) === undefined);
+    if (skipped.length > 0) {
+      const who = engine === "mermaid-fallback" ? "only a curated renderer draws" : `the ${curatedRenderer?.name} extension doesn't draw`;
+      warnings.push(`No ${skipped.join(" or ")} output: ${who} a diagram in characters.`);
+    }
     if (engine === "mermaid-fallback") {
-      const skipped = TEXT_FORMATS.filter((f) => formats.has(f));
-      if (skipped.length > 0) warnings.push(`No ${skipped.join(" or ")} output: only a curated renderer draws a diagram in characters.`);
       if (formats.has("parts.json")) warnings.push("No parts.json output: only a curated renderer lists a diagram's parts.");
       const fallback = yield* renderMermaidFallback(prepared.source, theme);
       width = fallback.width;

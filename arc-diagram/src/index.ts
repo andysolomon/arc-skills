@@ -1,6 +1,9 @@
 export * from "./contrast.ts";
 export * from "./diagrams/registry.ts";
+export { flowDiagram } from "./diagrams/flowchart/extension.ts";
 export * from "./diagrams/shared/parts.ts";
+export { escapeXml, midpoint, MONO, mxFile, mxPoint, num, SANS } from "./diagrams/shared/drawio.ts";
+export * from "./diagrams/shared/elk.ts";
 export * from "./diagrams/shared/svg.ts";
 export * from "./diagrams/shared/text.ts";
 export * from "./diagrams/sequence/drawio.ts";
@@ -10,6 +13,7 @@ export * from "./diagrams/sequence/normalize.ts";
 export * from "./diagrams/sequence/view.ts";
 export * from "./engine.ts";
 export * from "./errors.ts";
+export * from "./extension.ts";
 export * from "./export/drawio.ts";
 export * from "./export/html.ts";
 export * from "./export/png.ts";

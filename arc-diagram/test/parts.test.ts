@@ -18,6 +18,8 @@ import { decodeXml } from "./drawio-cells.ts";
  * and nothing that is drawn as a node or a line is left out.
  */
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Extensions installed on this machine stay out of the test.
+process.env["XDG_CONFIG_HOME"] = join(root, "test/no-config");
 const examples = readdirSync(join(root, "examples")).filter((f) => f.endsWith(".mmd"));
 
 const SOURCES: Readonly<Record<string, string>> = {

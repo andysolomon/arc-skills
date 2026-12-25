@@ -59,7 +59,7 @@ export const PaletteTokensSchema = Schema.Struct({
 export type PaletteTokens = typeof PaletteTokensSchema.Type;
 
 export interface ThemeDefinition {
-  readonly name: ThemeName;
+  readonly name: string;
   readonly label: string;
   readonly description: string;
   readonly defaultMode: ColorMode;
@@ -85,7 +85,7 @@ export interface NodeTreatment {
 }
 
 export interface ResolvedTheme {
-  readonly name: ThemeName;
+  readonly name: string;
   readonly label: string;
   readonly description: string;
   readonly mode: ColorMode;
@@ -319,8 +319,9 @@ export const resolveThemeSync = (
   themeName: ThemeName,
   mode?: ColorMode,
   fontSource: FontSource = "system",
-): ResolvedTheme => {
-  const found = THEMES[themeName];
+): ResolvedTheme => resolveDefinition(THEMES[themeName], mode, fontSource);
+
+const resolveDefinition = (found: ThemeDefinition, mode: ColorMode | undefined, fontSource: FontSource): ResolvedTheme => {
   const effectiveMode: ColorMode = mode ?? found.defaultMode;
   return {
     name: found.name,
@@ -336,16 +337,12 @@ export const resolveTheme = (
   themeName: string,
   mode?: ColorMode,
   fontSource: FontSource = "embed",
+  themes: ReadonlyMap<string, ThemeDefinition> = new Map(Object.entries(THEMES)),
 ): Effect.Effect<ResolvedTheme, ThemeNotFoundError> => {
-  if (!Object.hasOwn(THEMES, themeName)) {
-    return Effect.fail(
-      new ThemeNotFoundError({
-        theme: themeName,
-        available: THEME_NAMES,
-      }),
-    );
-  }
-  return Effect.succeed(resolveThemeSync(themeName as ThemeName, mode, fontSource));
+  const found = themes.get(themeName);
+  return found === undefined
+    ? Effect.fail(new ThemeNotFoundError({ theme: themeName, available: [...themes.keys()] }))
+    : Effect.succeed(resolveDefinition(found, mode, fontSource));
 };
 
 export const rgba = (rgb: readonly [number, number, number], alpha: number): string =>

@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const cliPath = join(rootDir, "src", "cli.ts");
+// Extensions installed on this machine stay out of the test.
+process.env["XDG_CONFIG_HOME"] = join(rootDir, "test/no-config");
 
 const walkFiles = (dir: string): Array<string> => {
   const out: Array<string> = [];

@@ -21,7 +21,11 @@ export class DiagramRenderError extends Data.TaggedError("DiagramRenderError")<{
 export class ThemeNotFoundError extends Data.TaggedError("ThemeNotFoundError")<{
   readonly theme: string;
   readonly available: ReadonlyArray<string>;
-}> {}
+}> {
+  override get message(): string {
+    return `There is no theme "${this.theme}". There are ${this.available.join(", ")}.`;
+  }
+}
 
 export type ArcDiagramError =
   | MermaidParseError
