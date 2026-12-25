@@ -5,6 +5,7 @@ import { checkAllThemesContrast } from "./contrast.ts";
 import { extractArcAnnotations } from "./parser/annotations.ts";
 import {
   ALL_FORMATS,
+  CURATED_FORMATS,
   TEXT_FORMATS,
   renderDiagram,
   resolveRequestedModeOption,
@@ -13,8 +14,8 @@ import {
 } from "./pipeline.ts";
 import { THEMES, THEME_NAMES, type FontSource, type ModeOption } from "./themes.ts";
 
-const VALID_FORMATS = new Set<string>([...ALL_FORMATS, ...TEXT_FORMATS]);
-const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = { drawio: "drawio.svg", txt: "ascii", text: "ascii", ans: "ansi" };
+const VALID_FORMATS = new Set<string>([...ALL_FORMATS, ...CURATED_FORMATS]);
+const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = { drawio: "drawio.svg", txt: "ascii", text: "ascii", ans: "ansi", parts: "parts.json" };
 
 const parseFormats = (raw: string): ReadonlyArray<OutputFormat> => {
   const parts = raw
@@ -22,7 +23,7 @@ const parseFormats = (raw: string): ReadonlyArray<OutputFormat> => {
     .map((p) => p.trim().toLowerCase())
     .filter((p) => p.length > 0);
   if (parts.length === 0) return ALL_FORMATS;
-  if (parts.includes("all")) return [...ALL_FORMATS, ...TEXT_FORMATS];
+  if (parts.includes("all")) return [...ALL_FORMATS, ...CURATED_FORMATS];
   const resolved: Array<OutputFormat> = [];
   for (const part of parts) {
     const alias = FORMAT_ALIASES[part];
@@ -48,12 +49,15 @@ const readStdin = (): Effect.Effect<string> =>
       }),
   );
 
-/** Says which text formats were asked for and not written, which happens when Mermaid drew the diagram. */
+/** Says which formats were asked for and not written, which happens when Mermaid drew the diagram. */
 const reportSkipped = (asked: ReadonlyArray<OutputFormat>, written: ReadonlyArray<{ readonly format: OutputFormat }>) => {
   const skipped = TEXT_FORMATS.filter((f) => asked.includes(f) && !written.some((w) => w.format === f));
-  return skipped.length > 0
-    ? Console.log(`  [${skipped.join(", ")}] not written: only a curated renderer draws a diagram in characters`)
-    : Effect.void;
+  return Effect.gen(function* () {
+    if (skipped.length > 0) yield* Console.log(`  [${skipped.join(", ")}] not written: only a curated renderer draws a diagram in characters`);
+    if (asked.includes("parts.json") && !written.some((w) => w.format === "parts.json")) {
+      yield* Console.log("  [parts.json] not written: only a curated renderer lists a diagram's parts");
+    }
+  });
 };
 
 const renderCmd = Command.make(
@@ -91,7 +95,7 @@ const renderCmd = Command.make(
     formats: Flag.String("formats").pipe(
       Flag.withAlias("f"),
       Flag.withDefault("svg,drawio.svg,html,png"),
-      Flag.withDescription("Comma-separated output formats: svg,drawio.svg,html,png, plus ascii (.txt) and ansi (.ans, colored for a terminal), or all"),
+      Flag.withDescription("Comma-separated output formats: svg,drawio.svg,html,png, plus ascii (.txt), ansi (.ans, colored for a terminal) and parts.json (where each node and line is, for other tools), or all"),
     ),
     charset: Flag.Literals("charset", ["unicode", "ascii"] as const).pipe(
       Flag.withDefault("unicode" as const),

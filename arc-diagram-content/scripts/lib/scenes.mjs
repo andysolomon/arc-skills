@@ -38,12 +38,16 @@ window.__timelines["${id}"]=tl;
 // The browser's side, the same for every chart. S is the scene's own data.
 const PLAY = `
 var cam=document.getElementById(S.id+'-cam'),stage=document.getElementById(S.id+'-stage');
+// arc-diagram's own selectors say which elements each part is.
+S.parts.forEach(function(p){Array.prototype.forEach.call(cam.querySelectorAll(p[2]),function(el){el.setAttribute('data-'+p[0],p[1])})});
 var part=function(k,v){return Array.prototype.slice.call(cam.querySelectorAll('[data-'+k+'="'+v+'"]'))};
 var shot=function(i){return document.getElementById(S.id+'-shot-'+i)};
 var ring=document.getElementById(S.id+'-ring');
 // A sequence's actors stay at the top of the window while the camera goes down the messages.
+var band=document.getElementById(S.id+'-band');
+if(band){var top=part('n',S.heads[0])[0];top.parentNode.insertBefore(band,top)}
 var move=function(c,at,dur){tl.to(cam,{x:c.x,y:c.y,scale:c.scale,duration:dur,ease:'power3.inOut'},at);
-  if(S.heads.length)tl.to(S.heads.reduce(function(a,n){return a.concat(part('n',n))},[document.getElementById(S.id+'-band')]),{y:c.head,duration:dur,ease:'power3.inOut'},at)};
+  if(S.heads.length)tl.to(S.heads.reduce(function(a,n){return a.concat(part('n',n))},[band]),{y:c.head,duration:dur,ease:'power3.inOut'},at)};
 tl.set(cam,{x:S.wide.x,y:S.wide.y,scale:S.wide.scale},0);
 if(!S.first)tl.to(stage,{opacity:1,duration:0.35,ease:'power2.out'},0);
 var up=-1;
@@ -65,21 +69,21 @@ tl.to(stage,{opacity:0,duration:0.3,ease:'power2.in'},S.end);`;
 function chartScene(film, scene, c, time, n, of, first) {
   const id = scene.id, shots = scene.beats.filter((b) => b.shot);
   const full = { w: W - EDGE * 2, h: VH }, view = shots.length ? { w: NARROW, h: VH } : full;
-  const heads = c.kind === "sequence" ? Object.keys(c.nodes) : [];
+  const heads = c.layout === "sequence" ? Object.keys(c.nodes) : [];
   const steps = reveal(c, scene.beats);
   const beats = scene.beats.map((b, i) => {
-    const focus = c.kind === "sequence" ? null : c.nodes[nodeIds(c, b.focus ?? b.show.at(-1))[0]];
+    const focus = c.layout === "sequence" ? null : c.nodes[nodeIds(c, b.focus ?? b.show.at(-1))[0]];
     const cam = focus ? camera(c, view, [...(b.show ?? []).flatMap((x) => nodeIds(c, x)).map((x) => c.nodes[x]), focus], focus) : sequenceCamera(c, view, b.steps);
     return { t: time.beats[i], ...steps[i], cam, shot: b.shot ? shots.indexOf(b) : -1,
       ring: focus && { x: focus.x - 3, y: focus.y - 3, width: focus.w + 6, height: focus.h + 6, rx: focus.rx + 3 } };
   });
-  const S = { id, first, heads, wide: { ...camera(c, view), head: 0 }, whole: { ...camera(c, full), head: 0 }, beats, pull: time.pull, end: r3(time.dur - 0.4) };
+  const S = { id, first, heads, parts: c.parts, wide: { ...camera(c, view), head: 0 }, whole: { ...camera(c, full), head: 0 }, beats, pull: time.pull, end: r3(time.dur - 0.4) };
   const p = c.colors;
   let svg = scoped(c.svg, id);
   if (heads.length) {
     // Paper behind the actors, so messages that have gone by don't show between them.
     const foot = Math.max(...heads.map((h) => c.nodes[h].y + c.nodes[h].h)) + 4;
-    svg = svg.replace("<g data-actor-id", `<rect id="${id}-band" x="0" y="${r3(foot - c.h)}" width="${c.w}" height="${c.h}" fill="${p.paper}"></rect><g data-actor-id`);
+    svg = svg.replace("</svg>", `<rect id="${id}-band" x="0" y="${r3(foot - c.h)}" width="${c.w}" height="${c.h}" fill="${p.paper}"></rect></svg>`);
   } else svg = svg.replace("</svg>", `<rect id="${id}-ring" x="0" y="0" width="10" height="10" rx="8" fill="none" stroke="${p.accent}" stroke-width="2.2" style="opacity:0"></rect></svg>`);
   const cards = shots.map((b, i) => { const s = pngSize(path.join(film.dir, b.shot));
     return `<div class="shot${s.h > s.w ? " tall" : ""}" id="${id}-shot-${i}" style="opacity:0"><div class="frame"><img src="assets/shots/${id}-${i}.png" alt="" /></div><div class="label"><span class="dot"></span>${esc(b.label)}</div></div>`; }).join("\n");

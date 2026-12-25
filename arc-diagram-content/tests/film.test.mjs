@@ -5,7 +5,7 @@ import { lint, parseSay, reveal, sentences } from "../scripts/lib/storyboard.mjs
 import { align, camera, quietest, schedule, sequenceCamera, voiced } from "../scripts/lib/timing.mjs";
 
 const box = (x, y = 0) => ({ x, y, w: 100, h: 40, rx: 6 });
-const STATE = { kind: "state", w: 1200, h: 300, nodes: { s: box(0), A: box(100), B: box(400), C: box(700), e: box(1000) }, arrows: {}, groups: {}, marks: [{ id: "s", shape: "start" }, { id: "e", shape: "end" }],
+const STATE = { layout: "graph", w: 1200, h: 300, nodes: { s: box(0), A: box(100), B: box(400), C: box(700), e: box(1000) }, arrows: {}, groups: {}, marks: [{ id: "s", shape: "start" }, { id: "e", shape: "end" }],
   edges: [{ i: 0, from: "s", to: "A" }, { i: 1, from: "A", to: "B" }, { i: 2, from: "B", to: "A" }, { i: 3, from: "B", to: "C" }, { i: 4, from: "C", to: "e" }] };
 const film = (scene = {}, top = {}) => ({ name: "f", voice: "kokoro:af_heart", ...top, scenes: [{ id: "a", chart: "a.mmd", title: "A", say: "First {2} second {3} third.", beats: [{ show: ["A"] }, { show: ["B"] }, { show: ["C"] }], ...scene }] });
 const errors = (f, charts = { "a.mmd": STATE }) => lint(f, charts, () => null).errors;
@@ -44,7 +44,7 @@ test("a group comes on with the first node in it, and brings its own start mark"
   assert.deepEqual(reveal(c, [{ show: ["A"] }, { show: ["B"] }]), [{ nodes: ["A"], edges: [] }, { nodes: ["G", "g", "B"], edges: [0, 1] }]);
 });
 test("a sequence beat brings its messages and their actors", () => {
-  const seq = { kind: "sequence", groups: {}, marks: [], edges: [{ i: 1, from: "X", to: "Y" }, { i: 2, from: "Y", to: "Z" }] };
+  const seq = { layout: "sequence", groups: {}, marks: [], edges: [{ i: 1, from: "X", to: "Y" }, { i: 2, from: "Y", to: "Z" }] };
   assert.deepEqual(reveal(seq, [{ steps: [1] }, { steps: [2] }]), [{ nodes: ["X", "Y"], edges: [1] }, { nodes: ["Z"], edges: [2] }]);
 });
 

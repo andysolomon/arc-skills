@@ -27,6 +27,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
    Optional flags:
 
    - `--formats ascii,ansi` draws a curated diagram in characters: a `.txt` file, and an `.ans` file in the theme's colors. `--charset ascii` uses `+`, `-` and `|` alone.
+   - `--formats parts.json` lists a curated drawing's nodes and lines, with their boxes and CSS selectors, for a tool that builds on the SVG.
    - `--dots` adds a dot pattern to the paper.
    - `--framed` puts a border around the diagram in the HTML.
    - `--fonts system` leaves the fonts out of SVG and HTML, saving about 45 KB each.
