@@ -2,6 +2,8 @@ import { Console, Effect, FileSystem, Option, Path } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { checkAllThemesContrast } from "./contrast.ts";
+import { BUILT_IN } from "./diagrams/registry.ts";
+import { loadExtensions, projectOf, setTrust, type Extensions } from "./extensions/load.ts";
 import { extractArcAnnotations } from "./parser/annotations.ts";
 import {
   ALL_FORMATS,
@@ -13,7 +15,7 @@ import {
   type OutputFormat,
 } from "./pipeline.ts";
 import { linkCmd, reviewCmd } from "./remote/commands.ts";
-import { THEMES, THEME_NAMES, type FontSource, type ModeOption } from "./themes.ts";
+import { THEME_NAMES, type FontSource, type ModeOption } from "./themes.ts";
 
 const VALID_FORMATS = new Set<string>([...ALL_FORMATS, ...CURATED_FORMATS]);
 const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = { drawio: "drawio.svg", txt: "ascii", text: "ascii", ans: "ansi", parts: "parts.json" };
@@ -51,15 +53,33 @@ const readStdin = (): Effect.Effect<string> =>
   );
 
 /** Says which formats were asked for and not written, which happens when Mermaid drew the diagram. */
-const reportSkipped = (asked: ReadonlyArray<OutputFormat>, written: ReadonlyArray<{ readonly format: OutputFormat }>) => {
+const reportSkipped = (asked: ReadonlyArray<OutputFormat>, written: ReadonlyArray<{ readonly format: OutputFormat }>, byMermaid: boolean) => {
   const skipped = TEXT_FORMATS.filter((f) => asked.includes(f) && !written.some((w) => w.format === f));
   return Effect.gen(function* () {
-    if (skipped.length > 0) yield* Console.log(`  [${skipped.join(", ")}] not written: only a curated renderer draws a diagram in characters`);
+    if (skipped.length > 0) yield* Console.log(`  [${skipped.join(", ")}] not written: ${byMermaid ? "only a curated renderer draws" : "this extension doesn't draw"} a diagram in characters`);
     if (asked.includes("parts.json") && !written.some((w) => w.format === "parts.json")) {
       yield* Console.log("  [parts.json] not written: only a curated renderer lists a diagram's parts");
     }
   });
 };
+
+const extensionFlags = {
+  extension: Flag.String("extension").pipe(
+    Flag.withAlias("x"),
+    Flag.atLeast(0),
+    Flag.withDescription("Load an extension file or folder for this run. Repeat it for more"),
+  ),
+  noExtensions: Flag.Boolean("no-extensions").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("Leave out the extensions in your own and the project's folder"),
+  ),
+};
+
+const warnAbout = ({ warnings }: Extensions) => Effect.forEach(warnings, (w) => Console.error(`warning: ${w}`), { discard: true });
+
+/** The extensions for a command that isn't about one diagram. */
+const loadedHere = (args: { readonly extension: ReadonlyArray<string>; readonly noExtensions: boolean }) =>
+  loadExtensions({ files: args.extension, only: args.noExtensions }).pipe(Effect.tap(warnAbout));
 
 const renderCmd = Command.make(
   "render",
@@ -77,10 +97,10 @@ const renderCmd = Command.make(
       Flag.optional,
       Flag.withDescription("Output filename stem (defaults to input filename stem or 'diagram')"),
     ),
-    theme: Flag.Literals("theme", THEME_NAMES).pipe(
+    theme: Flag.String("theme").pipe(
       Flag.withAlias("t"),
       Flag.optional,
-      Flag.withDescription("Built-in arc-diagram theme"),
+      Flag.withDescription(`Theme: ${THEME_NAMES.join(", ")}, or one from an extension`),
     ),
     mode: Flag.Literals("mode", ["light", "dark", "auto", "both"] as const).pipe(
       Flag.withAlias("m"),
@@ -135,6 +155,7 @@ const renderCmd = Command.make(
       Flag.withDefault(false),
       Flag.withDescription("Print machine-readable JSON summary"),
     ),
+    ...extensionFlags,
   },
   (args) =>
     Effect.gen(function* () {
@@ -156,7 +177,15 @@ const renderCmd = Command.make(
         annotations.mode,
       );
 
+      const extensions = yield* loadExtensions({
+        files: args.extension,
+        only: args.noExtensions,
+        near: args.input === "-" ? undefined : path.dirname(args.input),
+      });
+      if (!args.json) yield* warnAbout(extensions);
+
       const commonOptions = {
+        registry: extensions.registry,
         theme: Option.getOrUndefined(args.theme),
         fonts: args.fonts,
         title: Option.getOrUndefined(args.title),
@@ -197,7 +226,7 @@ const renderCmd = Command.make(
                 mode: "both",
                 width: lightArtifacts.width,
                 height: lightArtifacts.height,
-                warnings: [...new Set([...lightArtifacts.warnings, ...darkArtifacts.warnings])],
+                warnings: [...new Set([...extensions.warnings, ...lightArtifacts.warnings, ...darkArtifacts.warnings])],
                 written,
               },
               null,
@@ -216,7 +245,7 @@ const renderCmd = Command.make(
         for (const file of written) {
           yield* Console.log(`  [${file.format}] ${file.path}`);
         }
-        yield* reportSkipped(selectedFormats, written);
+        yield* reportSkipped(selectedFormats, written, lightArtifacts.engine === "mermaid-fallback");
         return;
       }
 
@@ -244,7 +273,7 @@ const renderCmd = Command.make(
               mode: artifacts.mode,
               width: artifacts.width,
               height: artifacts.height,
-              warnings: artifacts.warnings,
+              warnings: [...extensions.warnings, ...artifacts.warnings],
               written: writeResult.written,
             },
             null,
@@ -263,24 +292,25 @@ const renderCmd = Command.make(
       for (const file of writeResult.written) {
         yield* Console.log(`  [${file.format}] ${file.path}`);
       }
-      yield* reportSkipped(selectedFormats, writeResult.written);
+      yield* reportSkipped(selectedFormats, writeResult.written, artifacts.engine === "mermaid-fallback");
     }),
 ).pipe(Command.withDescription("Render a Mermaid diagram into SVG, drawio.svg, HTML, PNG, and text"));
 
-const themesCmd = Command.make("themes", {}, () =>
+const themesCmd = Command.make("themes", extensionFlags, (args) =>
   Effect.gen(function* () {
-    for (const name of THEME_NAMES) {
-      const def = THEMES[name];
+    const { registry } = yield* loadedHere(args);
+    for (const def of registry.themes.values()) {
       yield* Console.log(
         `${def.name.padEnd(14)} default=${def.defaultMode.padEnd(5)} light=${def.light.accent} dark=${def.dark.accent}  ${def.description}`,
       );
     }
   }),
-).pipe(Command.withDescription("List built-in arc-diagram themes"));
+).pipe(Command.withDescription("List the themes"));
 
-const checkContrastCmd = Command.make("check-contrast", {}, () =>
+const checkContrastCmd = Command.make("check-contrast", extensionFlags, (args) =>
   Effect.gen(function* () {
-    const results = yield* checkAllThemesContrast();
+    const { registry } = yield* loadedHere(args);
+    const results = yield* checkAllThemesContrast(registry.themes.values());
     const failures = results.filter((r) => !r.pass);
     for (const r of results) {
       const status = r.pass ? "PASS" : "FAIL";
@@ -295,13 +325,44 @@ const checkContrastCmd = Command.make("check-contrast", {}, () =>
     }
     yield* Console.log(`All ${results.length} theme contrast checks passed.`);
   }),
-).pipe(Command.withDescription("Verify WCAG 2.1 contrast thresholds for every curated theme"));
+).pipe(Command.withDescription("Verify WCAG 2.1 contrast thresholds for every theme"));
+
+const folder = Argument.String("project").pipe(Argument.withDefault("."), Argument.withDescription("A folder in the project (default: this one)"));
+
+const trustCmd = (name: string, trust: boolean, about: string) =>
+  Command.make(name, { folder }, (args) =>
+    Effect.gen(function* () {
+      const project = yield* projectOf(args.folder);
+      if (project === undefined) return yield* Effect.fail(new Error(`No .arc-diagram/extensions in or above ${args.folder}`));
+      yield* setTrust(project, trust);
+      yield* Console.log(trust ? `The extensions in ${project} now run whenever you draw a diagram there.` : `The extensions in ${project} no longer run.`);
+    }),
+  ).pipe(Command.withDescription(about));
+
+const extensionsCmd = Command.make("extensions", extensionFlags, (args) =>
+  Effect.gen(function* () {
+    const { loaded } = yield* loadedHere(args);
+    const types = [...new Set([...BUILT_IN.diagrams.values()].map((d) => d.name))];
+    yield* Console.log(`built in: diagrams ${types.join(", ")}; themes ${[...BUILT_IN.themes.keys()].join(", ")}`);
+    for (const { path, from, diagrams, themes } of loaded) {
+      yield* Console.log(`${path} (${from})`);
+      for (const d of diagrams) yield* Console.log(`  diagram ${d.name}: ${d.types.map((t) => (BUILT_IN.diagrams.has(t) ? `${t}, replacing the built-in one` : t)).join(", ")}`);
+      for (const t of themes) yield* Console.log(`  theme ${t.name}${BUILT_IN.themes.has(t.name) ? ", replacing the built-in one" : ""}`);
+    }
+  }),
+).pipe(
+  Command.withDescription("List what draws the diagrams: the built-in types and themes, and your extensions"),
+  Command.withSubcommands([
+    trustCmd("trust", true, "Let the extensions in a project's .arc-diagram/extensions run, with your permissions"),
+    trustCmd("untrust", false, "Stop a project's extensions from running"),
+  ]),
+);
 
 export const rootCommand = Command.make("arc-diagram").pipe(
   Command.withDescription(
     "Mermaid-first curated diagram renderer (Effect TS + Effect UI) exporting SVG, drawio.svg, HTML, PNG, and text",
   ),
-  Command.withSubcommands([renderCmd, reviewCmd, linkCmd, themesCmd, checkContrastCmd]),
+  Command.withSubcommands([renderCmd, reviewCmd, linkCmd, themesCmd, checkContrastCmd, extensionsCmd]),
 );
 
 const program = Command.run(rootCommand, {

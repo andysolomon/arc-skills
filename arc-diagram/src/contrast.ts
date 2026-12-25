@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ENTITY_HEADER_TINT, TERMINAL_TINT, THEMES, THEME_NAMES, type ColorMode, type PaletteTokens, type ThemeName } from "./themes.ts";
+import { ENTITY_HEADER_TINT, TERMINAL_TINT, THEMES, type ColorMode, type PaletteTokens, type ThemeDefinition } from "./themes.ts";
 
 export interface RgbaColor {
   readonly r: number;
@@ -9,7 +9,7 @@ export interface RgbaColor {
 }
 
 export interface ContrastCheck {
-  readonly theme: ThemeName;
+  readonly theme: string;
   readonly mode: ColorMode;
   readonly token: string;
   readonly foreground: string;
@@ -88,7 +88,7 @@ export const contrastRatio = (foreground: string, background: string): number =>
 };
 
 export const checkPaletteContrast = (
-  theme: ThemeName,
+  theme: string,
   mode: ColorMode,
   tokens: PaletteTokens,
 ): ReadonlyArray<ContrastCheck> => {
@@ -166,13 +166,12 @@ export const checkPaletteContrast = (
   return checks;
 };
 
-export const checkAllThemesContrast = (): Effect.Effect<ReadonlyArray<ContrastCheck>> =>
+export const checkAllThemesContrast = (
+  themes: Iterable<ThemeDefinition> = Object.values(THEMES),
+): Effect.Effect<ReadonlyArray<ContrastCheck>> =>
   Effect.sync(() =>
-    THEME_NAMES.flatMap((name) => {
-      const def = THEMES[name];
-      return [
-        ...checkPaletteContrast(name, "light", def.light),
-        ...checkPaletteContrast(name, "dark", def.dark),
-      ];
-    }),
+    [...themes].flatMap(({ name, light, dark }) => [
+      ...checkPaletteContrast(name, "light", light),
+      ...checkPaletteContrast(name, "dark", dark),
+    ]),
   );

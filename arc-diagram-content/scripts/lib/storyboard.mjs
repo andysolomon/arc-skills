@@ -1,5 +1,4 @@
 // Reads a storyboard and says what is wrong with it, before anything slow runs.
-const THEMES = ["arc", "chalk", "amber", "cobalt", "ink"];
 const KEYS = { film: ["name", "theme", "mode", "eyebrow", "voice", "tempo", "music", "scenes"], chart: ["id", "chart", "title", "say", "beats"], card: ["id", "eyebrow", "lines", "sub", "say"], beat: ["show", "steps", "focus", "shot", "label"] };
 
 /** Narration without its beat marks, and the word each mark {n} comes before. */
@@ -25,7 +24,6 @@ export function lint(film, charts, shotSize) {
   const unknown = (o, kind, at) => { for (const k of Object.keys(o)) if (!KEYS[kind].includes(k)) errors.push(`${at}: "${k}" isn't a field here; the fields are ${KEYS[kind].join(", ")}`); };
   unknown(film, "film", "storyboard");
   if (!/^[a-z0-9-]+$/.test(film.name ?? "")) errors.push('storyboard: "name" is the file name of the film: lower case, digits and hyphens');
-  if (!THEMES.includes(film.theme ?? "arc")) errors.push(`storyboard: theme is one of ${THEMES.join(", ")}`);
   if (!["light", "dark"].includes(film.mode ?? "dark")) errors.push("storyboard: mode is light or dark");
   if (!/^(studio|kokoro|file):.+/.test(film.voice ?? "")) errors.push('storyboard: "voice" is studio:<channel>, kokoro:<voice> or file:<recording>');
   if (!/^(studio|none|file:.+)$/.test(film.music ?? "none")) errors.push('storyboard: "music" is studio, none or file:<track>');

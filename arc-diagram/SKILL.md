@@ -10,8 +10,8 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
 
 ## Steps
 
-1. **Check that Mermaid fits the request.** Use this skill for diagrams expressible in Mermaid syntax. Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram` and `classDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts such as bar, line, donut, or heatmap figures. Completion: the Mermaid diagram type and output formats (`svg`, `drawio.svg`, `html`, `png`, `ascii`, `ansi`) are chosen.
-2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Keep the syntax valid for stock Mermaid so fallback works without edits. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md), [references/er-spec.md](references/er-spec.md) or [references/class-spec.md](references/class-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
+1. **Check that Mermaid fits the request.** Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram` and `classDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts. Completion: the Mermaid diagram type and output formats are chosen.
+2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md), [references/er-spec.md](references/er-spec.md) or [references/class-spec.md](references/class-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
 3. **Select a theme and color mode.** Pick `light`, `dark`, `auto` for SVG and HTML that follow the reader's system, or `both` for `-light` and `-dark` files. [references/themes.md](references/themes.md) compares the themes. Completion: a theme slug and color mode are set.
 4. **Render the outputs.** Run `npm install` inside `<skill-dir>` if `node_modules` does not exist. Then run the renderer:
 
@@ -45,6 +45,10 @@ Only when the user asks, because these upload the source to arc-diagram-web:
 
 - `cli.ts review <diagram.mmd> --proposed <new.mmd> --from <your name>` prints an address and waits. Run it in the background and give the user the address. There they keep, drop or comment on each change; then it saves what they kept and prints what they said. If it stops first, run it again. In the new file, `%% @arc change "Title": NodeA, A->B | why` groups and explains changes.
 - `cli.ts link <diagram.mmd>` makes or updates a page that walks through the diagram, and prints its address and a README picture. `%% @arc step A->B: Title | detail` sets the steps. `--delete` removes it.
+
+## Extensions
+
+An extension adds a diagram type or a theme. [src/extension.ts](src/extension.ts) says how to write one and where to put it, and `cli.ts extensions` lists what is loaded. A project's extensions are programs that run with the user's permissions: run `extensions trust` only when the user asks for it.
 
 ## Rules
 

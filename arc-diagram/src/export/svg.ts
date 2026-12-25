@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Html, HtmlServer } from "effect/ui/html";
 import type { CuratedView } from "../diagrams/shared/svg.ts";
-import type { CuratedEngine, RenderEngine } from "../engine.ts";
+import type { RenderEngine } from "../engine.ts";
 import { DiagramRenderError } from "../errors.ts";
 import type { ResolvedTheme } from "../themes.ts";
 
@@ -47,7 +47,7 @@ export const enrichSvgAccessibilityAndSource = (
  */
 export const renderCuratedSvgString = (params: {
   readonly view: CuratedView;
-  readonly engine: CuratedEngine;
+  readonly engine: RenderEngine;
   readonly title: string;
   readonly description: string;
   readonly mermaidSource: string;
