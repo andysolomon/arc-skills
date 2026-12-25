@@ -14,9 +14,11 @@ import { buildSequenceMxFile } from "../src/diagrams/sequence/drawio.ts";
 import { layoutSequenceDiagram, type SequenceLayout } from "../src/diagrams/sequence/layout.ts";
 import type { SequenceDiagramModel } from "../src/diagrams/sequence/model.ts";
 import { normalizeSequenceModel } from "../src/diagrams/sequence/normalize.ts";
+import { sequenceTextScene } from "../src/diagrams/sequence/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
+import { textProblems } from "./text-checks.ts";
 
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
 const SEED = Number(process.env["FC_SEED"] ?? 20261219);
@@ -381,6 +383,25 @@ describe("sequence layout properties (fast-check)", () => {
 });
 
 // Shrunk counterexamples that fast-check or a probe found, kept as plain examples.
+describe("sequence text export properties (fast-check)", () => {
+  it("writes every actor, message, guard and note whole in characters, and none over another", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { layout } = await render(d);
+        const expected = [
+          ...layout.actors.map((a) => a.actor.label),
+          ...layout.messages.map((m) => m.text),
+          ...layout.notes.flatMap((n) => n.lines),
+          ...layout.boxes.map((b) => b.label),
+          ...layout.fragments.flatMap((f) => [f.operatorLabel, f.firstGuardText, ...f.dividers.map((v) => v.guardText)]),
+        ];
+        assert.deepEqual(textProblems(sequenceTextScene(layout, THEME), expected), [], toMermaid(d));
+      }),
+      params,
+    );
+  });
+});
+
 describe("sequence layout regressions", () => {
   const cases: ReadonlyArray<readonly [string, string]> = [
     [

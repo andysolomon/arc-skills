@@ -12,10 +12,13 @@ import fc from "fast-check";
 import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
 import { layoutFlowchart, type FlowchartLayout, type PositionedFlowEdge, type PositionedFlowNode, type Rect } from "../src/diagrams/flowchart/layout.ts";
 import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
+import { flowchartTextScene } from "../src/diagrams/flowchart/text.ts";
 import { normalizeStateModel } from "../src/diagrams/state/normalize.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
+import { flowArrowProblems, flowTexts } from "./flow-text-checks.ts";
+import { textProblems } from "./text-checks.ts";
 import {
   ancestors,
   arrowheads,
@@ -581,6 +584,14 @@ const layoutRules = (from: fc.Arbitrary<Diagram>, most: { readonly hiding: numbe
         assert.equal(end, `${m.clusters.some((c) => c.id === id) ? "c" : "n"}-${id}`);
       }
     }
+  }));
+
+  it("writes every label whole in characters, and none over another", always((l, m) => {
+    assert.deepEqual(textProblems(flowchartTextScene(m, l, THEME), flowTexts(l)), []);
+  }));
+
+  it("draws every arrowhead in characters", always((l, m) => {
+    assert.deepEqual(flowArrowProblems(l, flowchartTextScene(m, l, THEME)), []);
   }));
 
   it("declines rarely: under 1% of generated state diagrams fall back for layout", async () => {

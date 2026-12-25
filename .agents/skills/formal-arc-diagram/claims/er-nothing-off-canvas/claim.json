@@ -89,6 +89,9 @@
     "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
     "arc-diagram/src/themes.ts": "colors, fonts and the names of roles; the layout reads no value from it",
     "arc-diagram/src/contrast.ts": "color arithmetic for the draw.io export; it places nothing",
-    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing"
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing",
+    "arc-diagram/src/text/grid.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/src/text/scene.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/test/text-checks.ts": "reads the text export back for another property; it places nothing"
   }
 }

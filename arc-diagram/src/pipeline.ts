@@ -9,6 +9,7 @@ import {
 } from "./errors.ts";
 import { buildFallbackMxFile, embedDrawioContent } from "./export/drawio.ts";
 import { embedSvgFonts } from "./export/fonts.ts";
+import type { Charset } from "./text/grid.ts";
 import { renderDiagramHtml } from "./export/html.ts";
 import { renderSvgToPng } from "./export/png.ts";
 import { enrichSvgAccessibilityAndSource } from "./export/svg.ts";
@@ -26,8 +27,14 @@ import {
   type ThemeName,
 } from "./themes.ts";
 
-export type OutputFormat = "svg" | "drawio.svg" | "html" | "png";
+export type OutputFormat = "svg" | "drawio.svg" | "html" | "png" | "ascii" | "ansi";
+/** The formats written when none are asked for. */
 export const ALL_FORMATS: ReadonlyArray<OutputFormat> = ["svg", "drawio.svg", "html", "png"];
+/**
+ * The diagram in characters: `ascii` is a plain `.txt`, `ansi` an `.ans` in the theme's colors
+ * for a terminal. Only the curated renderers draw them, so they are written on request.
+ */
+export const TEXT_FORMATS: ReadonlyArray<OutputFormat> = ["ascii", "ansi"];
 
 export type RenderEngineChoice = "auto" | "curated" | "mermaid";
 export type SingleRenderMode = ColorMode | "auto";
@@ -44,6 +51,8 @@ export interface RenderDiagramOptions {
   readonly engine?: RenderEngineChoice | undefined;
   readonly formats?: ReadonlyArray<OutputFormat> | undefined;
   readonly pngScale?: number | undefined;
+  /** What the text formats draw with: box-drawing characters, or `+`, `-` and `|` only. */
+  readonly charset?: Charset | undefined;
 }
 
 export interface RenderedDiagramArtifacts {
@@ -61,6 +70,8 @@ export interface RenderedDiagramArtifacts {
   readonly drawioSvg?: string | undefined;
   readonly html?: string | undefined;
   readonly png?: Uint8Array | undefined;
+  readonly ascii?: string | undefined;
+  readonly ansi?: string | undefined;
 }
 
 /**
@@ -69,7 +80,7 @@ export interface RenderedDiagramArtifacts {
  * 2. Resolve theme & polarity (CLI overrides `%% @arc` annotations, which override defaults).
  * 3. Attempt curated renderer from `CURATED_RENDERERS` (unless `engine === "mermaid"`).
  * 4. Automatically fall back to `mermaid.render()` if diagram type is unsupported or curated renderer declines.
- * 5. Emit requested outputs (`svg`, `drawio.svg`, `html`, `png`).
+ * 5. Emit requested outputs (`svg`, `drawio.svg`, `html`, `png`, and from a curated renderer `ascii` and `ansi`).
  */
 export const renderDiagram = (
   source: string,
@@ -110,6 +121,9 @@ export const renderDiagram = (
     let svg = "";
     let mxFileXml = "";
     let html: string | undefined;
+    let ascii: string | undefined;
+    let ansi: string | undefined;
+    const charset = options.charset ?? "unicode";
     const warnings = [...prepared.warnings];
 
     if (curatedRenderer !== undefined) {
@@ -137,6 +151,8 @@ export const renderDiagram = (
         svg = res.svg;
         mxFileXml = res.mxFileXml;
         html = formats.has("html") ? res.html : undefined;
+        ascii = formats.has("ascii") ? res.text({ charset, color: false }) : undefined;
+        ansi = formats.has("ansi") ? res.text({ charset, color: true }) : undefined;
         warnings.push(...(res.warnings ?? []));
       } else if (
         engineChoice === "curated" &&
@@ -158,6 +174,8 @@ export const renderDiagram = (
     }
 
     if (engine === "mermaid-fallback") {
+      const skipped = TEXT_FORMATS.filter((f) => formats.has(f));
+      if (skipped.length > 0) warnings.push(`No ${skipped.join(" or ")} output: only a curated renderer draws a diagram in characters.`);
       const fallback = yield* renderMermaidFallback(prepared.source, theme);
       width = fallback.width;
       height = fallback.height;
@@ -222,6 +240,8 @@ export const renderDiagram = (
       drawioSvg,
       html,
       png,
+      ascii,
+      ansi,
     };
   });
 
@@ -276,6 +296,22 @@ export const writeDiagramArtifacts = (
             const outPath = path.join(outDir, `${baseName}.png`);
             yield* fs.writeFile(outPath, artifacts.png);
             written.push({ format: "png", path: outPath });
+          }
+          break;
+        }
+        case "ascii": {
+          if (artifacts.ascii !== undefined) {
+            const outPath = path.join(outDir, `${baseName}.txt`);
+            yield* fs.writeFileString(outPath, artifacts.ascii);
+            written.push({ format: "ascii", path: outPath });
+          }
+          break;
+        }
+        case "ansi": {
+          if (artifacts.ansi !== undefined) {
+            const outPath = path.join(outDir, `${baseName}.ans`);
+            yield* fs.writeFileString(outPath, artifacts.ansi);
+            written.push({ format: "ansi", path: outPath });
           }
           break;
         }

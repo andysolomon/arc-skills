@@ -17,9 +17,12 @@ import { buildFlowchartMxFile } from "../src/diagrams/flowchart/drawio.ts";
 import { layoutFlowchart, type FlowchartLayout } from "../src/diagrams/flowchart/layout.ts";
 import type { FlowchartModel } from "../src/diagrams/flowchart/model.ts";
 import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts";
+import { flowchartTextScene } from "../src/diagrams/flowchart/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
+import { flowArrowProblems, flowTexts } from "./flow-text-checks.ts";
+import { textProblems } from "./text-checks.ts";
 import {
   ancestors,
   arrowheads,
@@ -555,6 +558,30 @@ describe("flowchart layout properties (fast-check)", () => {
 });
 
 // Shrunk counterexamples that fast-check found, kept as plain examples.
+describe("flowchart text export properties (fast-check)", () => {
+  it("writes every label whole in characters, and none over another", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { model, layout } = await render(d);
+        fc.pre(layout !== undefined);
+        assert.deepEqual(textProblems(flowchartTextScene(model, layout!, THEME), flowTexts(layout!)), [], toMermaid(d));
+      }),
+      params,
+    );
+  });
+
+  it("draws every arrowhead in characters", async () => {
+    await fc.assert(
+      fc.asyncProperty(diagram, async (d) => {
+        const { model, layout } = await render(d);
+        fc.pre(layout !== undefined);
+        assert.deepEqual(flowArrowProblems(layout!, flowchartTextScene(model, layout!, THEME)), [], toMermaid(d));
+      }),
+      params,
+    );
+  });
+});
+
 describe("flowchart layout regressions", () => {
   it("keeps a subgraph title clear of an edge label entering the subgraph", async () => {
     // The title was drawn at the subgraph's left edge, where another rank's edge label sat.

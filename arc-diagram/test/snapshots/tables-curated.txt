@@ -1,0 +1,18 @@
+                                                     ╭────────────────────────────────────────╮
+                                                     │ EMPLOYEE                               │
+                                 has                 ├────────────────────────────────────────┤
+                             ╭─────────────────────┼┼│                                        │
+                             │                       │ PK id                              int │
+                             │                   ╭─┼┼│                                        │                                              ╭────────────────╮
+                             │           manages │   │                                        │               ╭───────────────╮    houses    │ OFFICE      HR │
+                             │                   ╰─○<│ FK manager_id                      int │               │ DEPARTMENT    │┼○┄┄┄┄┄┄┄┄┄┄○┼│ synced nightly │
+                             │                       │    The person this employee reports to │    employs    ├───────────────┤              ╰────────────────╯
+                             │                       │ FK department_id                   int │>┼───────────┼┼│ PK id     int │
+                             │                       │ UK email                  varchar(255) │               │    name  text │
+                             │                       ╰────────────────────────────────────────╯               ╰───────────────╯
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮   │
+┆ ASSIGNMENT        JOIN ┆   │                       ╭────────────╮
+├────────────────────────┤   │                       │ PROJECT    │
+┆ PK FK employee_id  int ┆>○─╯   has                 ├────────────┤
+┆ PK FK project_id   int ┆>○───────────────────────┼┼│ PK id  int │
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯                           ╰────────────╯

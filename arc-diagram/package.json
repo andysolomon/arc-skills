@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Mermaid diagram renderer built with Effect TS and Effect UI that outputs SVG, drawio.svg, HTML, and PNG with automatic Mermaid fallback.",
+  "description": "Mermaid diagram renderer built with Effect TS and Effect UI that outputs SVG, drawio.svg, HTML, PNG, and text with automatic Mermaid fallback.",
   "engines": {
     "node": ">=24.0.0"
   },

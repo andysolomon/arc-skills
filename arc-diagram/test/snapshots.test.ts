@@ -1,7 +1,8 @@
 /**
- * Byte-for-byte snapshots of the SVG, drawio.svg and HTML the pipeline writes. They pin the
+ * Byte-for-byte snapshots of the SVG, drawio.svg, HTML and text the pipeline writes. They pin the
  * output across refactors: a change that moves code without meaning to change a diagram must
- * leave every file here identical. PNG is left out because it is rasterized from the SVG.
+ * leave every file here identical. PNG is left out because it is rasterized from the SVG, and
+ * the colored text because it is the plain text with colors.
  *
  * After a change that is meant to alter output, look at the diff, then rewrite the files:
  * `UPDATE_SNAPSHOTS=1 node --test test/snapshots.test.ts`.
@@ -126,6 +127,32 @@ describe("output snapshots", () => {
       compare(`${c.name}.drawio.svg`, out.drawioSvg);
       assert.ok(out.html !== undefined);
       compare(`${c.name}.html`, out.html);
+    });
+  }
+});
+
+// The theme and mode do not change what is drawn in characters, so each diagram has one file.
+const textCases: ReadonlyArray<{ readonly name: string; readonly source: string; readonly charset?: "ascii" }> = [
+  { name: "oauth", source: example("oauth-refresh") },
+  { name: "oauth-ascii", source: example("oauth-refresh"), charset: "ascii" },
+  { name: "webhook", source: example("webhook-delivery") },
+  { name: "flowchart-curated", source: FLOWCHART },
+  { name: "ingest", source: example("ingest-pipeline") },
+  { name: "ingest-ascii", source: example("ingest-pipeline"), charset: "ascii" },
+  { name: "order-states", source: example("order-states") },
+  { name: "ticket-states", source: example("ticket-states") },
+  { name: "shop-tables", source: example("shop-tables") },
+  { name: "tables-curated", source: TABLES },
+  { name: "tables-curated-ascii", source: TABLES, charset: "ascii" },
+  { name: "states-curated", source: STATES },
+];
+
+describe("text snapshots", () => {
+  for (const c of textCases) {
+    it(c.name, async () => {
+      const out = await Effect.runPromise(renderDiagram(c.source, { formats: ["ascii"], ...(c.charset !== undefined ? { charset: c.charset } : {}) }));
+      assert.ok(out.ascii !== undefined);
+      compare(`${c.name}.txt`, out.ascii);
     });
   }
 });

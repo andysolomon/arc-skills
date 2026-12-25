@@ -1,0 +1,23 @@
+Shop orders
+
+                                                                                                                                          ╭───────────────────────────╮
+                                                                                       ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                      │ PAYMENT                   │
+╭──────────────────────────╮                                                           ┃ ORDER                     ┃                      ├───────────────────────────┤
+│ CUSTOMER                 │                                                           ┣━━━━━━━━━━━━━━━━━━━━━━━━━━━┫        paid by       │ PK    id             uuid │
+├──────────────────────────┤                   places                                  ┃ PK id                uuid ┃┼┼─┬────────────────○┼│ FK UK order_id       uuid │
+│ PK id               uuid │┼┼━┯━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━○<┃ FK customer_id       uuid ┃   │                  │       method         enum │
+│ UK email            text │   ┆                                                   ╭┄○<┃ FK address_id        uuid ┃   │                  │       paid_at   timestamp │
+│    name             text │   ┆            ╭──────────────────────╮               ┆   ┃    Empty for pickup       ┃   │                  ╰───────────────────────────╯
+│    created_at  timestamp │   ┆            │ ADDRESS              │               ┆   ┃    status            enum ┃   │
+╰──────────────────────────╯   ┆            ├──────────────────────┤    ships to   ┆   ┃    total_cents    integer ┃   │                  ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+                               ┆   saves    │ PK id           uuid │┼○┄┄┄┄┄┄┄┄┄┄┄┄┄╯   ┃    placed_at    timestamp ┃   │                  ┆ ORDER_ITEM           JOIN ┆
+                               ╰┄┄┄┄┄┄┄┄┄┄○<│ FK customer_id  uuid │                   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │   contains       ├───────────────────────────┤
+                                            │    street       text │                                                   ╰────────────────┼<┆ PK FK order_id       uuid ┆
+                                            │    city         text │                    ╭─────────────────────────╮                   ╭─○<┆ PK FK product_id     uuid ┆
+                                            ╰──────────────────────╯                    │ PRODUCT                 │                   │   ┆       quantity    integer ┆
+                                                                                        ├─────────────────────────┤         sold as   │   ┆       unit_cents  integer ┆
+                                                                                        │ PK id              uuid │┼┼─────────────────╯   ╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
+                                                                                        │ UK sku             text │
+                                                                                        │    name            text │
+                                                                                        │    price_cents  integer │
+                                                                                        ╰─────────────────────────╯

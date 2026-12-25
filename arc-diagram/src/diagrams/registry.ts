@@ -4,17 +4,22 @@ import type { CuratedEngine } from "../engine.ts";
 import { renderDiagramHtml } from "../export/html.ts";
 import { renderCuratedSvgString } from "../export/svg.ts";
 import type { PreparedMermaidDiagram } from "../parser/mermaid.ts";
+import type { Charset } from "../text/grid.ts";
+import type { TextScene } from "../text/scene.ts";
 import type { ResolvedTheme } from "../themes.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
+import { sequenceTextScene } from "./sequence/text.ts";
 import { buildErMxFile } from "./er/drawio.ts";
 import { layoutErDiagram } from "./er/layout.ts";
 import { normalizeErModel } from "./er/normalize.ts";
+import { erTextScene } from "./er/text.ts";
 import { erCuratedView } from "./er/view.ts";
 import { buildFlowchartMxFile } from "./flowchart/drawio.ts";
 import { layoutFlowchart } from "./flowchart/layout.ts";
 import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
+import { flowchartTextScene } from "./flowchart/text.ts";
 import { flowchartCuratedView } from "./flowchart/view.ts";
 import { normalizeStateModel } from "./state/normalize.ts";
 import {
@@ -49,9 +54,31 @@ export interface CuratedRenderOutput {
   readonly svg: string;
   readonly mxFileXml: string;
   readonly html: string;
+  /** The diagram in characters, in the theme's colors (as ANSI escapes) when `color` is set. */
+  readonly text: (options: TextOptions) => string;
   /** What the curated drawing left out, for the `--json` report. */
   readonly warnings?: ReadonlyArray<string> | undefined;
 }
+
+export interface TextOptions {
+  readonly charset: Charset;
+  readonly color: boolean;
+}
+
+/**
+ * Draws a text scene on demand, once for each way it is asked for. A title the source or the
+ * caller gave goes on a line above it; a title made up from the diagram's type does not.
+ */
+const textOf = (req: CuratedRenderRequest, build: () => TextScene): ((options: TextOptions) => string) => {
+  let scene: TextScene | undefined;
+  const { paper, ink } = req.theme.tokens;
+  return ({ charset, color }) =>
+    (scene ??= build()).render({
+      charset,
+      title: req.title ?? req.prepared.annotations.title,
+      ...(color ? { color: { paper, ink } } : {}),
+    });
+};
 
 export interface DiagramRenderer {
   readonly diagramType: string;
@@ -119,6 +146,7 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
         svg,
         mxFileXml,
         html,
+        text: textOf(req, () => sequenceTextScene(layout, req.theme)),
       };
     }),
 };
@@ -182,6 +210,7 @@ const flowRenderer = (
         svg,
         mxFileXml,
         html,
+        text: textOf(req, () => flowchartTextScene(model, layout, req.theme)),
         warnings,
       };
     }),
@@ -237,6 +266,7 @@ export const erDiagramRenderer: DiagramRenderer = {
         svg,
         mxFileXml: buildErMxFile(model, layout, req.theme),
         html,
+        text: textOf(req, () => erTextScene(layout, req.theme)),
         warnings: model.warnings,
       };
     }),
@@ -250,7 +280,7 @@ export const erDiagramRenderer: DiagramRenderer = {
  *
  * To add a type:
  * 1. Create `src/diagrams/<type>/` with `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` (Effect
- *    UI) and `drawio.ts`. Text widths, the 4px grid, ELK, the dot pattern and the draw.io helpers
+ *    UI), `drawio.ts` and `text.ts`, which puts the layout into a `TextScene` from `src/text/`. Text widths, the 4px grid, ELK, the dot pattern and the draw.io helpers
  *    are in `src/diagrams/shared/`. If it fits the flowchart model, `normalize.ts` is enough, as in
  *    `state/`.
  * 2. Write a `DiagramRenderer` here: build a `CuratedView` and pass it to `renderCuratedSvgString`
