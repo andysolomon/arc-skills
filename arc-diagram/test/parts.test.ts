@@ -112,12 +112,13 @@ const drawnBox = (elements: ReadonlyArray<Element>, width: number, height: numbe
 
 describe("a drawing's parts", () => {
   it("are tried on every curated type", async () => {
-    const tried = new Set<string>();
+    // A renderer can be registered under more than one of Mermaid's names for its type.
+    const tried = new Set<unknown>();
     for (const f of examples) {
       const out = await draw(SOURCES[f]!);
-      if (out.parts !== undefined) tried.add(out.diagramType);
+      if (out.parts !== undefined) tried.add(CURATED_RENDERERS.get(out.diagramType));
     }
-    assert.deepEqual([...CURATED_RENDERERS.keys()].filter((t) => !tried.has(t)), [], "these types need an example in examples/");
+    assert.deepEqual([...CURATED_RENDERERS].filter(([, r]) => !tried.has(r)).map(([type]) => type), [], "these types need an example in examples/");
   });
 
   for (const [name, source] of Object.entries(SOURCES)) {
@@ -154,7 +155,7 @@ describe("a drawing's parts", () => {
       for (const n of parts.nodes) if (n.parent !== undefined) assert.equal(parts.nodes.find((p) => p.id === n.parent)?.kind, "group");
       for (const e of parts.edges) assert.ok(ids.has(e.from) && ids.has(e.to), `edge ${e.index} joins ${e.from} and ${e.to}`);
 
-      const marked = [...svg.matchAll(/<\w+[^>]* data-(?:node-id|cluster-id|cluster-title|entity-id|actor-id|edge-index|edge-label|edge-end|relationship-index|relationship-label|message-arrow|message-index)="[^>]*>/g)];
+      const marked = [...svg.matchAll(/<\w+[^>]* data-(?:node-id|cluster-id|cluster-title|entity-id|actor-id|edge-index|edge-label|edge-end|relationship-index|relationship-label|message-line|message-index)="[^>]*>/g)];
       assert.deepEqual(marked.filter((m) => !seen.has(m.index)).map((m) => m[0]), [], "drawn, and in no part");
     });
   }

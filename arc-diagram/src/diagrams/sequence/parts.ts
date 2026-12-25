@@ -21,6 +21,6 @@ export const sequenceParts = (layout: SequenceLayout): DiagramParts => ({
       m.isSelf ? { x: m.x1 + m.selfLoopWidth, y: m.y + m.selfLoopHeight } : { x: m.x2, y: m.y },
       { x: m.maskX, y: m.maskY, width: m.maskWidth, height: m.maskHeight },
     ]),
-    selector: selectorOf(m.index, "data-message-arrow", "data-message-index"),
+    selector: selectorOf(m.index, "data-message-line", "data-message-index"),
   })),
 });

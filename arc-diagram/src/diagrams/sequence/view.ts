@@ -462,7 +462,7 @@ const renderMessageArrow = <M>(h: Html.H<M>, msg: PositionedMessage, theme: Reso
     const yBottom = msg.y + msg.selfLoopHeight;
     const pathAttrs: Record<string, string> = {
       class: `arc-msg-${tone}`,
-      "data-message-arrow": String(msg.index),
+      "data-message-line": String(msg.index),
       d: `M ${msg.x1} ${msg.y} L ${xRight} ${msg.y} L ${xRight} ${yBottom} L ${msg.x2} ${yBottom}`,
       fill: "none",
       stroke: color,
@@ -475,7 +475,7 @@ const renderMessageArrow = <M>(h: Html.H<M>, msg: PositionedMessage, theme: Reso
 
   const lineAttrs: Record<string, string> = {
     class: `arc-msg-${tone}`,
-    "data-message-arrow": String(msg.index),
+    "data-message-line": String(msg.index),
     x1: String(msg.x1),
     y1: String(msg.y),
     x2: String(msg.x2),
