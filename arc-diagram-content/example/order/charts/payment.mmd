@@ -1,0 +1,18 @@
+sequenceDiagram
+  %% @arc focal-message: 3
+  accTitle: Taking the payment
+  accDescr: The shop asks the bank to hold the money, then stores the order.
+  %% @arc actor Shop role=input tag=WEB sub="the checkout page"
+  %% @arc actor API role=backend tag=API sub="takes the order"
+  %% @arc actor Bank role=external tag=EXT sub="holds the money"
+  %% @arc actor DB role=store tag=DB sub="kept for good"
+  participant Shop
+  participant API
+  participant Bank
+  participant DB as Orders
+  Shop->>API: POST /orders
+  API->>Bank: hold funds
+  Bank-->>API: held
+  API->>DB: insert order
+  DB-->>API: id
+  API-->>Shop: 201 created

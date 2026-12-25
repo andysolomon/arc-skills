@@ -107,6 +107,15 @@ export const JOBS = [
     ],
   },
   {
+    name: 'arc-diagram-content example film, built',
+    test: 'arc-diagram-content/tests/test-film.sh',
+    apt: 'ffmpeg',
+    paths: [
+      'arc-diagram-content/',
+      'arc-diagram/',
+    ],
+  },
+  {
     name: 'arc-interaction and arc-3d together',
     test: 'arc-3d/tests/test-combine.sh',
     paths: [

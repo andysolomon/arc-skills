@@ -1,0 +1,4 @@
+interface:
+  display_name: "Diagram Content"
+policy:
+  allow_implicit_invocation: false

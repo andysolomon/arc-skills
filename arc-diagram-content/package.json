@@ -1,0 +1,13 @@
+{
+  "name": "arc-diagram-content",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Turns Mermaid diagrams drawn by arc-diagram into a narrated film.",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.42"
+  }
+}
