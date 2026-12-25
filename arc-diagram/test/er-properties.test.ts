@@ -30,12 +30,14 @@ import {
 import { drawnLines } from "../src/diagrams/er/lines.ts";
 import { MAX_CURATED_ENTITIES, type ErModel } from "../src/diagrams/er/model.ts";
 import { normalizeErModel } from "../src/diagrams/er/normalize.ts";
+import { erTextScene } from "../src/diagrams/er/text.ts";
 import type { Point, Rect } from "../src/diagrams/flowchart/layout.ts";
 import { roundedPath } from "../src/diagrams/flowchart/view.ts";
 import { boldTextWidth, estimateTextWidth } from "../src/diagrams/shared/text.ts";
 import { prepareMermaid } from "../src/parser/mermaid.ts";
 import { resolveTheme } from "../src/themes.ts";
 import { drawioCells } from "./drawio-cells.ts";
+import { textProblems } from "./text-checks.ts";
 import { contains, describeRect, isHorizontal, isVertical, overlaps, segmentCrosses, sharedStretch, type Segment } from "./flow-geometry.ts";
 
 const RUNS = Number(process.env["FC_RUNS"] ?? 1000);
@@ -341,6 +343,14 @@ describe("entity relationship layout properties (fast-check)", () => {
       };
       return l.entities.flatMap(inside);
     }));
+
+  it("writes every name, field and label whole in characters, and none over another", () =>
+    holds(({ layout }) =>
+      textProblems(erTextScene(layout, THEME), [
+        ...layout.entities.flatMap((e) => [e.entity.label, ...e.fields.flatMap((f) => [f.field.name, f.field.type, ...f.field.keys, ...f.commentLines])]),
+        ...layout.relationships.flatMap((r) => (r.label !== undefined ? [r.relationship.label ?? r.label.text] : [])),
+      ]),
+    ));
 
   it("exports the same drawing to draw.io", () =>
     holds(({ model, layout: l }) => {

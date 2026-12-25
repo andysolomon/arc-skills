@@ -134,6 +134,47 @@ describe("arc-diagram CLI", () => {
     }
   });
 
+  it("draws a diagram in characters: plain text once, colored text for each mode", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "arc-diagram-cli-"));
+    try {
+      const stdout = execFileSync(
+        process.execPath,
+        [cliPath, "render", join(rootDir, "examples", "ingest-pipeline.mmd"), "--out-dir", outDir, "--formats", "txt,ansi", "--charset", "ascii", "--mode", "both", "--json"],
+        { encoding: "utf8" },
+      );
+      const summary = JSON.parse(stdout) as { readonly written: ReadonlyArray<{ readonly format: string; readonly path: string }> };
+      assert.deepEqual(
+        summary.written.map((w) => `${w.format} ${w.path.slice(outDir.length + 1)}`),
+        ["ascii ingest-pipeline.txt", "ansi ingest-pipeline-light.ans", "ansi ingest-pipeline-dark.ans"],
+      );
+      const plain = readFileSync(join(outDir, "ingest-pipeline.txt"), "utf8");
+      assert.match(plain, /^Event ingest pipeline\n\n[\x20-\x7e\n]+$/);
+      assert.ok(plain.includes("| Dead letters |"));
+      const [light, dark] = ["light", "dark"].map((mode) => readFileSync(join(outDir, `ingest-pipeline-${mode}.ans`), "utf8"));
+      assert.notEqual(light, dark);
+      // Under the colors, both are the same drawing.
+      const strip = (text: string): string => text.replace(/\u001b\[[0-9;]*m/g, "");
+      assert.equal(strip(light!), strip(dark!));
+      assert.ok(strip(light!).includes("| Dead letters |"));
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes no text for a diagram mermaid.js draws, and says why", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "arc-diagram-cli-"));
+    try {
+      const stdout = execFileSync(process.execPath, [cliPath, "render", "-", "--out-dir", outDir, "--name", "pets", "--formats", "svg,ascii"], {
+        encoding: "utf8",
+        input: 'pie title Pets\n  "Dogs" : 3\n  "Cats" : 2\n',
+      });
+      assert.deepEqual(readdirSync(outDir), ["pets.svg"]);
+      assert.match(stdout, /\[ascii\] not written: only a curated renderer draws a diagram in characters/);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
   it("passes check-contrast CLI command", () => {
     const stdout = execFileSync(process.execPath, [cliPath, "check-contrast"], {
       encoding: "utf8",

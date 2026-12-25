@@ -1,0 +1,27 @@
+Signed webhook delivery with deduplication
+
+╭─ APP ───────────╮         ┏━ CORE ━━━━━━━━━┓                ╭─ EXT ─────────╮     ╭┄ LOG ┄┄┄┄┄┄┄┄╮
+│    Producer     │         ┃   Dispatcher   ┃                │   Endpoint    │     ┆    Audit     ┆
+│ Billing service │         ┃ Webhook worker ┃                │ Partner HTTPS │     ┆ Delivery log ┆
+╰────────┬────────╯         ┗━━━━━━━━┯━━━━━━━┛                ╰───────┬───────╯     ╰┄┄┄┄┄┄┄┬┄┄┄┄┄┄╯
+         ┆                           ┆                                ┆                     ┆
+         ┆ POST /events/invoice.paid ┆                                ┆                     ┆
+         ├──────────────────────────►┃                                ┆                     ┆
+         ┆                           ┃                                ┆                     ┆
+         ┆                           ┠───╮                            ┆                     ┆
+         ┆                           ┃   │ Sign HMAC-SHA256 & dedupe  ┆                     ┆
+         ┆                           ┃◄──╯                            ┆                     ┆
+         ┆                           ┃                                ┆                     ┆
+         ┆                           ┃      POST /hooks/billing       ┆                     ┆
+         ┆                           ┠───────────────────────────────►┃                     ┆
+         ┆                           ┃                                ┃                     ┆
+         ┆                           ┃         200 · received         ┃                     ┆
+         ┆                           ┃◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┚                     ┆
+         ┆                           ┃                                ┆                     ┆
+         ┆      202 · delivered      ┃                                ┆                     ┆
+         ┆◄━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                ┆                     ┆
+         ┆                           ┆                                ┆                     ┆
+         ┆                           ┆               Record delivery latency                ┆
+         ┆                           ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄>┆
+         ┆                           ┆                                ┆                     ┆
+         ┆                           ┆                                ┆                     ┆

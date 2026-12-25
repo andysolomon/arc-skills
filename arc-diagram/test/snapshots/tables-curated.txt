@@ -1,0 +1,18 @@
+                                                     ╭────────────────────────────────────────╮               ╭───────────────╮              ╭────────────────╮
+                                                     │ EMPLOYEE                               │               │ DEPARTMENT    │┼○┄ houses ┄○┼│ OFFICE      HR │
+                                                     ├────────────────────────────────────────┤               │               │              │ synced nightly │
+                             ╭── has ──────────────┼┼│                                        │               │               │              ╰────────────────╯
+                             │                       │ PK id                              int │               │               │
+                             │                   ╭─┼┼│                                        │               │               │
+                             │           manages │   │                                        │               │               │
+                             │                   ╰─○<│ FK manager_id                      int │               │               │
+                             │                       │    The person this employee reports to │               ├───────────────┤
+                             │                       │ FK department_id                   int │>┼─ employs ─┼┼│ PK id     int │
+                             │                       │ UK email                  varchar(255) │               │    name  text │
+                             │                       ╰────────────────────────────────────────╯               ╰───────────────╯
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮   │
+┆ ASSIGNMENT        JOIN ┆   │                       ╭────────────╮
+├────────────────────────┤   │                       │ PROJECT    │
+┆ PK FK employee_id  int ┆>○─╯                       ├────────────┤
+┆ PK FK project_id   int ┆>○──── has ──────────────┼┼│ PK id  int │
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯                           ╰────────────╯

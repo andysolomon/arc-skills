@@ -1,16 +1,16 @@
 ---
 name: arc-diagram
-description: Renders Mermaid diagrams into SVG, drawio.svg, HTML, and PNG.
+description: Renders Mermaid diagrams into SVG, drawio.svg, HTML, PNG, and text.
 disable-model-invocation: true
 ---
 
 # Arc diagram
 
-Write every diagram in valid Mermaid syntax. Render it through the Effect TS and Effect UI command line tool in `<skill-dir>`, where `<skill-dir>` is the `arc-diagram` folder.
+Write every diagram in valid Mermaid syntax. Render it through the command line tool in `<skill-dir>`, the `arc-diagram` folder.
 
 ## Steps
 
-1. **Check that Mermaid fits the request.** Use this skill for diagrams expressible in Mermaid syntax. Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2` and `erDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts such as bar, line, donut, or heatmap figures. Completion: the Mermaid diagram type and output formats (`svg`, `drawio.svg`, `html`, `png`, or a subset) are chosen.
+1. **Check that Mermaid fits the request.** Use this skill for diagrams expressible in Mermaid syntax. Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2` and `erDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts such as bar, line, donut, or heatmap figures. Completion: the Mermaid diagram type and output formats (`svg`, `drawio.svg`, `html`, `png`, `ascii`, `ansi`) are chosen.
 2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Keep the syntax valid for stock Mermaid so fallback works without edits. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md) or [references/er-spec.md](references/er-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
 3. **Select a theme and color mode.** Pick `arc`, `chalk`, `amber`, `cobalt`, or `ink`. Pick `light`, `dark`, `auto` for SVG and HTML that follow the reader's system, or `both` for `-light` and `-dark` files. Read [references/themes.md](references/themes.md) to compare palettes and actor treatments, or run `node <skill-dir>/src/cli.ts themes`. Completion: a theme slug and color mode are set.
 4. **Render the outputs.** Run `npm install` inside `<skill-dir>` if `node_modules` does not exist. Then run the renderer:
@@ -26,16 +26,17 @@ Write every diagram in valid Mermaid syntax. Render it through the Effect TS and
 
    Optional flags:
 
-   - `--dots` adds a 22 by 22 dot pattern to the paper background.
-   - `--framed` wraps the SVG inside a bordered container in the HTML output.
-   - `--fonts system` leaves the fonts out of the SVG and HTML files, which are then about 45 KB smaller.
-   - `--no-legend` omits the bottom legend strip.
-   - `--engine mermaid` skips the curated renderer and renders through `mermaid.js`.
+   - `--formats ascii,ansi` draws a curated diagram in characters: a `.txt` file, and an `.ans` file in the theme's colors. `--charset ascii` uses `+`, `-` and `|` alone.
+   - `--dots` adds a dot pattern to the paper.
+   - `--framed` puts a border around the diagram in the HTML.
+   - `--fonts system` leaves the fonts out of SVG and HTML, saving about 45 KB each.
+   - `--no-legend` omits the legend.
+   - `--engine mermaid` renders through `mermaid.js` only.
    - `--engine curated` draws a flowchart, state or entity relationship diagram that sets its own styles without them, instead of falling back.
-   - `--json` prints a JSON report of the engine, dimensions, warnings, and written paths.
+   - `--json` prints the engine, size, warnings and written paths.
 
-   Completion: the command exits 0 and every requested output file exists on disk.
-5. **Check the rendered output or deliver Mermaid fallback.** Inspect the generated PNG or HTML file to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing and the command cannot run, return the valid fenced `mermaid` code block and state the exact blocker. Completion: the rendered files pass visual inspection, or the Mermaid source and exact blocker are reported.
+   Completion: the command exits 0 and every requested file exists.
+5. **Check the rendered output or deliver Mermaid fallback.** Read the PNG, not the SVG or HTML (15 times the tokens or more), to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing, return the valid fenced `mermaid` code block and state the exact blocker. Completion: the rendered files pass visual inspection, or the Mermaid source and exact blocker are reported.
 
 ## Rules
 

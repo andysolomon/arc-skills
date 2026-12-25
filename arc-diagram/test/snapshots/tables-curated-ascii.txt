@@ -1,0 +1,18 @@
+                                                     .----------------------------------------.               .---------------.              .----------------.
+                                                     | EMPLOYEE                               |               | DEPARTMENT    ||o  houses -o|| OFFICE      HR |
+                                                     +----------------------------------------+               |               |              | synced nightly |
+                             .-- has --------------|||                                        |               |               |              '----------------'
+                             |                       | PK id                              int |               |               |
+                             |                   .-|||                                        |               |               |
+                             |           manages |   |                                        |               |               |
+                             |                   '-o<| FK manager_id                      int |               |               |
+                             |                       |    The person this employee reports to |               +---------------+
+                             |                       | FK department_id                   int |>|- employs -||| PK id     int |
+                             |                       | UK email                  varchar(255) |               |    name  text |
+                             |                       '----------------------------------------'               '---------------'
+. - - - - - - - - - - - -.   |
+: ASSIGNMENT        JOIN :   |                       .------------.
++------------------------+   |                       | PROJECT    |
+: PK FK employee_id  int :>o-'                       +------------+
+: PK FK project_id   int :>o---- has --------------||| PK id  int |
+' - - - - - - - - - - - -'                           '------------'

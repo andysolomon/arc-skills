@@ -5,6 +5,7 @@ import { checkAllThemesContrast } from "./contrast.ts";
 import { extractArcAnnotations } from "./parser/annotations.ts";
 import {
   ALL_FORMATS,
+  TEXT_FORMATS,
   renderDiagram,
   resolveRequestedModeOption,
   writeDiagramArtifacts,
@@ -12,20 +13,21 @@ import {
 } from "./pipeline.ts";
 import { THEMES, THEME_NAMES, type FontSource, type ModeOption } from "./themes.ts";
 
-const VALID_FORMATS = new Set<string>(ALL_FORMATS);
+const VALID_FORMATS = new Set<string>([...ALL_FORMATS, ...TEXT_FORMATS]);
+const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = { drawio: "drawio.svg", txt: "ascii", text: "ascii", ans: "ansi" };
 
 const parseFormats = (raw: string): ReadonlyArray<OutputFormat> => {
   const parts = raw
     .split(",")
     .map((p) => p.trim().toLowerCase())
     .filter((p) => p.length > 0);
-  if (parts.length === 0 || parts.includes("all")) {
-    return ALL_FORMATS;
-  }
+  if (parts.length === 0) return ALL_FORMATS;
+  if (parts.includes("all")) return [...ALL_FORMATS, ...TEXT_FORMATS];
   const resolved: Array<OutputFormat> = [];
   for (const part of parts) {
-    if (part === "drawio") {
-      resolved.push("drawio.svg");
+    const alias = FORMAT_ALIASES[part];
+    if (alias !== undefined) {
+      resolved.push(alias);
     } else if (VALID_FORMATS.has(part)) {
       resolved.push(part as OutputFormat);
     }
@@ -45,6 +47,14 @@ const readStdin = (): Effect.Effect<string> =>
         process.stdin.on("error", reject);
       }),
   );
+
+/** Says which text formats were asked for and not written, which happens when Mermaid drew the diagram. */
+const reportSkipped = (asked: ReadonlyArray<OutputFormat>, written: ReadonlyArray<{ readonly format: OutputFormat }>) => {
+  const skipped = TEXT_FORMATS.filter((f) => asked.includes(f) && !written.some((w) => w.format === f));
+  return skipped.length > 0
+    ? Console.log(`  [${skipped.join(", ")}] not written: only a curated renderer draws a diagram in characters`)
+    : Effect.void;
+};
 
 const renderCmd = Command.make(
   "render",
@@ -81,7 +91,11 @@ const renderCmd = Command.make(
     formats: Flag.String("formats").pipe(
       Flag.withAlias("f"),
       Flag.withDefault("svg,drawio.svg,html,png"),
-      Flag.withDescription("Comma-separated output formats: svg,drawio.svg,html,png"),
+      Flag.withDescription("Comma-separated output formats: svg,drawio.svg,html,png, plus ascii (.txt) and ansi (.ans, colored for a terminal), or all"),
+    ),
+    charset: Flag.Literals("charset", ["unicode", "ascii"] as const).pipe(
+      Flag.withDefault("unicode" as const),
+      Flag.withDescription("What ascii and ansi draw with: unicode (box-drawing characters) or ascii (+, - and | only)"),
     ),
     title: Flag.String("title").pipe(
       Flag.optional,
@@ -148,25 +162,24 @@ const renderCmd = Command.make(
         engine: args.engine,
         formats: selectedFormats,
         pngScale: args.scale,
+        charset: args.charset,
       };
 
       if (effectiveModeOption === "both") {
         const lightArtifacts = yield* renderDiagram(source, { ...commonOptions, mode: "light" });
         const darkArtifacts = yield* renderDiagram(source, { ...commonOptions, mode: "dark" });
-        const lightWrite = yield* writeDiagramArtifacts(
+        // Plain text has no colors, so it is one file for both modes.
+        const colored = selectedFormats.filter((f) => f !== "ascii");
+        const plainWrite = yield* writeDiagramArtifacts(
           lightArtifacts,
           args.outDir,
-          `${baseName}-light`,
-          selectedFormats,
+          baseName,
+          selectedFormats.filter((f) => f === "ascii"),
         );
-        const darkWrite = yield* writeDiagramArtifacts(
-          darkArtifacts,
-          args.outDir,
-          `${baseName}-dark`,
-          selectedFormats,
-        );
+        const lightWrite = yield* writeDiagramArtifacts(lightArtifacts, args.outDir, `${baseName}-light`, colored);
+        const darkWrite = yield* writeDiagramArtifacts(darkArtifacts, args.outDir, `${baseName}-dark`, colored);
 
-        const written = [...lightWrite.written, ...darkWrite.written];
+        const written = [...plainWrite.written, ...lightWrite.written, ...darkWrite.written];
         if (args.json) {
           yield* Console.log(
             JSON.stringify(
@@ -198,6 +211,7 @@ const renderCmd = Command.make(
         for (const file of written) {
           yield* Console.log(`  [${file.format}] ${file.path}`);
         }
+        yield* reportSkipped(selectedFormats, written);
         return;
       }
 
@@ -244,8 +258,9 @@ const renderCmd = Command.make(
       for (const file of writeResult.written) {
         yield* Console.log(`  [${file.format}] ${file.path}`);
       }
+      yield* reportSkipped(selectedFormats, writeResult.written);
     }),
-).pipe(Command.withDescription("Render a Mermaid diagram into SVG, drawio.svg, HTML, and PNG"));
+).pipe(Command.withDescription("Render a Mermaid diagram into SVG, drawio.svg, HTML, PNG, and text"));
 
 const themesCmd = Command.make("themes", {}, () =>
   Effect.gen(function* () {
@@ -279,7 +294,7 @@ const checkContrastCmd = Command.make("check-contrast", {}, () =>
 
 export const rootCommand = Command.make("arc-diagram").pipe(
   Command.withDescription(
-    "Mermaid-first curated diagram renderer (Effect TS + Effect UI) exporting SVG, drawio.svg, HTML, and PNG",
+    "Mermaid-first curated diagram renderer (Effect TS + Effect UI) exporting SVG, drawio.svg, HTML, PNG, and text",
   ),
   Command.withSubcommands([renderCmd, themesCmd, checkContrastCmd]),
 );
