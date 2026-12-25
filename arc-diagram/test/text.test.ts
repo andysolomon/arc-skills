@@ -50,16 +50,16 @@ describe("text grid", () => {
     assert.deepEqual(grid.conflicts, [[0, 3]]);
   });
 
-  it("colors each run of cells once, on paper, and ends every line with a reset", () => {
+  it("sends a color only where it changes, on paper, and ends every line with a reset", () => {
     const grid = new TextGrid();
     grid.write(0, 0, "ab", { fg: "#ff0000", bold: true });
-    grid.write(2, 0, "c", {});
+    grid.write(3, 0, "c", { fg: "#ff0000" });
+    grid.write(4, 0, "d", {});
     const [above, row] = grid.print({ charset: "unicode", color: { paper: "#ffffff", ink: "#000000" } }).split("\n");
-    assert.equal(above, `\u001b[22;38;2;0;0;0;48;2;255;255;255m${" ".repeat(7)}\u001b[0m`);
-    assert.equal(
-      row,
-      "\u001b[22;38;2;0;0;0;48;2;255;255;255m  \u001b[1;38;2;255;0;0;48;2;255;255;255mab\u001b[22;38;2;0;0;0;48;2;255;255;255mc  \u001b[0m",
-    );
+    // A row of paper names the background alone.
+    assert.equal(above, `\u001b[48;2;255;255;255m${" ".repeat(9)}\u001b[0m`);
+    // The space between "ab" and "c" changes nothing; "c" only drops the weight, "d" only changes color.
+    assert.equal(row, "\u001b[48;2;255;255;255m  \u001b[1;38;2;255;0;0mab \u001b[22mc\u001b[38;2;0;0;0md  \u001b[0m");
   });
 });
 

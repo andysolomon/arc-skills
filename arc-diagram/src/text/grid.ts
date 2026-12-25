@@ -283,16 +283,22 @@ export class TextGrid {
     for (let r = top - padY; r <= bottom + padY; r += 1) {
       const line = this.cells.get(r);
       let out = "";
-      let style = "";
+      // What the terminal is set to, from the reset that ends the line before: only what changes is sent.
+      let [bold, fg, bg] = [false, "", ""];
       for (let col = left - padX; col <= right + padX; col += 1) {
         const c = line?.get(col);
         if (c?.continuation === true) continue;
         const ch = c === undefined ? " " : c.glyph !== undefined ? c.glyph[charset === "ascii" ? 1 : 0] : TextGrid.lineChar(c, col, charset);
         if (color !== undefined) {
-          const [fr, fg, fb] = hex(c?.fg ?? color.ink);
-          const [br, bg, bb] = hex(c?.bg ?? color.paper);
-          const next = `\u001b[${c?.bold === true ? "1" : "22"};38;2;${fr};${fg};${fb};48;2;${br};${bg};${bb}m`;
-          if (next !== style) out += style = next;
+          const codes: Array<string> = [];
+          // A space shows its background alone, so it keeps the weight and color of the cell before it.
+          const [nextBold, nextFg] = ch === " " ? [bold, fg] : [c?.bold === true, c?.fg ?? color.ink];
+          const nextBg = c?.bg ?? color.paper;
+          if (nextBold !== bold) codes.push(nextBold ? "1" : "22");
+          if (nextFg !== fg) codes.push(`38;2;${hex(nextFg).join(";")}`);
+          if (nextBg !== bg) codes.push(`48;2;${hex(nextBg).join(";")}`);
+          if (codes.length > 0) out += `\u001b[${codes.join(";")}m`;
+          [bold, fg, bg] = [nextBold, nextFg, nextBg];
         }
         out += ch;
       }
