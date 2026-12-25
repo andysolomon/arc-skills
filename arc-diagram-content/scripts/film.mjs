@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
+import { readChart } from "./lib/chart.mjs";
 import { lint, parseSay } from "./lib/storyboard.mjs";
 import { align, quietest, schedule, voiced } from "./lib/timing.mjs";
 import { pngSize, writeProject } from "./lib/scenes.mjs";
@@ -59,11 +60,13 @@ const steps = {
     for (const file of new Set((film.scenes ?? []).map((s) => s.chart).filter(Boolean))) {
       const src = path.resolve(film.dir, file);
       if (!fs.existsSync(src)) continue; // the storyboard check names it
-      const probe = spawnSync(process.execPath, ["--input-type=module", "-", src, theme, mode], { cwd: arc, input: fs.readFileSync(path.join(SKILL, "scripts/lib/chart-probe.mjs")), encoding: "utf8", maxBuffer: 1 << 28 });
-      if (probe.status !== 0) die(probe.stderr.trim().split("\n").slice(0, 12).join("\n"));
-      charts[file] = JSON.parse(probe.stdout);
-      for (const x of charts[file].warnings) console.log(`warning  ${file}: ${x}`);
-      quiet(process.execPath, ["src/cli.ts", "render", src, "--out-dir", out, "--name", path.basename(file, ".mmd"), "--theme", theme, "--mode", mode, "--formats", "svg,png,html"], { cwd: arc });
+      const name = path.basename(file, ".mmd"), work = path.join(film.w, "charts");
+      const draw = (...more) => { const r = spawnSync(process.execPath, ["src/cli.ts", "render", src, "--name", name, "--theme", theme, "--mode", mode, ...more], { cwd: arc, encoding: "utf8", maxBuffer: 1 << 28 }); if (r.status !== 0) die(`${file}: ${(r.stderr.trim() || r.stdout.trim()).split("\n").slice(0, 12).join("\n")}`); return r.stdout; };
+      const drawn = JSON.parse(draw("--out-dir", work, "--formats", "svg,parts.json", "--engine", "curated", "--no-legend", "--fonts", "system", "--json"));
+      if (drawn.fallbackReason) die(`${file}: a ${drawn.diagramType} can't be filmed as it is: ${drawn.fallbackReason}`);
+      charts[file] = readChart(fs.readFileSync(path.join(work, `${name}.svg`), "utf8"), read(path.join(work, `${name}.parts.json`)));
+      for (const x of drawn.warnings) console.log(`warning  ${file}: ${x}`);
+      draw("--out-dir", out, "--formats", "svg,png,html");
     }
     report(film, charts);
     save(path.join(film.w, "charts.json"), charts);

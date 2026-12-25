@@ -19,7 +19,7 @@ export function sentences(words) {
   return out;
 }
 
-/** charts: { "<file>": probed chart }. shotSize(file) gives { w, h }, or null when there is no such PNG. */
+/** charts: { "<file>": chart from readChart }. shotSize(file) gives { w, h }, or null when there is no such PNG. */
 export function lint(film, charts, shotSize) {
   const errors = [], warnings = [];
   const unknown = (o, kind, at) => { for (const k of Object.keys(o)) if (!KEYS[kind].includes(k)) errors.push(`${at}: "${k}" isn't a field here; the fields are ${KEYS[kind].join(", ")}`); };
@@ -62,9 +62,9 @@ export function lint(film, charts, shotSize) {
       unknown(b, "beat", on);
       for (const n of [...(b.show ?? []), ...(b.focus ? [b.focus] : [])]) if (!names.includes(n)) errors.push(`${on}: ${s.chart} has no "${n}"; it has ${names.join(", ")}`);
       for (const n of b.steps ?? []) if (!steps.includes(n)) errors.push(`${on}: ${s.chart} has no step ${n}; it has ${steps[0]} to ${steps.at(-1)}`);
-      if (b.steps && c.kind !== "sequence") errors.push(`${on}: "steps" are a sequence diagram's messages; here use "show", and the edges between shown nodes come up by themselves`);
-      if (c.kind === "sequence" ? !b.steps?.length : !b.show?.length && !b.focus) errors.push(`${on}: ${c.kind === "sequence" ? 'a sequence beat needs "steps"' : 'needs "show" or "focus"'}`);
-      for (const n of c.kind === "sequence" ? b.steps ?? [] : b.show ?? []) { if (seen.has(n)) warnings.push(`${on}: "${n}" is already on; use "focus" to go back to it`); seen.add(n); }
+      if (b.steps && c.layout !== "sequence") errors.push(`${on}: "steps" are a sequence diagram's messages; here use "show", and the edges between shown nodes come up by themselves`);
+      if (c.layout === "sequence" ? !b.steps?.length : !b.show?.length && !b.focus) errors.push(`${on}: ${c.layout === "sequence" ? 'a sequence beat needs "steps"' : 'needs "show" or "focus"'}`);
+      for (const n of c.layout === "sequence" ? b.steps ?? [] : b.show ?? []) { if (seen.has(n)) warnings.push(`${on}: "${n}" is already on; use "focus" to go back to it`); seen.add(n); }
       if (b.shot) {
         const size = shotSize(b.shot);
         if (!size) errors.push(`${on}: ${b.shot} isn't a PNG in the film's folder`);
@@ -72,7 +72,7 @@ export function lint(film, charts, shotSize) {
         if (!b.label) errors.push(`${on}: a shot needs a "label" that says what it shows`);
       }
     });
-    const left = (c.kind === "sequence" ? steps : names.filter((n) => n !== "[*]")).filter((n) => !seen.has(n));
+    const left = (c.layout === "sequence" ? steps : names.filter((n) => n !== "[*]")).filter((n) => !seen.has(n));
     if (left.length) warnings.push(`${at}: the narrator never reaches ${left.join(", ")}; they light up only in the closing view`);
   }
   if (count > 330) warnings.push(`the narration is ${count} words, over two minutes`);
@@ -91,7 +91,7 @@ export const nodeIds = (c, name) => (name === "[*]" ? c.marks.filter((m) => m.sh
  * a group's own start mark with the group.
  */
 export function reveal(c, beats) {
-  const on = new Set(c.kind === "sequence" ? [] : nodeIds(c, "[*]")), lit = new Set();
+  const on = new Set(c.layout === "sequence" ? [] : nodeIds(c, "[*]")), lit = new Set();
   return beats.map((b) => {
     const nodes = [], edges = [];
     const add = (id) => {
@@ -100,7 +100,7 @@ export function reveal(c, beats) {
       on.add(id); nodes.push(id);
       for (const m of c.marks) if (m.shape === "start" && c.groups[m.id] === id) add(m.id);
     };
-    if (c.kind === "sequence") {
+    if (c.layout === "sequence") {
       for (const e of c.edges) if (b.steps.includes(e.i) && !lit.has(e.i)) { lit.add(e.i); edges.push(e.i); add(e.from); add(e.to); }
     } else {
       for (const n of [...(b.show ?? []), ...(b.focus ? [b.focus] : [])]) for (const id of nodeIds(c, n)) add(id);

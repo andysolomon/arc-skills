@@ -10,15 +10,18 @@ import type { ResolvedTheme } from "../themes.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
+import { sequenceParts } from "./sequence/parts.ts";
 import { sequenceTextScene } from "./sequence/text.ts";
 import { buildErMxFile } from "./er/drawio.ts";
 import { layoutErDiagram } from "./er/layout.ts";
 import { normalizeErModel } from "./er/normalize.ts";
+import { erParts } from "./er/parts.ts";
 import { erTextScene } from "./er/text.ts";
 import { erCuratedView } from "./er/view.ts";
 import { buildFlowchartMxFile } from "./flowchart/drawio.ts";
 import { layoutFlowchart } from "./flowchart/layout.ts";
 import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
+import { flowchartParts } from "./flowchart/parts.ts";
 import { flowchartTextScene } from "./flowchart/text.ts";
 import { flowchartCuratedView } from "./flowchart/view.ts";
 import { normalizeStateModel } from "./state/normalize.ts";
@@ -28,6 +31,7 @@ import {
   renderSequenceSvgView,
   type SequenceSvgProps,
 } from "./sequence/view.ts";
+import type { DiagramParts } from "./shared/parts.ts";
 import type { CuratedView } from "./shared/svg.ts";
 
 export interface CuratedRenderRequest {
@@ -57,6 +61,8 @@ export interface CuratedRenderOutput {
   readonly html: string;
   /** The diagram in characters, in the theme's colors (as ANSI escapes) when `color` is set. */
   readonly text: (options: TextOptions) => string;
+  /** Every node and line, where it is, and how to find it in `svg`. */
+  readonly parts: DiagramParts;
   /** What the curated drawing left out, for the `--json` report. */
   readonly warnings?: ReadonlyArray<string> | undefined;
 }
@@ -148,6 +154,7 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
         mxFileXml,
         html,
         text: textOf(req, () => sequenceTextScene(layout, req.theme)),
+        parts: sequenceParts(layout),
       };
     }),
 };
@@ -212,6 +219,7 @@ const flowRenderer = (
         mxFileXml,
         html,
         text: textOf(req, () => flowchartTextScene(model, layout, req.theme)),
+        parts: flowchartParts(model, layout),
         warnings,
       };
     }),
@@ -270,6 +278,7 @@ export const erDiagramRenderer: DiagramRenderer = {
         mxFileXml: buildErMxFile(model, layout, req.theme),
         html,
         text: textOf(req, () => erTextScene(layout, req.theme)),
+        parts: erParts(layout),
         warnings: model.warnings,
       };
     }),
@@ -283,12 +292,14 @@ export const erDiagramRenderer: DiagramRenderer = {
  *
  * To add a type:
  * 1. Create `src/diagrams/<type>/` with `model.ts`, `normalize.ts`, `layout.ts`, `view.ts` (Effect
- *    UI), `drawio.ts` and `text.ts`, which puts the layout into a `TextScene` from `src/text/`. Text widths, the 4px grid, ELK, the dot pattern and the draw.io helpers
+ *    UI), `drawio.ts`, `text.ts`, which puts the layout into a `TextScene` from `src/text/`, and
+ *    `parts.ts`, which lists its nodes and lines for tools that build on the drawing. Text widths, the 4px grid, ELK, the dot pattern and the draw.io helpers
  *    are in `src/diagrams/shared/`. If it fits the flowchart model, `normalize.ts` is enough, as in
  *    `state/`.
  * 2. Write a `DiagramRenderer` here: build a `CuratedView` and pass it to `renderCuratedSvgString`
  *    and `renderDiagramHtml`. Add the engine's name to `CuratedEngine` in `src/engine.ts`.
  * 3. Register it below, under the `diagramType` that `mermaid.prepare()` returns.
+ * 4. Add an example to `examples/`. `test/parts.test.ts` checks its parts against the drawing.
  */
 export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
   string,
