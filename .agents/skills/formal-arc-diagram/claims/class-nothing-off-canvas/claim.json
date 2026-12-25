@@ -1,0 +1,107 @@
+{
+  "kind": "command",
+  "promise": "Every class, note, namespace, title, relation, label, number and legend item in a curated class diagram is drawn inside the canvas.",
+  "harm": "Part of a design is cut off in the SVG, PNG and HTML files people share, such as a note at the edge or a relation that runs around the outside.",
+  "run": [
+    "../nothing-off-canvas/check.ts",
+    "test/class-properties.test.ts",
+    "draws nothing off the canvas",
+    "1"
+  ],
+  "bounds": "Testing, not proof: 1,000 class diagrams generated from a fixed seed, plus 1 kept example of a namespace that its name makes wider than its classes. Each has one to twelve classes with up to five attributes and five methods, in up to two namespaces, and up to fourteen relations of every kind and either way round (cycles too, and at most two between one pair of classes or from a class to itself). A third of those with four classes or more have a family of up to seven classes that extend or implement one. They have numbers at the ends of lines, labels, up to two notes, generic types, long unbroken words, CJK and Cyrillic text, in all four directions, run through the real Mermaid parser, normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
+    "Line widths and the marks at a line's end reach a few pixels past its points. The 48px margin is there for them.",
+    "A class's text stays inside its card, and a note's inside its box. Nothing checks that.",
+    "Text is as wide as estimateTextWidth says. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "Class diagrams the layout declines, which are drawn by plain Mermaid: under 1% of the generated ones. They are skipped, and replaced until 1,000 have been laid out.",
+    "Class diagrams the normalizer hands to plain Mermaid, such as those with their own styles or a lollipop interface.",
+    "A class with three or more relations to itself, or a pair of classes with three or more between them. The generator makes none.",
+    "Whether things overlap inside the canvas. Other properties in the same test file check that.",
+    "The drawio page size, and class diagrams of more than twelve classes."
+  ],
+  "map": [
+    {
+      "model": "what the canvas is sized to hold",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "  const rects: Array<Rect> = [\n    ...nodes,\n    ...clusters,"
+    },
+    {
+      "model": "edges",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "const maxX = Math.max(...rects.map((b) => b.x + b.width), ...points.map((p) => p.x));"
+    },
+    {
+      "model": "the margin at the top left",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "const dx = round4(MARGIN - minX);"
+    },
+    {
+      "model": "legend items",
+      "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "anchor": "height = snap4(y + 32);"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/flowchart",
+    "arc-diagram/src/diagrams/class",
+    "arc-diagram/src/diagrams/shared",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/class-properties.test.ts",
+    "arc-diagram/test/flow-geometry.ts",
+    "arc-diagram/package-lock.json",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "the canvas is not sized for notes",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...nodes,\n    ...clusters,\n    ...edges",
+      "replace": "    ...nodes.filter((n) => n.node.shape !== \"note\"),\n    ...clusters,\n    ...edges",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not sized for edge labels",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...clusters,\n    ...edges.flatMap((e) => (e.label !== undefined ? [e.label] : [])),\n",
+      "replace": "    ...clusters,\n",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not grown for edges that run around the right",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "const maxX = Math.max(...rects.map((b) => b.x + b.width), ...points.map((p) => p.x));",
+      "replace": "const maxX = Math.max(...rects.map((b) => b.x + b.width));",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas has room for one legend row only",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "height = snap4(y + 32);",
+      "replace": "height = snap4(separatorY + 72);",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas is not sized for namespaces",
+      "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
+      "find": "    ...nodes,\n    ...clusters,\n    ...edges",
+      "replace": "    ...nodes,\n    ...edges",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and the names of roles; the layout reads no value from it",
+    "arc-diagram/src/contrast.ts": "color arithmetic for the draw.io export; it places nothing",
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing",
+    "arc-diagram/src/text/grid.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/src/text/scene.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/test/text-checks.ts": "reads the text export back for another property; it places nothing",
+    "arc-diagram/test/flow-text-checks.ts": "reads the text export back for another property; it places nothing"
+  }
+}

@@ -1,0 +1,41 @@
+---
+title: Payment classes
+---
+classDiagram
+  %% @arc focal-node: PaymentMethod
+  class PaymentService {
+    +charge(Order order) Receipt
+    +refund(Receipt receipt) void
+  }
+  class PaymentMethod {
+    <<interface>>
+    +authorize(Money amount) AuthResult
+    +capture(String ref) void
+  }
+  class Card {
+    -String number
+    -Date expiry
+    +authorize(Money amount) AuthResult
+  }
+  class BankTransfer {
+    -String iban
+    +authorize(Money amount) AuthResult
+  }
+  class Order {
+    +String id
+    +Money total
+    +place()$ Order
+  }
+  class OrderLine {
+    +String sku
+    +int quantity
+  }
+  class Customer {
+    +String email
+  }
+  PaymentService ..> PaymentMethod : uses
+  PaymentMethod <|.. Card
+  PaymentMethod <|.. BankTransfer
+  Order "1" *-- "1..*" OrderLine
+  Order "0..*" --> "1" Customer : placed by
+  note for PaymentMethod "Add a way to pay by implementing this"

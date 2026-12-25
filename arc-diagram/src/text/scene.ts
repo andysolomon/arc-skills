@@ -25,13 +25,17 @@ export interface Rect {
   readonly height: number;
 }
 
-export type Head = "none" | "arrow" | "open" | "cross" | "circle";
+export type Head = "none" | "arrow" | "open" | "cross" | "circle" | "triangle" | "diamond" | "diamondHollow";
 
 const HEADS: Readonly<Record<Exclude<Head, "none">, ReadonlyArray<Glyph>>> = {
   arrow: [["▲", "^"], ["►", ">"], ["▼", "v"], ["◄", "<"]],
   open: [["^", "^"], [">", ">"], ["v", "v"], ["<", "<"]],
   cross: [["×", "x"], ["×", "x"], ["×", "x"], ["×", "x"]],
   circle: [["○", "o"], ["○", "o"], ["○", "o"], ["○", "o"]],
+  // A class diagram's marks. In plain characters a triangle is the arrow it most looks like.
+  triangle: [["△", "^"], ["▷", ">"], ["▽", "v"], ["◁", "<"]],
+  diamond: [["◆", "#"], ["◆", "#"], ["◆", "#"], ["◆", "#"]],
+  diamondHollow: [["◇", "O"], ["◇", "O"], ["◇", "O"], ["◇", "O"]],
 };
 
 export interface TextLine {

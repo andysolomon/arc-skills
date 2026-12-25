@@ -88,12 +88,12 @@ describe("end-to-end rendering pipeline", () => {
   });
 
   it("automatically falls back to themed mermaid.js for diagram types with no curated renderer", async () => {
-    const classes = `classDiagram
-      Animal <|-- Duck
-      Animal : +int age
+    const pie = `pie
+      "Ducks" : 3
+      "Geese" : 1
     `;
     const out = await Effect.runPromise(
-      renderDiagram(classes, { theme: "amber", mode: "dark", title: "Animals" }),
+      renderDiagram(pie, { theme: "amber", mode: "dark", title: "Animals" }),
     );
     assert.equal(out.engine, "mermaid-fallback");
     assert.ok(out.fallbackReason?.includes("no curated renderer yet"));
@@ -268,6 +268,41 @@ describe("end-to-end rendering pipeline", () => {
     const out = await Effect.runPromise(renderDiagram(source, { theme: "ink", mode: "light", formats: ["svg"] }));
     assert.equal(out.engine, "mermaid-fallback");
     assert.match(out.fallbackReason ?? "", /joins composite state "Busy" to a state inside it/);
+  });
+
+  it("draws a class diagram itself, in every format", async () => {
+    const source = `classDiagram
+      class Shape {
+        <<abstract>>
+        +area()* float
+      }
+      class Circle {
+        -float radius
+      }
+      Shape <|-- Circle
+      Canvas "1" *-- "0..*" Shape : draws
+    `;
+    const out = await Effect.runPromise(renderDiagram(source, { theme: "cobalt", mode: "auto" }));
+    assert.equal(out.engine, "curated-class");
+    assert.deepEqual(out.warnings, []);
+    assert.match(out.svg, /data-arc-diagram="class"/);
+    assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
+    for (const text of ["Shape", "ABSTRACT", "area()", "radius", "float", "0..*", "DRAWS", "Inheritance", "Composition · owns"]) {
+      assert.ok(out.svg.includes(`>${text}<`), `the SVG has no "${text}"`);
+    }
+    assert.match(out.drawioSvg ?? "", /content="&lt;mxfile/);
+    assert.match(out.html ?? "", /<svg/);
+    assert.ok((out.png?.byteLength ?? 0) > 1000);
+  });
+
+  it("sends a class diagram it can't draw to mermaid.js, with the reason", async () => {
+    const source = `classDiagram
+      class Shape
+      note "Kept by the geometry team"
+    `;
+    const out = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    assert.equal(out.engine, "mermaid-fallback");
+    assert.match(out.fallbackReason ?? "", /note/);
   });
 
   it("sends a flowchart that sets its own styles to mermaid.js unless --engine curated forces it", async () => {

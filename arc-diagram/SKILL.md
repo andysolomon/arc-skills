@@ -10,8 +10,8 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
 
 ## Steps
 
-1. **Check that Mermaid fits the request.** Use this skill for diagrams expressible in Mermaid syntax. Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2` and `erDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts such as bar, line, donut, or heatmap figures. Completion: the Mermaid diagram type and output formats (`svg`, `drawio.svg`, `html`, `png`, `ascii`, `ansi`) are chosen.
-2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Keep the syntax valid for stock Mermaid so fallback works without edits. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md) or [references/er-spec.md](references/er-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
+1. **Check that Mermaid fits the request.** Use this skill for diagrams expressible in Mermaid syntax. Curated styling covers `sequenceDiagram`, `flowchart`, `stateDiagram-v2`, `erDiagram` and `classDiagram`, and all other Mermaid types fall back to `mermaid.render()` with the selected theme. Skip numeric charts such as bar, line, donut, or heatmap figures. Completion: the Mermaid diagram type and output formats (`svg`, `drawio.svg`, `html`, `png`, `ascii`, `ansi`) are chosen.
+2. **Write valid Mermaid source.** Put standard Mermaid syntax in a `.mmd` file or pass it on standard input. Keep the syntax valid for stock Mermaid so fallback works without edits. Before adding `%% @arc` comment hints for roles, badges, sublabels, or focal accents, read [references/sequence-spec.md](references/sequence-spec.md), [references/flowchart-spec.md](references/flowchart-spec.md), [references/state-spec.md](references/state-spec.md), [references/er-spec.md](references/er-spec.md) or [references/class-spec.md](references/class-spec.md). Completion: the source parses under standard Mermaid with no custom syntax outside `%% @arc` comments.
 3. **Select a theme and color mode.** Pick `arc`, `chalk`, `amber`, `cobalt`, or `ink`. Pick `light`, `dark`, `auto` for SVG and HTML that follow the reader's system, or `both` for `-light` and `-dark` files. Read [references/themes.md](references/themes.md) to compare palettes and actor treatments, or run `node <skill-dir>/src/cli.ts themes`. Completion: a theme slug and color mode are set.
 4. **Render the outputs.** Run `npm install` inside `<skill-dir>` if `node_modules` does not exist. Then run the renderer:
 
@@ -32,7 +32,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
    - `--fonts system` leaves the fonts out of SVG and HTML, saving about 45 KB each.
    - `--no-legend` omits the legend.
    - `--engine mermaid` renders through `mermaid.js` only.
-   - `--engine curated` draws a flowchart, state or entity relationship diagram that sets its own styles without them, instead of falling back.
+   - `--engine curated` draws a flowchart, state, entity relationship or class diagram that sets its own styles without them, instead of falling back.
    - `--json` prints the engine, size, warnings and written paths.
 
    Completion: the command exits 0 and every requested file exists.

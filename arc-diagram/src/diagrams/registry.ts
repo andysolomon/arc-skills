@@ -22,6 +22,7 @@ import { normalizeFlowchartModel } from "./flowchart/normalize.ts";
 import { flowchartTextScene } from "./flowchart/text.ts";
 import { flowchartCuratedView } from "./flowchart/view.ts";
 import { normalizeStateModel } from "./state/normalize.ts";
+import { normalizeClassModel } from "./class/normalize.ts";
 import {
   buildSequenceDarkCss,
   renderSequenceSvgView,
@@ -151,7 +152,7 @@ export const sequenceDiagramRenderer: DiagramRenderer = {
     }),
 };
 
-/** A renderer over the flowchart layout, view and exports, which state diagrams share. */
+/** A renderer over the flowchart layout, view and exports, which state and class diagrams share. */
 const flowRenderer = (
   diagramType: string,
   engine: CuratedEngine,
@@ -221,6 +222,8 @@ export const flowchartDiagramRenderer = flowRenderer("flowchart-v2", "curated-fl
 /** Mermaid reports `stateDiagram` and `stateDiagram-v2` sources both as `stateDiagram`. */
 export const stateDiagramRenderer = flowRenderer("stateDiagram", "curated-state", normalizeStateModel);
 
+export const classDiagramRenderer = flowRenderer("classDiagram", "curated-class", normalizeClassModel);
+
 export const erDiagramRenderer: DiagramRenderer = {
   diagramType: "er",
   render: (req) =>
@@ -274,8 +277,8 @@ export const erDiagramRenderer: DiagramRenderer = {
 
 /**
  * Extensible registry of curated diagram renderers.
- * Sequence diagrams, flowcharts, state diagrams and entity relationship diagrams so far; add
- * `class`, etc. here as each style is curated.
+ * Sequence diagrams, flowcharts, state diagrams, entity relationship diagrams and class diagrams
+ * so far; add others here as each style is curated.
  * Any unregistered diagram type automatically falls back to mermaid.js.
  *
  * To add a type:
@@ -295,4 +298,5 @@ export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
   [flowchartDiagramRenderer.diagramType, flowchartDiagramRenderer],
   [stateDiagramRenderer.diagramType, stateDiagramRenderer],
   [erDiagramRenderer.diagramType, erDiagramRenderer],
+  [classDiagramRenderer.diagramType, classDiagramRenderer],
 ]);

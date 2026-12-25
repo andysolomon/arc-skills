@@ -145,21 +145,41 @@
       }
     },
     {
+      "id": "curated-class",
+      "description": "Renders a Mermaid class diagram through the curated renderer, with the right kind of relation for each line.",
+      "prompt": "Render a Mermaid class diagram of a payment service, the payment method interface it uses and two classes that implement it to out/classes as SVG, drawio.svg, HTML, and PNG using the cobalt light theme.",
+      "expected_output": "The agent writes a valid classDiagram whose two implementations realize the interface (<|..) and whose service depends on it, runs arc-diagram render with --theme cobalt --mode light, and reports all four files, drawn by the curated-class engine.",
+      "assertions": [
+        {
+          "id": "draws-class-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent writes a classDiagram with an <<interface>> class, realization lines from its implementations and a dependency or association from the service, and renders it with arc-diagram's curated renderer to svg, drawio.svg, html, and png files in the cobalt light theme.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["class-diagram", "curated"],
+        "difficulty": "easy",
+        "intent": "curated-class"
+      }
+    },
+    {
       "id": "uncurated-type-mermaid-fallback",
-      "description": "Renders a Mermaid class diagram through the automatic themed Mermaid fallback into all four output formats.",
-      "prompt": "Render a Mermaid class diagram of a shape base class with circle and square subclasses to out/shapes as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
-      "expected_output": "The agent writes a valid classDiagram, runs arc-diagram render with --theme amber --mode dark, and reports that class diagrams use the themed Mermaid fallback while writing all four files.",
+      "description": "Renders a Mermaid git graph through the automatic themed Mermaid fallback into all four output formats.",
+      "prompt": "Render a Mermaid git graph of a feature branch that is merged into main after two commits to out/branches as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
+      "expected_output": "The agent writes a valid gitGraph, runs arc-diagram render with --theme amber --mode dark, and reports that git graphs use the themed Mermaid fallback while writing all four files.",
       "assertions": [
         {
           "id": "uses-mermaid-fallback",
           "kind": "output",
           "method": "judge",
-          "prompt": "The agent passes the Mermaid classDiagram through arc-diagram so it falls back to themed mermaid.js and writes svg, drawio.svg, html, and png files.",
+          "prompt": "The agent passes the Mermaid gitGraph through arc-diagram so it falls back to themed mermaid.js and writes svg, drawio.svg, html, and png files.",
           "mustPass": true
         }
       ],
       "metadata": {
-        "tags": ["fallback", "class-diagram"],
+        "tags": ["fallback", "git-graph"],
         "difficulty": "easy",
         "intent": "mermaid-fallback"
       }
