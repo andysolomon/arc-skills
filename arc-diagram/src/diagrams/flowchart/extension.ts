@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import type { ArcDiagramApi, DiagramDefinition } from "../../extension.ts";
+import { pinFlowchartLayout, pinWarnings } from "../../pinned-layout.ts";
+import { readPositions } from "../../positions.ts";
 import { buildFlowchartMxFile } from "./drawio.ts";
 import { layoutFlowchart } from "./layout.ts";
 import { normalizeFlowchartModel } from "./normalize.ts";
@@ -21,13 +23,18 @@ export const flowDiagram = (
       const model = yield* normalize(req.prepared.model, req.prepared.annotations, { title, eyebrow, forced });
       const warnings = [...model.warnings];
       const options = { showLegend: req.showLegend };
-      const layout = yield* layoutFlowchart(model, options).pipe(
+      const automatic = yield* layoutFlowchart(model, options).pipe(
         Effect.catch((cause) => {
           if (model.bands === undefined) return Effect.fail(cause);
           warnings.push(`drew the diagram without its bands: ${cause.reason}`);
           return layoutFlowchart({ ...model, bands: undefined }, options);
         }),
       );
+      // The web app has no way to move a class, so nothing says where one should be
+      const { pins, pads } = name === "class" ? { pins: {}, pads: {} } : readPositions(req.prepared.source);
+      const pinned = pinFlowchartLayout(model, automatic, pins, { pads });
+      const { layout } = pinned;
+      warnings.push(...pinWarnings(pinned));
       return {
         title: model.title,
         eyebrow: model.eyebrow,

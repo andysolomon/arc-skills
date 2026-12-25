@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import type { ArcDiagramApi, DiagramDefinition } from "../../extension.ts";
+import { pinErLayout, pinWarnings } from "../../pinned-layout.ts";
+import { readPositions } from "../../positions.ts";
 import { buildErMxFile } from "./drawio.ts";
 import { layoutErDiagram } from "./layout.ts";
 import { normalizeErModel } from "./normalize.ts";
@@ -14,7 +16,9 @@ const er: DiagramDefinition = {
     Effect.gen(function* () {
       const { title, eyebrow, forced, theme } = req;
       const model = yield* normalizeErModel(req.prepared.model, req.prepared.annotations, { title, eyebrow, forced });
-      const layout = yield* layoutErDiagram(model, { showLegend: req.showLegend });
+      const automatic = yield* layoutErDiagram(model, { showLegend: req.showLegend });
+      const pinned = pinErLayout(model, automatic, readPositions(req.prepared.source).pins);
+      const { layout } = pinned;
       return {
         title: model.title,
         eyebrow: model.eyebrow,
@@ -25,7 +29,7 @@ const er: DiagramDefinition = {
         parts: erParts(layout),
         drawio: buildErMxFile(model, layout, theme),
         text: () => erTextScene(layout, theme),
-        warnings: model.warnings,
+        warnings: [...model.warnings, ...pinWarnings(pinned)],
       };
     }),
 };
