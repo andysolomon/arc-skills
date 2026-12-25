@@ -1,8 +1,8 @@
 {
-  "commit": "44b8ee5",
+  "commit": "91cced1",
   "uncommitted": false,
   "covered": {
-    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "2cd18970b2d307f0fe32a6bdd2e93af6282ac926f00b4cd8682a6fe30866f782",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "dde6c0fd8dfa7fe81bcebff6eec0aed6185ed74b6abe79784fa50d6d00078df6",
     "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
     "arc-diagram/src/diagrams/er/drawio.ts": "4873bd249c6d6037336e6cc40a9080722806625d4cc2111edb869f73eb533424",
     "arc-diagram/src/diagrams/er/fold.ts": "3c37c4faf286258937fef57011da3686afed6644fc613fae6b25325ad3ea9b20",
