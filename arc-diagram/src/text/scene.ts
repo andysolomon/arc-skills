@@ -589,9 +589,13 @@ export class TextScene {
     const across = near !== undefined && near.bottom - near.top < STRAIGHT;
     // On its line, it has the line's row. Off it, it has a row of its own, not that of a box whose side is level with it.
     const toward = near === undefined ? 0 : Math.sign((near.top + near.bottom) / 2 - middle) * INSET;
-    const y = across && Math.abs(near.top - middle) < STRAIGHT ? near.top : middle + toward;
+    // A stretch that goes across and is longer than the text carries it, so no other line can seem to own it.
+    const carried = across && near.left < x0 - GAP && near.right > x1 + GAP;
+    const y = across && (carried || Math.abs(near.top - middle) < STRAIGHT) ? near.top : middle + toward;
     // Its stops are its own, so nothing that only touches its place shares a column with it.
-    this.item({ x: x0, y, width: x1 - x0, height: 0 }, [x0, x1], [y]);
+    const placed = this.item({ x: x0, y, width: x1 - x0, height: 0 }, [x0, x1], [y]);
+    // As part of its line, it stands off a box or frame beside it as the line does.
+    if (carried) placed.kind = "line";
     this.xs.need(x0, x1, w + 1);
     this.xs.float(x1);
     this.xs.tight(x0, x1);
@@ -601,8 +605,10 @@ export class TextScene {
         this.ys.need(y, near.top, 1);
         this.ys.tight(y, near.top);
       } else if (y > near.top + GAP) this.ys.need(near.top, y, 1);
-      if (near.left < x0 - GAP) this.xs.apart(near.left, x0);
-      if (near.right > x1 + GAP) this.xs.apart(x1, near.right);
+      // Carried by its line, it leaves the line showing at each end, before an arrowhead too.
+      const shown = carried ? 3 : 1;
+      if (near.left < x0 - GAP) this.xs.apart(near.left, x0, shown);
+      if (near.right > x1 + GAP) this.xs.apart(x1, near.right, shown);
     } else {
       if (near.top < y - GAP) this.ys.apart(near.top, y);
       if (near.bottom > y + GAP) this.ys.apart(y, near.bottom);

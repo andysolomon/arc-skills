@@ -3,13 +3,12 @@ Event ingest pipeline
                        ╭─ Core service ──────────────────────────────────────────────╮
                        │                                                             │
 ╭─ API ───────────╮    │ ┌┬ QUEUE ────────┬┐    ◇━━━━━━━━━◇           ╭─ DB ──────╮  │
-(   Public API    )    │ ││  Event queue  ││    ┃  Valid  ┃    yes    ├───────────┤  │    ╭─────────╮
-( POST /v1/events )────┼►││ at-least-once │├───►┃ schema? ┣━━━━━━━━━━►│ Events DB ┝━━┿━━━►( Indexed )
+(   Public API    )    │ ││  Event queue  ││    ┃  Valid  ┃           ├───────────┤  │    ╭─────────╮
+( POST /v1/events )────┼►││ at-least-once │├───►┃ schema? ┣━━━ yes ━━►│ Events DB ┝━━┿━━━►( Indexed )
 ╰─────────────────╯    │ └┴───────────────┴┘    ◇━━━━┯━━━━◇           │ Postgres  │  │    ╰─────────╯
                        │                             ┆                ╰───────────╯  │
-                       │                             ┆                               │
-                       │                             ┆      no      ┌──────────────┐ │
-                       │                             ╰┄┄┄┄┄┄┄┄┄┄┄┄┄►│ Dead letters │ │    ╱──────────────╲
+                       │                             ┆              ┌──────────────┐ │
+                       │                             ╰┄┄┄┄┄ no ┄┄┄┄►│ Dead letters │ │    ╱──────────────╲
                        │                                            │              ├─┼───×│ Page on-call │
                        │                                            └──────────────┘ │    ╲──────────────╱
                        │                                                             │

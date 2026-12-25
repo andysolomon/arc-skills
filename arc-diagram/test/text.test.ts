@@ -79,8 +79,8 @@ describe("text scene", () => {
       twoBoxes().render({ charset: "unicode" }),
       lines(
         "                                         ┏━━━━━━━━━━┓",
-        "╭─ API ───╮             writes           ┃  Store   ┃",
-        "│ Gateway ├─────────────────────────────►┃ Postgres ┃",
+        "╭─ API ───╮                              ┃  Store   ┃",
+        "│ Gateway ├──────────── writes ─────────►┃ Postgres ┃",
         "╰─────────╯                              ┗━━━━━━━━━━┛",
       ),
     );
@@ -93,8 +93,8 @@ describe("text scene", () => {
         "Two boxes",
         "",
         "                                         +==========+",
-        ".- API ---.             writes           #  Store   #",
-        "| Gateway +-----------------------------># Postgres #",
+        ".- API ---.                              #  Store   #",
+        "| Gateway +------------ writes ---------># Postgres #",
         "'---------'                              +==========+",
       ),
     );
