@@ -614,4 +614,48 @@ describe("end-to-end rendering pipeline", () => {
     const classes = new Set([...body.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(" ")));
     assert.deepEqual([...classes].filter((c) => !css.includes(`.${c} `) && !css.includes(`.${c},`)), []);
   });
+
+  it("draws what was placed by hand there in every format, and says which placements it can't use", async () => {
+    const source = `flowchart LR
+  %% @arc pos Queue 470 330
+  %% @arc pos Gone 10 10
+  %% @arc pad Core 0 40 60 0
+  subgraph Core
+    API[Orders API]
+  end
+  API --> Queue[[Payment queue]]
+  API --> Bill[Billing]
+`;
+    const automatic = source.replace(/^ *%% @arc.*\n/gm, "");
+    const formats = ["svg", "drawio.svg", "ascii"] as const;
+    const [hand, auto] = await Promise.all([source, automatic].map((s) => Effect.runPromise(renderDiagram(s, { formats }))));
+    const box = (svg: string, attr: string) => {
+      const rect = new RegExp(`${attr}[^>]*>[^]*?<rect([^>]*)>`).exec(svg)![1]!;
+      const [x, y, width, height] = ["x", "y", "width", "height"].map((k) => Number(new RegExp(`(?:^| )${k}="([^"]+)"`).exec(rect)![1]));
+      return { x: x!, y: y!, width: width!, height: height! };
+    };
+    // The drawing closes up the space the queue left, so measure from a box that was not placed by hand.
+    const queue = box(hand!.svg, 'data-node-id="Queue"');
+    const [apiNow, apiBefore] = [hand!, auto!].map((d) => box(d.svg, 'data-node-id="API"'));
+    assert.deepEqual(
+      [queue.x + queue.width / 2 - apiNow!.x, queue.y + queue.height / 2 - apiNow!.y],
+      [470 - apiBefore!.x, 330 - apiBefore!.y],
+    );
+    const cells = (svg: string) => drawioCells(decodeXml(/content="([^"]*)"/.exec(svg)![1]!));
+    const inDrawio = [...cells(hand!.drawioSvg!).values()].find((c) => c.html.includes("Payment queue"))!;
+    assert.deepEqual([inDrawio.x, inDrawio.y], [queue.x, queue.y]);
+    const line = (text: string, what: string): number => text.split("\n").findIndex((l) => l.includes(what));
+    assert.ok(line(hand!.ascii!, "Payment queue") > line(hand!.ascii!, "Billing") + 3);
+    assert.deepEqual(hand!.warnings, ['ignored the pinned position of "Gone": nothing has that name']);
+    assert.deepEqual(auto!.warnings, []);
+  });
+
+  it("draws an entity where it was placed by hand, and leaves class diagrams to the layout", async () => {
+    const er = (at: string) => `erDiagram\n${at}  CUSTOMER ||--o{ ORDER : places\n`;
+    const [hand, auto] = await Promise.all(["  %% @arc pos ORDER 600 400\n", ""].map((at) => Effect.runPromise(renderDiagram(er(at), { formats: ["svg"] }))));
+    assert.ok(hand!.height > auto!.height + 200);
+    const classes = (at: string) => `classDiagram\n${at}  Shape <|-- Circle\n`;
+    const [pinned, plain] = await Promise.all(["  %% @arc pos Circle 600 400\n", ""].map((at) => Effect.runPromise(renderDiagram(classes(at), { formats: ["svg"] }))));
+    assert.deepEqual([pinned!.width, pinned!.height], [plain!.width, plain!.height]);
+  });
 });
