@@ -36,7 +36,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
    - `--json` prints the engine, size, warnings and written paths.
 
    Completion: the command exits 0 and every requested file exists.
-5. **Check the rendered output or deliver Mermaid fallback.** Inspect the generated PNG or HTML file to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing and the command cannot run, return the valid fenced `mermaid` code block and state the exact blocker. Completion: the rendered files pass visual inspection, or the Mermaid source and exact blocker are reported.
+5. **Check the rendered output or deliver Mermaid fallback.** Read the PNG, not the SVG or HTML (15 times the tokens or more), to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing, return the valid fenced `mermaid` code block and state the exact blocker. Completion: the rendered files pass visual inspection, or the Mermaid source and exact blocker are reported.
 
 ## Rules
 
