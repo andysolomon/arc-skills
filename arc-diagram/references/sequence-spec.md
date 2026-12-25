@@ -41,10 +41,4 @@ Command line flags (`--theme`, `--mode`, `--title`, `--eyebrow`, `--dots`, `--no
 
 ## Automatic Mermaid fallback
 
-The pipeline falls back to themed `mermaid.render()` when:
-
-- The input is a Mermaid type with no curated renderer, such as `gitGraph` or `gantt`.
-- A sequence diagram uses `create` or `destroy`, or a third level of fragments.
-- The caller passes `--engine mermaid`.
-
-The specs of the other curated types list their own cases. A fallback still writes all four formats in the theme's colors.
+A sequence diagram falls back to themed `mermaid.render()` when it uses `create` or `destroy`, or a third level of fragments. A fallback still writes all four formats in the theme's colors.

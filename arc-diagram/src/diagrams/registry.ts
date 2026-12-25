@@ -296,7 +296,10 @@ export const CURATED_RENDERERS: ReadonlyMap<string, DiagramRenderer> = new Map<
 >([
   [sequenceDiagramRenderer.diagramType, sequenceDiagramRenderer],
   [flowchartDiagramRenderer.diagramType, flowchartDiagramRenderer],
+  ["flowchart", flowchartDiagramRenderer],
+  ["flowchart-elk", flowchartDiagramRenderer],
   [stateDiagramRenderer.diagramType, stateDiagramRenderer],
+  ["state", stateDiagramRenderer],
   [erDiagramRenderer.diagramType, erDiagramRenderer],
   [classDiagramRenderer.diagramType, classDiagramRenderer],
 ]);

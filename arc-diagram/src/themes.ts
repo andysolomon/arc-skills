@@ -26,7 +26,7 @@ export type ModeOption = typeof ModeOptionSchema.Type;
 export const FontSourceSchema = Schema.Literals(["embed", "system", "web"]);
 export type FontSource = typeof FontSourceSchema.Type;
 
-export const ActorRoleSchema = Schema.Literals([
+export const ACTOR_ROLES = [
   "focal",
   "backend",
   "store",
@@ -34,7 +34,9 @@ export const ActorRoleSchema = Schema.Literals([
   "input",
   "optional",
   "security",
-]);
+] as const;
+
+export const ActorRoleSchema = Schema.Literals(ACTOR_ROLES);
 export type ActorRole = typeof ActorRoleSchema.Type;
 
 export const PaletteTokensSchema = Schema.Struct({
@@ -312,13 +314,30 @@ export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
 
 export const THEME_NAMES: ReadonlyArray<ThemeName> = Object.keys(THEMES) as ReadonlyArray<ThemeName>;
 
+/** The theme for a name already known to be one. Fonts default to the reader's own. */
+export const resolveThemeSync = (
+  themeName: ThemeName,
+  mode?: ColorMode,
+  fontSource: FontSource = "system",
+): ResolvedTheme => {
+  const found = THEMES[themeName];
+  const effectiveMode: ColorMode = mode ?? found.defaultMode;
+  return {
+    name: found.name,
+    label: found.label,
+    description: found.description,
+    mode: effectiveMode,
+    tokens: effectiveMode === "dark" ? found.dark : found.light,
+    fonts: resolveFonts(fontSource),
+  };
+};
+
 export const resolveTheme = (
   themeName: string,
   mode?: ColorMode,
   fontSource: FontSource = "embed",
 ): Effect.Effect<ResolvedTheme, ThemeNotFoundError> => {
-  const found = (THEMES as Readonly<Record<string, ThemeDefinition | undefined>>)[themeName];
-  if (found === undefined) {
+  if (!Object.hasOwn(THEMES, themeName)) {
     return Effect.fail(
       new ThemeNotFoundError({
         theme: themeName,
@@ -326,15 +345,7 @@ export const resolveTheme = (
       }),
     );
   }
-  const effectiveMode: ColorMode = mode ?? found.defaultMode;
-  return Effect.succeed({
-    name: found.name,
-    label: found.label,
-    description: found.description,
-    mode: effectiveMode,
-    tokens: effectiveMode === "dark" ? found.dark : found.light,
-    fonts: resolveFonts(fontSource),
-  });
+  return Effect.succeed(resolveThemeSync(themeName as ThemeName, mode, fontSource));
 };
 
 export const rgba = (rgb: readonly [number, number, number], alpha: number): string =>
