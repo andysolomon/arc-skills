@@ -1,12 +1,10 @@
 # Flowchart specification
 
-`flowchart` and `graph` sources are drawn by the curated renderer: right-angled edges, a straight main path, labels beside their line.
-
 ## What is drawn
 
 - Directions `TB`, `TD`, `BT`, `LR` and `RL`, up to 40 nodes, and subgraphs up to two levels deep.
 - Shapes: `[rect]`, `(round)`, `([stadium])`, `{diamond}`, `((circle))`, `(((double circle)))`, `[(cylinder)]`, `[[subroutine]]` and `{{hexagon}}`.
-- Links `-->`, `---`, `-.->`, `==>`, `--o`, `--x`, their two-headed forms, and `~~~`, which spaces nodes and is not drawn. A longer link such as `---->` is drawn like a short one.
+- Links `-->`, `---`, `-.->`, `==>`, `--o`, `--x`, their two-headed forms, and `~~~`, which spaces nodes and is not drawn.
 - `click` links and tooltips, `accTitle:` and `accDescr:`.
 
 The first line of a label is the name. Lines after a `<br/>` become a small mono sublabel, except in a diamond, where every line is part of the question.
@@ -27,6 +25,7 @@ flowchart LR
 ```
 
 - Roles are those in [themes.md](themes.md). A cylinder is a `store` tagged `DB` by default, and any other shape a plain `backend`.
+- `%% @arc pos <id> <x> <y>` and `%% @arc pad <id> <top> <right> <bottom> <left>` hold what the user placed or resized by hand in arc-diagram-web, in states and entities too. Keep these lines when you edit.
 - Focal nodes and edges past two of each are dropped, and listed under `warnings` in the `--json` report.
 
 ## What falls back to Mermaid

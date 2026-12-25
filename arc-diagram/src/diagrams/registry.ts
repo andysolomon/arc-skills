@@ -7,6 +7,8 @@ import type { PreparedMermaidDiagram } from "../parser/mermaid.ts";
 import type { Charset } from "../text/grid.ts";
 import type { TextScene } from "../text/scene.ts";
 import type { ResolvedTheme } from "../themes.ts";
+import { pinErLayout, pinFlowchartLayout, pinWarnings } from "../pinned-layout.ts";
+import { readPositions } from "../positions.ts";
 import { buildSequenceMxFile } from "./sequence/drawio.ts";
 import { layoutSequenceDiagram } from "./sequence/layout.ts";
 import { normalizeSequenceModel } from "./sequence/normalize.ts";
@@ -175,13 +177,18 @@ const flowRenderer = (
       });
       const warnings = [...model.warnings];
       const options = { showLegend: req.showLegend ?? req.prepared.annotations.legend };
-      const layout = yield* layoutFlowchart(model, options).pipe(
+      const automatic = yield* layoutFlowchart(model, options).pipe(
         Effect.catch((cause) => {
           if (model.bands === undefined) return Effect.fail(cause);
           warnings.push(`drew the diagram without its bands: ${cause.reason}`);
           return layoutFlowchart({ ...model, bands: undefined }, options);
         }),
       );
+      // The web app has no way to move a class, so nothing says where one should be
+      const { pins, pads } = engine === "curated-class" ? { pins: {}, pads: {} } : readPositions(req.prepared.source);
+      const pinned = pinFlowchartLayout(model, automatic, pins, { pads });
+      const { layout } = pinned;
+      warnings.push(...pinWarnings(pinned));
       const view = flowchartCuratedView({
         model,
         layout,
@@ -241,7 +248,9 @@ export const erDiagramRenderer: DiagramRenderer = {
         eyebrow: req.eyebrow,
         forced: req.forced,
       });
-      const layout = yield* layoutErDiagram(model, { showLegend: req.showLegend ?? req.prepared.annotations.legend });
+      const automatic = yield* layoutErDiagram(model, { showLegend: req.showLegend ?? req.prepared.annotations.legend });
+      const pinned = pinErLayout(model, automatic, readPositions(req.prepared.source).pins);
+      const { layout } = pinned;
       const view = erCuratedView({
         model,
         layout,
@@ -279,7 +288,7 @@ export const erDiagramRenderer: DiagramRenderer = {
         html,
         text: textOf(req, () => erTextScene(layout, req.theme)),
         parts: erParts(layout),
-        warnings: model.warnings,
+        warnings: [...model.warnings, ...pinWarnings(pinned)],
       };
     }),
 };
