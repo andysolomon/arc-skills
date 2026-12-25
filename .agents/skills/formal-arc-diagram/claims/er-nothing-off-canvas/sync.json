@@ -1,5 +1,5 @@
 {
-  "commit": "be1a818",
+  "commit": "3c736bf",
   "uncommitted": false,
   "covered": {
     ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "dde6c0fd8dfa7fe81bcebff6eec0aed6185ed74b6abe79784fa50d6d00078df6",
@@ -11,6 +11,7 @@
     "arc-diagram/src/diagrams/er/lines.ts": "77b2d9aa9642c879230b9b9abd34c67216b20a17acb361d1ee3f4a60211e4dc8",
     "arc-diagram/src/diagrams/er/model.ts": "14612b04e9053d18d591a84232ba25b09deab84e38cc415df0cf4d6d326b65bd",
     "arc-diagram/src/diagrams/er/normalize.ts": "e30bda5a6d46a294895a076e9aa5cb4516b9ed82d0eb738e5aa5703a2570d37e",
+    "arc-diagram/src/diagrams/er/parts.ts": "041b99502cb50bec98d5223838a69cc4ea13a7a0dbaeea77439f57134357162d",
     "arc-diagram/src/diagrams/er/text.ts": "50157c157fd56cb6efa8a1efc0ce5c234ade05b12e4e43d756780063b300f029",
     "arc-diagram/src/diagrams/er/untangle.ts": "9f8460faa57a52cb08f451d3989a1387700e8aed10aff34fa7fccb74236760d3",
     "arc-diagram/src/diagrams/er/view.ts": "535be9d15869fb7232de7b84b246773427d889c3166d782d59902643db6a2d0a",
@@ -22,10 +23,12 @@
     "arc-diagram/src/diagrams/flowchart/layout.ts": "8b52f6beab0a8d94a81df00bc5265084ad91d636b52bff4db82de028cd94f23b",
     "arc-diagram/src/diagrams/flowchart/model.ts": "9240334dda5a7ab42dfa16b31f2c890a9f37f57b89d1c9bb4fa20eb933d55bc9",
     "arc-diagram/src/diagrams/flowchart/normalize.ts": "295789ae87b237da5c7037bc53bf3c55d411790e9fbfcf2631043365d4e2cbc5",
+    "arc-diagram/src/diagrams/flowchart/parts.ts": "e4fccfdfcf8638c2ced6c1717d4b79587fcc93de39d6537e0fd846cb0275f6eb",
     "arc-diagram/src/diagrams/flowchart/text.ts": "6c629d45c5bd2c3a726757085972c4b30f0320db2f0e5afc081cf50510c0cb7c",
     "arc-diagram/src/diagrams/flowchart/view.ts": "578d50ce73dab9f1c8011c6e37079079c0dc0d343d03c2b81a10ac1eff7d7d3d",
     "arc-diagram/src/diagrams/shared/drawio.ts": "404f538447a18f0fb8f43ce51298e7c7f5881623f8218625e31a8da08f8e5d65",
     "arc-diagram/src/diagrams/shared/elk.ts": "2b5b2ef772043883a0d9e4c9e9f9fb05198a1b187a142aa754d4f05db9736396",
+    "arc-diagram/src/diagrams/shared/parts.ts": "1bc07d3a6bf0a50a747de9ca282d43b1c733fc77225cd4209914d3625fed9ce6",
     "arc-diagram/src/diagrams/shared/svg.ts": "4debf0b5651a07fa26c3d65430528cfd914180f9d0664b21d1e9c502ad45a010",
     "arc-diagram/src/diagrams/shared/text.ts": "db989af102f4e463615650605834f2ca19b661f4abe33ed899356ef83d9247b8",
     "arc-diagram/src/parser/annotations.ts": "342e8e20ccfa8ef9390592358f7ac4f5ee51401197f4e47a0e30a6de15ef8b98",
