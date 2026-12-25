@@ -1,5 +1,6 @@
 export * from "./contrast.ts";
 export * from "./diagrams/registry.ts";
+export * from "./diagrams/shared/parts.ts";
 export * from "./diagrams/shared/svg.ts";
 export * from "./diagrams/shared/text.ts";
 export * from "./diagrams/sequence/drawio.ts";
