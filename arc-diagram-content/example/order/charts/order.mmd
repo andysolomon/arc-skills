@@ -1,0 +1,25 @@
+stateDiagram-v2
+  %% @arc focal-node: Paid
+  accTitle: An order
+  accDescr: The states an order goes through, from cart to delivery.
+  direction LR
+  [*] --> Cart: add an item
+  Cart --> Paid: pay
+  Paid --> Packed: pick and pack
+  Packed --> Shipped: hand over
+  Shipped --> Delivered: sign
+  Paid --> Refunded: cancel
+  Packed --> Paid: item missing
+  Delivered --> [*]
+  Cart: Cart
+  Cart: nothing is held
+  Paid: Paid
+  Paid: funds held
+  Packed: Packed
+  Packed: one box
+  Shipped: Shipped
+  Shipped: with the carrier
+  Delivered: Delivered
+  Delivered: funds released
+  Refunded: Refunded
+  Refunded: money back

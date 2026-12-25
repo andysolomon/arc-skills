@@ -1,0 +1,22 @@
+{
+  "name": "order", "theme": "chalk", "mode": "dark", "voice": "kokoro:af_heart", "music": "none",
+  "scenes": [
+    { "id": "intro", "eyebrow": "Shop", "lines": ["Where an order goes"], "sub": "From the cart to the door.",
+      "say": "Here is every state an order can be in, and what moves it on." },
+    { "id": "states", "chart": "charts/order.mmd", "title": "An order's states",
+      "say": "It starts as a {1} cart, where nothing is held. Paying makes it {2} paid, and the money is on hold. If the customer cancels, it is {3} refunded. Otherwise it is {4} packed, and a missing item sends it back. Then it is {5} shipped, and once it is {6} delivered, the money is released.",
+      "beats": [
+        { "show": ["[*]", "Cart"], "focus": "Cart" },
+        { "show": ["Paid"] },
+        { "show": ["Refunded"] },
+        { "show": ["Packed"] },
+        { "show": ["Shipped"] },
+        { "show": ["Delivered"] }
+      ] },
+    { "id": "payment", "chart": "charts/payment.mmd", "title": "Taking the payment",
+      "say": "The shop {1} sends the order to the API. The API {2} asks the bank to hold the money, and the bank agrees. Only then is the order {3} stored, and the shop gets its {4} answer.",
+      "beats": [{ "steps": [1] }, { "steps": [2, 3] }, { "steps": [4, 5] }, { "steps": [6] }] },
+    { "id": "end", "lines": ["Held first", "Stored second"],
+      "say": "So the money is held first, {2} and the order is stored second." }
+  ]
+}

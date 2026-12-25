@@ -45,6 +45,7 @@ CHECKS=(
   "verification inventory|bash arc-verification/tests/test-inventory.sh"
   "plan progress scripts|bash arc-planning-work/tests/test-progress.sh"
   "arc-3d entry guard|bash arc-3d/tests/test-entry-guard.sh"
+  "diagram film storyboard, timing and camera|node --test arc-diagram-content/tests/film.test.mjs"
 )
 TEMPLATES=(
   "arc-web-production template|bash arc-web-production/tests/test-template.sh"
@@ -57,6 +58,7 @@ TEMPLATES=(
   "arc-feature-map terminal example, driven|bash arc-feature-map/tests/test-tui.sh"
   "arc-formal-verification example, checked|bash arc-formal-verification/tests/test-example.sh"
   "arc-diagram renderer|bash arc-diagram/test/test-ci.sh"
+  "arc-diagram-content example film, built|bash arc-diagram-content/tests/test-film.sh"
   "arc-interaction and arc-3d together|bash arc-3d/tests/test-combine.sh"
 )
 run() { local entry; for entry in "$@"; do step "${entry%%|*}" bash -c "${entry#*|}"; done; }

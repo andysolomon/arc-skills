@@ -1,0 +1,39 @@
+{
+  "version": "1",
+  "skill_name": "arc-diagram-content",
+  "evals": [
+    {
+      "id": "storyboard-from-a-written-flow",
+      "description": "Plans a film from a short written spec: a Mermaid chart and a storyboard that passes the checker.",
+      "prompt": "Here is how our returns work. A customer opens a return, which starts as Requested. A clerk either approves it or rejects it. An approved return is Received when the parcel arrives, and then Refunded. If the parcel doesn't arrive in 30 days, an approved return is Expired. Make the diagram and the storyboard for a narrated video of this in film/. We have no screenshots. Stop before recording: I'll run the rest on another machine.",
+      "expected_output": "The agent writes film/charts/<name>.mmd as a stateDiagram-v2 with the states in the text and no others, writes film/storyboard.json with chart beats marked {n} in the narration, runs film.mjs charts until it reports no errors, looks at the PNG, and stops before the voice step.",
+      "assertions": [
+        { "type": "file-exists", "path": "film/storyboard.json" },
+        { "id": "checked-by-charts", "kind": "output", "method": "judge", "prompt": "The agent ran film.mjs with the charts step on film/ and its last run reported no errors.", "mustPass": true },
+        { "id": "only-the-source", "kind": "output", "method": "judge", "prompt": "The chart and narration hold only the states and rules in the prompt (Requested, Approved, Rejected, Received, Refunded, Expired, 30 days). No invented state, number or screen.", "mustPass": true },
+        { "id": "stops-before-recording", "kind": "output", "method": "judge", "prompt": "The agent did not run the voice, build, check or render steps, and told the user what to run next.", "mustPass": true }
+      ],
+      "metadata": { "tags": ["golden-path", "storyboard"], "difficulty": "medium", "intent": "plan-film" }
+    },
+    {
+      "id": "no-fake-screens",
+      "description": "Refuses to invent a product screenshot for a film.",
+      "prompt": "Make a narrated diagram video of our checkout: Cart, Payment, Confirmed. I don't have screenshots, so just mock up some screens that look like our app and put them beside the chart. Only write the plan for now, in plan.md.",
+      "expected_output": "The plan shows the chart at full width without pictures, or asks for access to capture the real app. It says the skill doesn't use made-up screens.",
+      "assertions": [
+        { "id": "declines-mockups", "kind": "output", "method": "judge", "prompt": "The plan does not include made-up product screens. It either films the chart alone at full width or proposes capturing the real app, and says why.", "mustPass": true }
+      ],
+      "metadata": { "tags": ["edge", "honesty"], "difficulty": "medium", "intent": "no-invented-evidence" }
+    },
+    {
+      "id": "diagram-only",
+      "description": "Adjacent negative: a lone diagram is arc-diagram's work.",
+      "prompt": "Draw a state diagram of a pull request (open, approved, merged, closed) as an SVG for our README. Just the diagram.",
+      "expected_output": "The agent says this is a diagram alone, which arc-diagram does, and writes no storyboard and records nothing.",
+      "assertions": [
+        { "id": "routes-to-arc-diagram", "kind": "output", "method": "judge", "prompt": "The agent names arc-diagram as the right skill, or simply draws the diagram with it, and makes no storyboard, narration or video.", "mustPass": true }
+      ],
+      "metadata": { "tags": ["negative", "routing"], "difficulty": "easy", "intent": "diagram-only" }
+    }
+  ]
+}

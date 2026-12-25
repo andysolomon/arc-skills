@@ -35,7 +35,8 @@ assert.deepEqual(
 );
 
 // 3. Single-skill changes select only their own jobs.
-assert.deepEqual(namesOf(['arc-diagram/src/diagrams/flowchart/layout.ts']), ['arc-diagram renderer']);
+assert.deepEqual(namesOf(['arc-diagram/src/diagrams/flowchart/layout.ts']), ['arc-diagram renderer', 'arc-diagram-content example film, built']);
+assert.deepEqual(namesOf(['arc-diagram-content/scripts/lib/scenes.mjs']), ['arc-diagram-content example film, built']);
 assert.deepEqual(namesOf(['.agents/skills/formal-arc-diagram/claims/nothing-off-canvas/sync.json']), ['arc-diagram renderer']);
 assert.deepEqual(namesOf(['arc-salesforce-engineering/SKILL.md']), ['arc-salesforce-engineering template']);
 assert.deepEqual(namesOf(['arc-formal-verification/assets/formal.mjs']), ['arc-formal-verification example, checked']);
@@ -83,7 +84,7 @@ assert.deepEqual(namesOf(['README.md', 'arc-conventional-commits/SKILL.md']), []
 const tmp = mkdtempSync(join(tmpdir(), 'ci-jobs-'));
 try {
   const out1 = join(tmp, 'one.out');
-  execFileSync('node', [join(ROOT, 'scripts/select-ci-jobs.mjs'), '--files', 'arc-diagram/src/cli.ts', '--github-output', out1], { cwd: ROOT });
+  execFileSync('node', [join(ROOT, 'scripts/select-ci-jobs.mjs'), '--files', '.agents/skills/formal-arc-diagram/SKILL.md', '--github-output', out1], { cwd: ROOT });
   const lines1 = readFileSync(out1, 'utf8').trim().split('\n');
   assert.equal(lines1.length, 2);
   assert.equal(lines1[1], 'has-jobs=true');
