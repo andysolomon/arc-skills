@@ -24,7 +24,7 @@
 | `optional` | `ink @ 0.02` | `ink @ 0.26` dashed `4,3` | `ASY` |
 | `security` | `accent @ 0.05` | `accent @ 0.55` dashed `4,4` | `AUTH` |
 
-An entity's card is stroked by role, `muted` by default, under a header tinted `ink @ 0.05`, or `accentTint` when focal.
+An entity's or class's card is stroked by role, `muted` by default, under a header tinted `ink @ 0.05`, or `accentTint` when focal.
 
 ## Color modes
 

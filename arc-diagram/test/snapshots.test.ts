@@ -84,6 +84,42 @@ const TABLES = `erDiagram
     int id PK
   }`;
 
+/** Every kind of relation, numbers, a fan, a namespace, a relation to itself, and a note. */
+const CLASSES = `classDiagram
+  %% @arc node Shape role=focal
+  namespace Geometry {
+    class Shape {
+      <<abstract>>
+      #Point origin
+      +area()* float
+      +count()$ int
+    }
+    class Circle {
+      -float radius
+    }
+    class Polygon {
+      +List~Point~ points
+    }
+  }
+  class Drawable {
+    <<interface>>
+    +draw(Canvas c) void
+  }
+  class Canvas
+  class Layer {
+    +String name
+  }
+  class Point
+  Shape <|-- Circle
+  Shape <|-- Polygon
+  Drawable <|.. Shape
+  Canvas "1" *-- "1..*" Layer : stacks
+  Layer "0..1" o-- "0..*" Shape
+  Layer --> Layer : above
+  Shape ..> Point
+  Canvas -- Point
+  note for Canvas "One per window"`;
+
 const cases: ReadonlyArray<{
   readonly name: string;
   readonly source: string;
@@ -103,6 +139,8 @@ const cases: ReadonlyArray<{
   { name: "shop-tables-arc-light", source: example("shop-tables"), options: { theme: "arc", mode: "light", dots: true } },
   { name: "tables-curated-cobalt-auto", source: TABLES, options: { theme: "cobalt", mode: "auto" } },
   { name: "states-curated-arc-auto", source: STATES, options: { theme: "arc", mode: "auto" } },
+  { name: "payment-classes-arc-light", source: example("payment-classes"), options: { theme: "arc", mode: "light" } },
+  { name: "classes-curated-ink-auto", source: CLASSES, options: { theme: "ink", mode: "auto" } },
 ];
 
 const compare = (file: string, actual: string): void => {
@@ -145,6 +183,9 @@ const textCases: ReadonlyArray<{ readonly name: string; readonly source: string;
   { name: "tables-curated", source: TABLES },
   { name: "tables-curated-ascii", source: TABLES, charset: "ascii" },
   { name: "states-curated", source: STATES },
+  { name: "payment-classes", source: example("payment-classes") },
+  { name: "classes-curated", source: CLASSES },
+  { name: "classes-curated-ascii", source: CLASSES, charset: "ascii" },
 ];
 
 describe("text snapshots", () => {
