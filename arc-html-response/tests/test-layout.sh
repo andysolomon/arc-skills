@@ -22,6 +22,9 @@ try "shrunken SVG text fails" 1 "text renders at" "svg{width:100%}" '<svg viewBo
 try "arc-diagram in .dd-wrap passes" 0 "ok  layout" ".dd-wrap{width:100%;overflow-x:auto}.dd-wrap>svg[data-arc-diagram]{display:block;max-width:none;height:auto}" '<div class="dd-wrap"><svg data-arc-diagram="flowchart" viewBox="0 0 688 100" width="688" height="100"><text x="10" y="50" font-size="10.5">DB</text></svg></div>'
 try "shrunken arc-diagram fails" 1 "text renders at" "svg{width:100%;height:auto}" '<svg data-arc-diagram="flowchart" viewBox="0 0 688 100" width="688" height="100"><text x="10" y="50" font-size="10.5">Ingest</text></svg>'
 try "tiny svg text fails" 1 "text renders at" "" '<svg width="100" height="40" viewBox="0 0 100 40"><text x="5" y="25" font-size="8.5">too small</text></svg>'
+try "a kit block without its CSS fails" 1 "no CSS on the page for .stats" "" '<div class="stats">1</div>'
+try "a kit block with its CSS passes" 0 "ok  layout" ".stats{display:flex}" '<div class="stats">1</div>'
+try "a diagram wider than a phone passes with a note" 0 "note: a diagram is wider than a phone" ".dd-wrap{overflow-x:auto}.dd{width:100%;min-width:680px}" '<div class="dd-wrap"><svg class="dd" viewBox="0 0 680 80"></svg></div>'
 node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null
 if node "$skill/scripts/check-layout.mjs" "$work/worst.html" > "$work/out" 2>&1; then echo "PASS worst-case page"; pass=$((pass + 1)); else echo "FAIL worst-case page"; cat "$work/out"; fail=$((fail + 1)); fi
 # Fonts differ between machines, and the fallback ones are wider.

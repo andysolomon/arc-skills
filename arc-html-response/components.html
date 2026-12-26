@@ -164,6 +164,7 @@ th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);borde
 .dd-hint{display:none;font-size:13px;color:var(--dim);margin:6px 0 0}
 @media (max-width:600px){.dd-wrap[data-wide] + .dd-hint{display:block}}
 .dd{width:100%;min-width:680px;height:auto;display:block} /* min-width = viewBox width */
+.dd.tall{min-width:0;max-width:440px} /* a viewBox 340 wide, drawn top to bottom: a phone shows all of it */
 .dd .box{fill:var(--surface);stroke:var(--line);stroke-width:1}
 .dd .box.key{fill:color-mix(in srgb,var(--hi) 10%,var(--surface));stroke:var(--hi);stroke-width:1.5}
 /* the profile's other node treatments: a service, a store, something outside the system, something optional */
