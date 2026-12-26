@@ -166,6 +166,7 @@ export const checkPaletteContrast = (
     ["soft-on-entity-card", tokens.soft, tokens.backendFill],
     ["muted-on-entity-header", tokens.muted, overCard({ ...parseColor(tokens.ink), a: ENTITY_HEADER_TINT })],
     ["muted-on-focal-header", tokens.muted, overCard(parseColor(tokens.accentTint))],
+    ["accent-on-changed-node", tokens.accent, tokens.backendFill],
     ["accent-on-focal-header", tokens.accent, overCard(parseColor(tokens.accentTint))],
   ];
   for (const [token, foreground, background] of cardPairs) {

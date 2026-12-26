@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { edgeLabelSize, edgeLabelText, routeOf, type Point, type PositionedEdgeLabel, type Rect } from "../flowchart/layout.ts";
 import { elk } from "../shared/elk.ts";
+import { renameLegend, type LegendNames } from "../shared/legend.ts";
 import { boldTextWidth, estimateTextWidth, round4, snap4, wrapWords } from "../shared/text.ts";
 import { foldRows, sizeOnPage, WORTH_FOLDING, type Drawing } from "./fold.ts";
 import { untangled } from "./untangle.ts";
@@ -68,15 +69,17 @@ export interface ErLayout {
 
 export interface ErLayoutOptions {
   readonly showLegend?: boolean | undefined;
+  readonly legendNames?: LegendNames | undefined;
+  readonly warnings?: Array<string> | undefined;
 }
 
 export const ENTITY_NAME = { size: 12.5 } as const;
-export const ENTITY_SUB = { size: 9, advance: 0.62, lineHeight: 13 } as const;
-export const ENTITY_TAG = { size: 7.5, advance: 0.62, spacing: 0.1 } as const;
-export const FIELD_NAME = { size: 10, advance: 0.62 } as const;
-export const FIELD_TYPE = { size: 9, advance: 0.62 } as const;
-export const FIELD_KEY = { size: 7.5, advance: 0.62, spacing: 0.04 } as const;
-export const FIELD_COMMENT = { size: 9, advance: 0.6, lineHeight: 12 } as const;
+export const ENTITY_SUB = { size: 10.5, advance: 0.62, lineHeight: 14 } as const;
+export const ENTITY_TAG = { size: 10.5, advance: 0.62, spacing: 0.06 } as const;
+export const FIELD_NAME = { size: 10.5, advance: 0.62 } as const;
+export const FIELD_TYPE = { size: 10.5, advance: 0.62 } as const;
+export const FIELD_KEY = { size: 10.5, advance: 0.62, spacing: 0.04 } as const;
+export const FIELD_COMMENT = { size: 10.5, advance: 0.6, lineHeight: 13 } as const;
 
 export const CARD_PAD = 12;
 export const CARD_RADIUS = 8;
@@ -621,26 +624,26 @@ const placed = (
   let height = snap4(maxY + dy + MARGIN);
 
   // ---- legend, wrapped to the canvas width
-  const legendItems = legendItemsFor(model);
+  const legendItems = renameLegend(legendItemsFor(model), options);
   let legend: ErLegend | undefined;
   if (options.showLegend !== false && legendItems.length > 0) {
     const rowWidth = Math.max(width, LEGEND_MIN_ROW);
     const separatorY = height - 16;
     let x = MARGIN;
-    let y = separatorY + 40;
+    let y = separatorY + 42;
     const items: Array<ErLegendItem> = [];
     for (const item of legendItems) {
-      const itemWidth = snap4(44 + estimateTextWidth(item.label, 9, 0.62) + 28);
+      const itemWidth = snap4(44 + estimateTextWidth(item.label, 10.5, 0.62) + 28);
       if (x > MARGIN && x + itemWidth > rowWidth - MARGIN + 28) {
         x = MARGIN;
-        y += 28;
+        y += 32;
       }
       items.push({ ...item, x, y });
       x += itemWidth;
     }
-    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 9, 0.62))) + MARGIN));
-    height = snap4(y + 32);
-    legend = { separatorY, eyebrowY: separatorY + 16, items };
+    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 10.5, 0.62))) + MARGIN));
+    height = snap4(y + 34);
+    legend = { separatorY, eyebrowY: separatorY + 18, items };
   }
   return { width, height, entities, relationships, legend };
 };

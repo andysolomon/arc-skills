@@ -3,6 +3,7 @@ import type { ArcDiagramApi, DiagramDefinition } from "../../extension.ts";
 import { pinFlowchartLayout, pinWarnings } from "../../pinned-layout.ts";
 import { readPositions } from "../../positions.ts";
 import { buildFlowchartMxFile } from "./drawio.ts";
+import { layoutComparison } from "./compare.ts";
 import { layoutFlowchart } from "./layout.ts";
 import { normalizeFlowchartModel } from "./normalize.ts";
 import { flowchartParts } from "./parts.ts";
@@ -22,9 +23,13 @@ export const flowDiagram = (
       const { title, eyebrow, forced, theme } = req;
       const model = yield* normalize(req.prepared.model, req.prepared.annotations, { title, eyebrow, forced });
       const warnings = [...model.warnings];
-      const options = { showLegend: req.showLegend };
-      const automatic = yield* layoutFlowchart(model, options).pipe(
+      const options = { showLegend: req.showLegend, legendNames: req.prepared.annotations.legendNames, warnings };
+      const automatic = yield* layoutComparison(model, options).pipe(
         Effect.catch((cause) => {
+          if (model.comparison !== undefined) {
+            warnings.push(`drew the two sides without lining them up: ${cause.reason}`);
+            return layoutFlowchart(model, options);
+          }
           if (model.bands === undefined) return Effect.fail(cause);
           warnings.push(`drew the diagram without its bands: ${cause.reason}`);
           return layoutFlowchart({ ...model, bands: undefined }, options);

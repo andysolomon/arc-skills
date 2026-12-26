@@ -128,9 +128,9 @@ export const ACTIVATION_ALPHA = 0.06;
 /** The mask that keeps a fragment's guard readable over the lines behind it. */
 export const guardMask = (frag: PositionedFragment, text: string, baseline: number) => ({
   x: frag.x + 8,
-  y: baseline - 10,
-  width: estimateTextWidth(text, 8.5, 0.62, 0.04) + 12,
-  height: 14,
+  y: baseline - 11.5,
+  width: estimateTextWidth(text, 10.5, 0.62, 0.04) + 12,
+  height: 16,
 });
 
 const rectAttrs = (r: { x: number; y: number; width: number; height: number }) => ({
@@ -294,7 +294,7 @@ const renderActor = <M>(h: Html.H<M>, pos: PositionedActor, theme: ResolvedTheme
       x: String(pos.x + 8),
       y: String(pos.y + 8),
       width: String(pos.tagWidth),
-      height: "12",
+      height: "16",
       rx: "2",
       fill: "none",
       stroke: treatment.tagStroke,
@@ -304,12 +304,12 @@ const renderActor = <M>(h: Html.H<M>, pos: PositionedActor, theme: ResolvedTheme
       .attrs({
         class: `arc-actor-tag-text-${pos.actor.role}`,
         x: String(pos.x + 8 + pos.tagWidth / 2),
-        y: String(pos.y + 17),
+        y: String(pos.y + 19.5),
         fill: treatment.tagFill,
-        "font-size": "7",
+        "font-size": "10.5",
         "font-family": theme.fonts.mono,
         "text-anchor": "middle",
-        "letter-spacing": "0.08em",
+        "letter-spacing": "0.06em",
       })
       .children(pos.actor.tag),
     // Actor primary name
@@ -334,7 +334,7 @@ const renderActor = <M>(h: Html.H<M>, pos: PositionedActor, theme: ResolvedTheme
               x: String(pos.cx),
               y: String(subY),
               fill: t.muted,
-              "font-size": "9",
+              "font-size": "10.5",
               "font-family": theme.fonts.mono,
               "text-anchor": "middle",
             })
@@ -378,7 +378,7 @@ const renderFragmentFrame = <M>(h: Html.H<M>, frag: PositionedFragment, theme: R
         x: String(frag.x + frag.tabWidth / 2),
         y: String(frag.y + 11.5),
         fill: t.muted,
-        "font-size": "8",
+        "font-size": "10.5",
         "font-weight": "500",
         "font-family": theme.fonts.mono,
         "text-anchor": "middle",
@@ -418,7 +418,7 @@ const renderFragmentGuards = <M>(h: Html.H<M>, frag: PositionedFragment, theme: 
               x: String(frag.x + 12),
               y: String(frag.firstGuardY),
               fill: t.muted,
-              "font-size": "8.5",
+              "font-size": "10.5",
               "font-family": theme.fonts.mono,
               "letter-spacing": "0.04em",
             })
@@ -438,7 +438,7 @@ const renderFragmentGuards = <M>(h: Html.H<M>, frag: PositionedFragment, theme: 
           x: String(frag.x + 12),
           y: String(div.guardY),
           fill: t.muted,
-          "font-size": "8.5",
+          "font-size": "10.5",
           "font-family": theme.fonts.mono,
           "letter-spacing": "0.04em",
         })
@@ -509,7 +509,7 @@ const renderMessageLabel = <M>(h: Html.H<M>, msg: PositionedMessage, theme: Reso
         x: String(msg.labelX),
         y: String(msg.labelY),
         fill: color,
-        "font-size": msg.uppercase ? "8.5" : "11",
+        "font-size": msg.uppercase ? "10.5" : "11",
         "font-family": msg.uppercase ? theme.fonts.mono : theme.fonts.sans,
         "text-anchor": "middle",
         "letter-spacing": msg.uppercase ? "0.06em" : "0",
@@ -539,7 +539,7 @@ const renderNote = <M>(h: Html.H<M>, note: PositionedNote, theme: ResolvedTheme)
           x: String(note.x + note.width / 2),
           y: String(note.y + 18 + i * 14),
           fill: t.ink,
-          "font-size": "10",
+          "font-size": "10.5",
           "font-family": theme.fonts.sans,
           "text-anchor": "middle",
         })
@@ -555,7 +555,7 @@ const renderLegendSwatch = <M>(
   theme: ResolvedTheme,
 ) => {
   const t = theme.tokens;
-  const textY = rowY + 8;
+  const textY = rowY + 8.5;
 
   switch (item.kind) {
     case "focal-actor":
@@ -577,7 +577,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 20),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -600,7 +600,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 18),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -623,7 +623,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 36),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -646,7 +646,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 36),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -670,7 +670,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 36),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -694,7 +694,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 36),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -717,7 +717,7 @@ const renderLegendSwatch = <M>(
             x: String(item.x + 36),
             y: String(textY),
             fill: t.muted,
-            "font-size": "9",
+            "font-size": "10.5",
             "font-family": theme.fonts.sans,
           })
           .children(item.label),
@@ -776,7 +776,7 @@ export const renderSequenceSvgView = <M>(h: Html.H<M>, props: SequenceSvgProps) 
                     x: String(box.x + 12),
                     y: String(box.y + 16),
                     fill: t.soft,
-                    "font-size": "8",
+                    "font-size": "10.5",
                     "font-weight": "500",
                     "font-family": theme.fonts.mono,
                     "letter-spacing": "0.14em",
@@ -845,7 +845,7 @@ export const renderSequenceSvgView = <M>(h: Html.H<M>, props: SequenceSvgProps) 
                   x: "56",
                   y: String(layout.legend.eyebrowY),
                   fill: t.muted,
-                  "font-size": "8",
+                  "font-size": "10.5",
                   "font-weight": "500",
                   "font-family": theme.fonts.mono,
                   "letter-spacing": "0.18em",

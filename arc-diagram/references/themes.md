@@ -39,7 +39,7 @@ Every text color must reach 4.5:1 against what it sits on, in light and dark: th
 
 ## Typography
 
-Titles of HTML pages are in Newsreader, names and notes in Geist, and tags, sublabels, fields and labels in Geist Mono. The fonts are bundled in `assets/fonts` under the SIL Open Font License.
+Titles of HTML pages are in Newsreader, names and notes in Geist, and tags, sublabels, fields and labels in Geist Mono. Tags, sublabels, legends, fields and cluster titles are set at 10.5 px or more so they hold up in a 728 px page column; the smallest text is the 9.5 px uppercase mono edge label. The fonts are bundled in `assets/fonts` under the SIL Open Font License. Empty dark-mode rules and unused arrowhead markers are left out of the SVG.
 
 | Flag | SVG, drawio.svg and HTML |
 |---|---|

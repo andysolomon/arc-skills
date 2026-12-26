@@ -7,15 +7,15 @@
    │ + refund(Receipt receipt)  void │                                               │ + place()  Order │
    ╰────────────────┬────────────────╯                                               ╰──────────────┬───╯
                     ┆                                                                       ◆ 1     │ 0..*
-                    ┆ uses                                                                  │       ╰────── placed by ───╮
-                    ┆                                                                       │ 1..*                       │ 1
-                    v                                                                       │                            v
-┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                          ╭────────┴────────╮          ╭─────────────────╮
-┃ PaymentMethod               INTERFACE ┃  ┌──────────────────────────────────┐    │ OrderLine       │          │ Customer        │
-┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫  │ Add a way to pay by implementing │    ├─────────────────┤          ├─────────────────┤
-┃                                       ┠┄┄┤               this               │    │                 │          │                 │
-┃ + authorize(Money amount)  AuthResult ┃  └──────────────────────────────────┘    │ + sku    String │          │ + email  String │
-┃ + capture(String ref)            void ┃                                          │ + quantity  int │          ╰─────────────────╯
+                    ┆ uses                                                                  │       ╰──── placed by ──╮
+                    ┆                                                                       │ 1..*                    │ 1
+                    v                                                                       │                         v
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                          ╭────────┴────────╮       ╭─────────────────╮
+┃ PaymentMethod               INTERFACE ┃  ┌──────────────────────────────────┐    │ OrderLine       │       │ Customer        │
+┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫  │ Add a way to pay by implementing │    ├─────────────────┤       ├─────────────────┤
+┃                                       ┠┄┄┤               this               │    │                 │       │                 │
+┃ + authorize(Money amount)  AuthResult ┃  └──────────────────────────────────┘    │ + sku    String │       │ + email  String │
+┃ + capture(String ref)            void ┃                                          │ + quantity  int │       ╰─────────────────╯
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                          ╰─────────────────╯
                     △
                     ┆

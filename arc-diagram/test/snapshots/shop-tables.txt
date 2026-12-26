@@ -5,7 +5,7 @@ Shop orders
 ╭──────────────────────────╮                                                           ┃ ORDER                     ┃                      ├───────────────────────────┤
 │ CUSTOMER                 │                                                           ┣━━━━━━━━━━━━━━━━━━━━━━━━━━━┫                      │ PK    id             uuid │
 ├──────────────────────────┤                                                           ┃ PK id                uuid ┃┼┼─┬─── paid by ────○┼│ FK UK order_id       uuid │
-│ PK id               uuid │┼┼━┯━━━━━━━━━━━━━━━━━ places ━━━━━━━━━━━━━━━━━━━━━━━━━━━━○<┃ FK customer_id       uuid ┃   │                  │       method         enum │
+│ PK id               uuid │┼┼━┯━━━━━━━━━━━━━━━━━━ places ━━━━━━━━━━━━━━━━━━━━━━━━━━━○<┃ FK customer_id       uuid ┃   │                  │       method         enum │
 │ UK email            text │   ┆                                                   ╭┄○<┃ FK address_id        uuid ┃   │                  │       paid_at   timestamp │
 │    name             text │   ┆            ╭──────────────────────╮               ┆   ┃    Empty for pickup       ┃   │                  ╰───────────────────────────╯
 │    created_at  timestamp │   ┆            │ ADDRESS              │               ┆   ┃    status            enum ┃   │

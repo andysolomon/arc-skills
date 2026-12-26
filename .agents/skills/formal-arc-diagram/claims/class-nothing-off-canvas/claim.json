@@ -41,7 +41,7 @@
     {
       "model": "legend items",
       "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
-      "anchor": "height = snap4(y + 32);"
+      "anchor": "height = snap4(y + 34);"
     }
   ],
   "covers": [
@@ -82,7 +82,7 @@
     {
       "name": "the canvas has room for one legend row only",
       "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
-      "find": "height = snap4(y + 32);",
+      "find": "height = snap4(y + 34);",
       "replace": "height = snap4(separatorY + 72);",
       "fails": "run"
     },

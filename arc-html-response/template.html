@@ -47,8 +47,14 @@ a{color:var(--hi)}
 code{font-family:var(--mono);font-size:.88em;border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .note{font-size:13px;color:var(--dim);margin:10px 0 0}
 .wide{overflow-x:auto} /* wrap a wide table so only the table scrolls on phones */
-svg:where(:not(.stage svg)){width:100%;height:auto;display:block} /* captured stills size their own icons */
-svg:not(.spot svg, .stage svg) text{font-family:var(--sans)} /* illustration cards and stills keep their own fonts */
+/* diagram scroll box: a wide figure keeps its width and scrolls here; tabindex="0" lets arrow keys scroll it */
+.dd-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.dd-wrap:focus-visible{outline:2px solid var(--hi);outline-offset:4px;border-radius:4px}
+.dd-wrap > svg[data-arc-diagram]{display:block;max-width:none;height:auto;margin-inline:auto}
+.dd-hint{display:none;font-size:13px;color:var(--dim);margin:6px 0 0} /* shown on phones when data-wide is set */
+@media (max-width:600px){.dd-wrap[data-wide] + .dd-hint{display:block}}
+svg:where(:not(.stage svg,[data-arc-diagram])){width:100%;height:auto;display:block} /* captured stills and arc-diagram SVGs keep their own width */
+svg:not(.spot svg,.stage svg,[data-arc-diagram]) text{font-family:var(--sans)} /* illustration cards, stills and arc-diagram keep their own fonts */
 table{width:100%;border-collapse:collapse;font-size:15px}
 /* numbers line up and don't jitter; body text stays near 65 characters a line */
 table,.packet,.bar .val,.changes td.n{font-variant-numeric:tabular-nums}

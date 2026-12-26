@@ -29,6 +29,7 @@ import {
   edgeDash,
   edgeWidth,
   groupStroke,
+  isHeavy,
   lookOf,
   toneColor,
   treatmentFor,
@@ -261,12 +262,13 @@ export const buildFlowchartMxFile = (
       );
       continue;
     }
-    const look = treatmentFor(theme, lookOf(n.node));
+    const kind = lookOf(n.node);
+    const look = treatmentFor(theme, kind);
     const style =
       shapeStyle(n) +
       `html=1;align=center;verticalAlign=middle;spacing=0;` +
       `fillColor=${solid(look.fill, t.paper)};strokeColor=${solid(look.stroke, t.paper)};` +
-      `strokeWidth=${n.node.role === "focal" ? "1.4" : "1"};` +
+      `strokeWidth=${isHeavy(kind) ? "1.4" : "1"};` +
       (look.strokeDasharray !== undefined ? `dashed=1;dashPattern=${look.strokeDasharray.replaceAll(",", " ")};` : "") +
       `fontColor=${solid(t.ink, t.paper)};fontSize=${NODE_LABEL.size};fontFamily=${SANS};`;
     const at = placed(n, containerOf(n));

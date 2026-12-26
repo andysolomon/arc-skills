@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Checks the Effect TS page tools: component.ts prints one kit block without the rest of the file,
+# and figure.ts embeds a diagram, runs the checks and writes one combined screenshot. It installs
+# the skill's packages when node_modules is missing; without the network it skips, except in CI.
+set -u
+skill="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)"; trap 'rm -rf "${work:?}"' EXIT
+pass=0; fail=0
+ok() { echo "PASS $1"; pass=$((pass + 1)); }
+no() { echo "FAIL $1"; shift; echo "$@" | sed 's/^/  /'; fail=$((fail + 1)); }
+
+if [ ! -d "$skill/node_modules" ]; then
+  if ! (cd "$skill" && npm ci --no-audit --no-fund > /dev/null 2>&1); then
+    if [ -n "${CI:-}" ]; then echo "FAIL cannot install arc-html-response packages"; exit 1; fi
+    echo "SKIP page figure tests (run npm install in arc-html-response)"; exit 0
+  fi
+fi
+
+if (cd "$skill" && npm run typecheck --silent > "$work/typecheck.log" 2>&1); then ok "page tools typecheck"; else no "page tools typecheck" "$(cat "$work/typecheck.log")"; fi
+
+out="$(node "$skill/scripts/component.ts" steps 2>&1)"
+if grep -q "component: steps" <<<"$out" && grep -q "steps-bar" <<<"$out" && ! grep -q "component: bars" <<<"$out"; then ok "component.ts prints one block"; else no "component.ts prints one block" "$out"; fi
+if node "$skill/scripts/component.ts" nope > /dev/null 2>&1; then no "component.ts rejects an unknown name" "exit 0"; else ok "component.ts rejects an unknown name"; fi
+if node "$skill/scripts/component.ts" > /dev/null 2>&1; then no "component.ts prints usage on no arguments" "exit 0"; else ok "component.ts prints usage on no arguments"; fi
+
+node --input-type=module -e '
+import { readFileSync, writeFileSync } from "node:fs";
+const t = readFileSync(process.argv[1], "utf8");
+const body = `<main><h1>Diagram check</h1><div class="dd-wrap" data-diagram="main"><!-- figure:main --></div><p class="note dd-hint">Scroll sideways.</p></main>`;
+writeFileSync(process.argv[2], t.replace(/<main>[\s\S]*<\/main>/, body));
+' "$skill/template.html" "$work/page.html"
+
+out="$(node "$skill/scripts/figure.ts" "$work/page.html" --shots "$work/shots" 2>&1)"; code=$?
+if [ "$code" -eq 0 ] && grep -q "^lint:" <<<"$out" && grep -q "^layout:" <<<"$out" && grep -q "^tokens:" <<<"$out"; then ok "figure.ts checks a hand-drawn page"; else no "figure.ts checks a hand-drawn page" "$out"; fi
+if [ -f "$work/shots/sheet.png" ]; then ok "figure.ts writes one combined screenshot"; else no "figure.ts writes one combined screenshot" "$out"; fi
+
+if [ -f "$skill/../arc-diagram/src/cli.ts" ] && [ -d "$skill/../arc-diagram/node_modules" ]; then
+  printf 'flowchart TB\n  A([Browser]) -->|request| B[API]\n  B --> C[(Store)]\n' > "$work/flow.mmd"
+  out="$(node "$skill/scripts/figure.ts" "$work/page.html" --diagram "$work/flow.mmd" --shots "$work/shots2" 2>&1)"; code=$?
+  if [ "$code" -eq 0 ] && grep -q 'data-arc-diagram="flowchart"' "$work/page.html" && grep -q 'data-diagram="main"' "$work/page.html"; then ok "figure.ts renders and embeds a diagram"; else no "figure.ts renders and embeds a diagram" "$out"; fi
+else
+  echo "SKIP figure.ts diagram embed (arc-diagram packages not installed)"
+fi
+echo "--- $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

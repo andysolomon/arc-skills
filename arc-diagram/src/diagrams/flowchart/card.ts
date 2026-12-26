@@ -4,9 +4,9 @@ import type { FlowMember, FlowNode } from "./model.ts";
 /** A class's card: a name over its attributes and its methods, sized and spaced as an entity's is. */
 export const CARD = { pad: 12, radius: 8, header: 32, row: 20, sectionPad: 6, minWidth: 152, typeGap: 20, gutter: 12 } as const;
 export const CARD_NAME = { size: 12.5 } as const;
-export const CARD_TAG = { size: 7.5, advance: 0.62, spacing: 0.1 } as const;
-export const MEMBER_NAME = { size: 10, advance: 0.62 } as const;
-export const MEMBER_TYPE = { size: 9, advance: 0.62 } as const;
+export const CARD_TAG = { size: 10.5, advance: 0.62, spacing: 0.06 } as const;
+export const MEMBER_NAME = { size: 10.5, advance: 0.62 } as const;
+export const MEMBER_TYPE = { size: 10.5, advance: 0.62 } as const;
 
 const sectionsOf = (node: FlowNode): ReadonlyArray<ReadonlyArray<FlowMember>> =>
   [node.card?.attributes ?? [], node.card?.methods ?? []].filter((rows) => rows.length > 0);

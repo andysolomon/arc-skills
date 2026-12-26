@@ -12,7 +12,6 @@
 # Skills here are manual-only, and Pi leaves those out of the prompt. So the suite runs from a staged
 # copy whose prompts start with /skill:<name>, the way a user starts the skill. Its siblings are linked
 # beside it, so a handoff to ../<skill>/SKILL.md resolves. Runs still land in <skill-dir>/evals-runs.
-# diagram-design, when installed, is loaded as an extra skill, since arc-html-response routes figures to it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -37,10 +36,6 @@ print(json.load(open(os.path.expanduser("~/.local/share/opencode/auth.json")))["
 fi
 export OPENCODE_API_KEY
 export OPENCODE_SESSION="arc-evals-$(date +%s)-$RANDOM"
-
-for d in "$HOME/.claude/skills/diagram-design" "$HOME/.agents/skills/diagram-design"; do
-  [ -f "$d/SKILL.md" ] && { extra=(--extra-skill "$d" ${extra[@]+"${extra[@]}"}); break; }
-done
 
 if [ -n "${ARC_SKILL_EVAL:-}" ]; then cli=(node "$ARC_SKILL_EVAL"); else cli=(npx -y arc-skill-eval@0.26.1); fi
 cd "$repo"

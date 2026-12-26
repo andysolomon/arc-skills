@@ -16,7 +16,8 @@ const er: DiagramDefinition = {
     Effect.gen(function* () {
       const { title, eyebrow, forced, theme } = req;
       const model = yield* normalizeErModel(req.prepared.model, req.prepared.annotations, { title, eyebrow, forced });
-      const automatic = yield* layoutErDiagram(model, { showLegend: req.showLegend });
+      const warnings = [...model.warnings];
+      const automatic = yield* layoutErDiagram(model, { showLegend: req.showLegend, legendNames: req.prepared.annotations.legendNames, warnings });
       const pinned = pinErLayout(model, automatic, readPositions(req.prepared.source).pins);
       const { layout } = pinned;
       return {
@@ -29,7 +30,7 @@ const er: DiagramDefinition = {
         parts: erParts(layout),
         drawio: buildErMxFile(model, layout, theme),
         text: () => erTextScene(layout, theme),
-        warnings: [...model.warnings, ...pinWarnings(pinned)],
+        warnings: [...warnings, ...pinWarnings(pinned)],
       };
     }),
 };

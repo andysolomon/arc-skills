@@ -16,6 +16,44 @@ const sanitizeXmlComment = (value: string): string => value.replace(/-(?=-)/g, "
 const stripEffectUiMarkers = (html: string): string =>
   html.replace(/<!--\[\/[^>]+-->/g, "").replace(/<!--\]\/[^>]+-->/g, "").trim();
 
+/** Drops the `<marker>` definitions nothing in the SVG points at. */
+const pruneMarkers = (svg: string): string => {
+  const used = new Set(
+    [...svg.matchAll(/(?:url\(#|href="#)([^)"']+)/g)].map((m) => m[1]!),
+  );
+  return svg.replace(/<marker\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/marker>/g, (whole, id: string) =>
+    used.has(id) ? whole : "",
+  );
+};
+
+/**
+ * Drops dark-mode CSS rules whose classes the drawing does not use, so a simple diagram does not
+ * carry rules for roles, tones and shapes it never drew. The builders emit one rule per line.
+ */
+const pruneCss = (css: string, svg: string): string => {
+  const classes = new Set<string>();
+  for (const m of svg.matchAll(/\bclass="([^"]*)"/g)) {
+    for (const name of m[1]!.split(/\s+/)) if (name.length > 0) classes.add(name);
+  }
+  const kept = css
+    .split("\n")
+    .map((line) => {
+      const rule = /^(\s*)([^{}]+?)\s*\{([^{}]*)\}(,?)\s*$/.exec(line);
+      if (rule === null || rule[2]!.trim().startsWith("@")) return line;
+      const selectors = rule[2]!.split(",").map((s) => s.trim()).filter((s) => {
+        const names = [...s.matchAll(/\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]!);
+        return names.length === 0 || names.every((n) => classes.has(n));
+      });
+      return selectors.length === 0 ? undefined : `${rule[1]}${selectors.join(", ")} {${rule[3]}}${rule[4]}`;
+    })
+    .filter((line): line is string => line !== undefined);
+  // A media block whose rules were all dropped leaves nothing worth keeping.
+  return kept
+    .join("\n")
+    .replace(/@media[^{]*\{\s*\}/g, "")
+    .replace(/\n{3,}/g, "\n\n");
+};
+
 export const enrichSvgAccessibilityAndSource = (
   rawSvg: string,
   meta: {
@@ -75,7 +113,7 @@ export const renderCuratedSvgString = (params: {
       ),
     );
 
-    const svgBody = stripEffectUiMarkers(rendered.html);
+    const svgBody = pruneMarkers(stripEffectUiMarkers(rendered.html));
     return enrichSvgAccessibilityAndSource(svgBody, {
       title: params.title,
       description: params.description,
@@ -83,7 +121,7 @@ export const renderCuratedSvgString = (params: {
       engine: params.engine,
       embeddedCss:
         params.adaptiveDarkTheme !== undefined
-          ? params.view.darkCss(params.adaptiveDarkTheme)
+          ? pruneCss(params.view.darkCss(params.adaptiveDarkTheme), svgBody)
           : undefined,
     });
   });

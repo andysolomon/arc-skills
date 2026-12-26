@@ -12,7 +12,7 @@ npx skills update -g                                     # after new commits on 
 
 Use the CLI or the script, not both: `npx skills update` replaces the links with copies.
 
-One skill installed alone does not bring the ones it uses: `arc-html-response` and `arc-web-production` check their look with `arc-design`; `arc-interaction`, `arc-realtime` and `arc-3d` are overlays on `arc-web-production`'s template. Only `install.sh` copies the diagram-design profile.
+One skill installed alone does not bring the ones it uses: `arc-html-response` and `arc-web-production` check their look with `arc-design`; `arc-html-response` renders diagrams with `arc-diagram`; `arc-interaction`, `arc-realtime` and `arc-3d` are overlays on `arc-web-production`'s template.
 
 ## Start a skill
 

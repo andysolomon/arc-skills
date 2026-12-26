@@ -19,7 +19,8 @@
     "Flowcharts the layout declines, which are drawn by plain Mermaid: under 1% of the generated ones. They are skipped, and replaced until 1,000 have been laid out.",
     "Flowcharts the normalizer hands to plain Mermaid, such as those with their own styles, other shapes or deeper nesting.",
     "Whether things overlap inside the canvas. Other properties in the same test file check that.",
-    "The drawio page size, and flowcharts of more than twelve nodes."
+    "The drawio page size, and flowcharts of more than twelve nodes.",
+    "Before/after comparisons (`%% @arc compare`). Generated ones are checked the same way in test/compare.test.ts, which this claim doesn't run."
   ],
   "map": [
     {
@@ -40,7 +41,7 @@
     {
       "model": "legend items",
       "code": "arc-diagram/src/diagrams/flowchart/layout.ts",
-      "anchor": "height = snap4(y + 32);"
+      "anchor": "height = snap4(y + 34);"
     }
   ],
   "covers": [
@@ -80,14 +81,14 @@
     {
       "name": "the canvas is not widened for the legend",
       "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
-      "find": "    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 9, 0.62))) + MARGIN));\n",
+      "find": "  width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 10.5, 0.62))) + margin));\n",
       "replace": "",
       "fails": "run"
     },
     {
       "name": "the canvas has room for one legend row only",
       "in": "arc-diagram/src/diagrams/flowchart/layout.ts",
-      "find": "height = snap4(y + 32);",
+      "find": "height = snap4(y + 34);",
       "replace": "height = snap4(separatorY + 72);",
       "fails": "run"
     }

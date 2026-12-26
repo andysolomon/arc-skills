@@ -14,7 +14,8 @@ const sequence: DiagramDefinition = {
     Effect.gen(function* () {
       const { title, eyebrow, theme } = req;
       const model = yield* normalizeSequenceModel(req.prepared.model, req.prepared.annotations, { title, eyebrow });
-      const layout = layoutSequenceDiagram(model, { showLegend: req.showLegend });
+      const warnings: Array<string> = [];
+      const layout = layoutSequenceDiagram(model, { showLegend: req.showLegend, legendNames: req.prepared.annotations.legendNames, warnings });
       const svgProps: SequenceSvgProps = {
         model,
         layout,
@@ -37,6 +38,7 @@ const sequence: DiagramDefinition = {
         parts: sequenceParts(layout),
         drawio: buildSequenceMxFile(model, layout, theme),
         text: () => sequenceTextScene(layout, theme),
+        warnings,
       };
     }),
 };

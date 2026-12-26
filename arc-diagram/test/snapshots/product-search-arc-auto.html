@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-eui="lang">
+<head>
+<meta charset="utf-8">
+<title data-eui>Product search: before and after · Arc Diagram</title><meta name="viewport" content="width=device-width, initial-scale=1.0" data-eui><style data-eui>*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  color-scheme: light dark;
+  --arc-paper: #fbfaf7;
+  --arc-paper-2: #ffffff;
+  --arc-ink: #141416;
+  --arc-muted: #5d5d66;
+  --arc-soft: #6a6a73;
+  --arc-rule: rgba(20,20,22,0.12);
+  --arc-rule-solid: #e4e2dc;
+  --arc-accent: #d1006b;
+  --arc-link: #1a62bd;
+  --arc-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif;
+  --arc-serif: 'Newsreader', ui-serif, Georgia, 'Liberation Serif', 'Times New Roman', serif;
+  --arc-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+body {
+  font-family: var(--arc-sans);
+  background: var(--arc-paper);
+  color: var(--arc-ink);
+  padding: 2rem 1.5rem;
+}
+.arc-shell {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+}
+.arc-eyebrow {
+  font-family: var(--arc-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--arc-muted);
+  margin-bottom: 0.45rem;
+}
+.arc-title {
+  font-family: var(--arc-serif);
+  font-size: clamp(1.5rem, 2.2vw + 0.75rem, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--arc-ink);
+  margin-bottom: 1.25rem;
+}
+.arc-canvas {
+  width: 100%;
+  overflow-x: auto;
+  
+}
+.arc-canvas svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.arc-footer {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--arc-rule);
+  padding-top: 0.75rem;
+}
+.arc-source-details summary {
+  font-family: var(--arc-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--arc-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.arc-source-details pre {
+  margin-top: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--arc-paper-2);
+  border: 1px solid var(--arc-rule);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: var(--arc-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--arc-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-paper: #000000;
+    --arc-paper-2: #0e0e11;
+    --arc-ink: #ffffff;
+    --arc-muted: #a1a1aa;
+    --arc-soft: #8e8e99;
+    --arc-rule: rgba(255,255,255,0.14);
+    --arc-rule-solid: #27272a;
+    --arc-accent: #ff2e93;
+    --arc-link: #4f9dff;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .arc-bg, .arc-node-paper, .arc-text-backing, .arc-marker-hollow { fill: #000000; }
+  .arc-cluster-tint { fill: rgba(255,255,255,0.04); }
+  .arc-dot { fill: rgba(255,255,255,0.1); }
+  .arc-cluster-frame { fill: rgba(255,255,255,0.04); stroke: rgba(255,255,255,0.16); }
+  .arc-cluster-title, .arc-node-sub, .arc-legend-eyebrow, .arc-legend-label { fill: #a1a1aa; }
+  .arc-node-name { fill: #ffffff; }
+  .arc-legend-sep { stroke: rgba(255,255,255,0.1); }
+  .arc-legend-focal-swatch { fill: rgba(255,46,147,0.12); stroke: #ff2e93; }
+  .arc-legend-store-swatch { fill: rgba(255,255,255,0.05); stroke: #a1a1aa; }
+  .arc-node-box-focal { fill: rgba(255,46,147,0.12); stroke: #ff2e93; }
+  .arc-node-line-focal { stroke: #ff2e93; }
+  .arc-node-tag-box-focal { stroke: rgba(255,46,147,0.5); }
+  .arc-node-tag-text-focal { fill: #ff2e93; }
+  .arc-node-box-backend { fill: #0e0e11; stroke: #ffffff; }
+  .arc-node-line-backend { stroke: #ffffff; }
+  .arc-node-tag-box-backend { stroke: rgba(255,255,255,0.28); }
+  .arc-node-tag-text-backend { fill: #8e8e99; }
+  .arc-node-box-store { fill: rgba(255,255,255,0.05); stroke: #a1a1aa; }
+  .arc-node-line-store { stroke: #a1a1aa; }
+  .arc-node-tag-box-store { stroke: rgba(255,255,255,0.25); }
+  .arc-node-tag-text-store { fill: #8e8e99; }
+  .arc-node-box-external { fill: rgba(255,255,255,0.03); stroke: rgba(255,255,255,0.34); }
+  .arc-node-line-external { stroke: rgba(255,255,255,0.34); }
+  .arc-node-tag-box-external { stroke: rgba(255,255,255,0.22); }
+  .arc-node-tag-text-external { fill: #8e8e99; }
+  .arc-node-box-input { fill: rgba(161,161,170,0.1); stroke: #8e8e99; }
+  .arc-node-line-input { stroke: #8e8e99; }
+  .arc-node-tag-box-input { stroke: rgba(161,161,170,0.4); }
+  .arc-node-tag-text-input { fill: #8e8e99; }
+  .arc-node-box-optional { fill: rgba(255,255,255,0.02); stroke: rgba(255,255,255,0.26); }
+  .arc-node-line-optional { stroke: rgba(255,255,255,0.26); }
+  .arc-node-tag-box-optional { stroke: rgba(255,255,255,0.22); }
+  .arc-node-tag-text-optional { fill: #8e8e99; }
+  .arc-node-box-security { fill: rgba(255,46,147,0.05); stroke: rgba(255,46,147,0.55); }
+  .arc-node-line-security { stroke: rgba(255,46,147,0.55); }
+  .arc-node-tag-box-security { stroke: rgba(255,46,147,0.45); }
+  .arc-node-tag-text-security { fill: #ff2e93; }
+  .arc-node-box-terminal { fill: rgba(161,161,170,0.08); stroke: #a1a1aa; }
+  .arc-node-line-terminal { stroke: #a1a1aa; }
+  .arc-node-tag-box-terminal { stroke: rgba(161,161,170,0.4); }
+  .arc-node-tag-text-terminal { fill: #8e8e99; }
+  .arc-node-box-side { fill: #000000; stroke: #a1a1aa; }
+  .arc-node-line-side { stroke: #a1a1aa; }
+  .arc-node-tag-box-side { stroke: rgba(161,161,170,0.4); }
+  .arc-node-tag-text-side { fill: #8e8e99; }
+  .arc-node-box-added { fill: rgba(255,46,147,0.12); stroke: #ff2e93; }
+  .arc-node-line-added { stroke: #ff2e93; }
+  .arc-node-tag-box-added { stroke: rgba(255,46,147,0.5); }
+  .arc-node-tag-text-added { fill: #ff2e93; }
+  .arc-node-box-changed { fill: #0e0e11; stroke: #ff2e93; }
+  .arc-node-line-changed { stroke: #ff2e93; }
+  .arc-node-tag-box-changed { stroke: rgba(255,46,147,0.5); }
+  .arc-node-tag-text-changed { fill: #ff2e93; }
+  .arc-node-box-moved { fill: #0e0e11; stroke: #ff2e93; }
+  .arc-node-line-moved { stroke: #ff2e93; }
+  .arc-node-tag-box-moved { stroke: rgba(255,46,147,0.5); }
+  .arc-node-tag-text-moved { fill: #ff2e93; }
+  .arc-node-box-removed { fill: #000000; stroke: #a1a1aa; }
+  .arc-node-line-removed { stroke: #a1a1aa; }
+  .arc-node-tag-box-removed { stroke: rgba(161,161,170,0.4); }
+  .arc-node-tag-text-removed { fill: #8e8e99; }
+  .arc-edge-muted { stroke: #a1a1aa; }
+  .arc-edge-text-muted { fill: #a1a1aa; }
+  .arc-marker-fill-muted { fill: #a1a1aa; }
+  .arc-marker-stroke-muted { stroke: #a1a1aa; }
+  .arc-edge-ink { stroke: #ffffff; }
+  .arc-edge-text-ink { fill: #ffffff; }
+  .arc-marker-fill-ink { fill: #ffffff; }
+  .arc-marker-stroke-ink { stroke: #ffffff; }
+  .arc-edge-accent { stroke: #ff2e93; }
+  .arc-edge-text-accent { fill: #ff2e93; }
+  .arc-marker-fill-accent { fill: #ff2e93; }
+  .arc-marker-stroke-accent { stroke: #ff2e93; }
+}</style>
+</head>
+<body>
+<main class="arc-shell"><p class="arc-eyebrow">Architecture · Before and after</p><h1 class="arc-title">Product search: before and after</h1><div class="arc-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 744" width="660" height="744" role="img" aria-label="Product search: before and after" data-arc-diagram="flowchart" data-arc-theme="arc" data-arc-mode="auto"><defs><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-arrow-muted" markerWidth="10" markerHeight="8" refX="10" refY="4"><polygon class="arc-marker-fill-muted" points="0 0, 10 4, 0 8" fill="#5d5d66"></polygon></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-arrow-muted-start" markerWidth="10" markerHeight="8" refX="0" refY="4"><polygon class="arc-marker-fill-muted" points="10 0, 0 4, 10 8" fill="#5d5d66"></polygon></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-circle-muted" markerWidth="10" markerHeight="10" refX="9" refY="5"><circle class="arc-marker-hollow arc-marker-stroke-muted" cx="5" cy="5" r="3.6" fill="#fbfaf7" stroke="#5d5d66" stroke-width="1.4"></circle></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-cross-muted" markerWidth="10" markerHeight="10" refX="10" refY="5"><path class="arc-marker-stroke-muted" d="M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5" fill="none" stroke="#5d5d66" stroke-width="1.4"></path></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-circle-muted-start" markerWidth="10" markerHeight="10" refX="1" refY="5"><circle class="arc-marker-hollow arc-marker-stroke-muted" cx="5" cy="5" r="3.6" fill="#fbfaf7" stroke="#5d5d66" stroke-width="1.4"></circle></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-cross-muted-start" markerWidth="10" markerHeight="10" refX="0" refY="5"><path class="arc-marker-stroke-muted" d="M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5" fill="none" stroke="#5d5d66" stroke-width="1.4"></path></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-arrow-ink" markerWidth="10" markerHeight="8" refX="10" refY="4"><polygon class="arc-marker-fill-ink" points="0 0, 10 4, 0 8" fill="#141416"></polygon></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-arrow-ink-start" markerWidth="10" markerHeight="8" refX="0" refY="4"><polygon class="arc-marker-fill-ink" points="10 0, 0 4, 10 8" fill="#141416"></polygon></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-circle-ink" markerWidth="10" markerHeight="10" refX="9" refY="5"><circle class="arc-marker-hollow arc-marker-stroke-ink" cx="5" cy="5" r="3.6" fill="#fbfaf7" stroke="#141416" stroke-width="1.4"></circle></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-cross-ink" markerWidth="10" markerHeight="10" refX="10" refY="5"><path class="arc-marker-stroke-ink" d="M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5" fill="none" stroke="#141416" stroke-width="1.4"></path></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-circle-ink-start" markerWidth="10" markerHeight="10" refX="1" refY="5"><circle class="arc-marker-hollow arc-marker-stroke-ink" cx="5" cy="5" r="3.6" fill="#fbfaf7" stroke="#141416" stroke-width="1.4"></circle></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-cross-ink-start" markerWidth="10" markerHeight="10" refX="0" refY="5"><path class="arc-marker-stroke-ink" d="M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5" fill="none" stroke="#141416" stroke-width="1.4"></path></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-arrow-accent" markerWidth="10" markerHeight="8" refX="10" refY="4"><polygon class="arc-marker-fill-accent" points="0 0, 10 4, 0 8" fill="#d1006b"></polygon></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-arrow-accent-start" markerWidth="10" markerHeight="8" refX="0" refY="4"><polygon class="arc-marker-fill-accent" points="10 0, 0 4, 10 8" fill="#d1006b"></polygon></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-circle-accent" markerWidth="10" markerHeight="10" refX="9" refY="5"><circle class="arc-marker-hollow arc-marker-stroke-accent" cx="5" cy="5" r="3.6" fill="#fbfaf7" stroke="#d1006b" stroke-width="1.4"></circle></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-cross-accent" markerWidth="10" markerHeight="10" refX="10" refY="5"><path class="arc-marker-stroke-accent" d="M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5" fill="none" stroke="#d1006b" stroke-width="1.4"></path></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-circle-accent-start" markerWidth="10" markerHeight="10" refX="1" refY="5"><circle class="arc-marker-hollow arc-marker-stroke-accent" cx="5" cy="5" r="3.6" fill="#fbfaf7" stroke="#d1006b" stroke-width="1.4"></circle></marker><marker markerUnits="userSpaceOnUse" orient="auto" id="arc-fc-cross-accent-start" markerWidth="10" markerHeight="10" refX="0" refY="5"><path class="arc-marker-stroke-accent" d="M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5" fill="none" stroke="#d1006b" stroke-width="1.4"></path></marker></defs><rect class="arc-bg" width="660" height="744" fill="#fbfaf7"></rect><g data-cluster-id="before"><rect class="arc-cluster-frame" x="8" y="8" width="288" height="638" rx="8" fill="rgba(20,20,22,0.025)" stroke="rgba(20,20,22,0.16)" stroke-width="1"></rect></g><g data-cluster-id="after"><rect class="arc-cluster-frame" x="312" y="8" width="338" height="638" rx="8" fill="rgba(20,20,22,0.025)" stroke="rgba(20,20,22,0.16)" stroke-width="1"></rect></g><path class="arc-edge-muted" d="M 114 106 L 114 146" fill="none" stroke="#5d5d66" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#arc-fc-arrow-muted)" data-edge-index="0"></path><path class="arc-edge-muted" d="M 84 226 L 84 278" fill="none" stroke="#5d5d66" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="2,3" marker-end="url(#arc-fc-arrow-muted)" data-edge-index="1"></path><path class="arc-edge-muted" d="M 114 226 L 114 250 Q 114 258 122 258 L 224 258 Q 232 258 232 266 L 232 278" fill="none" stroke="#5d5d66" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="2,3" marker-end="url(#arc-fc-arrow-muted)" data-edge-index="2"></path><path class="arc-edge-muted" d="M 394 106 L 394 146" fill="none" stroke="#5d5d66" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#arc-fc-arrow-muted)" data-edge-index="3"></path><path class="arc-edge-accent" d="M 424 226 L 424 238 Q 424 246 432 246 L 580 246 Q 588 246 588 254 L 588 506 Q 588 514 580 514 L 560 514 Q 552 514 552 522 L 552 534.46" fill="none" stroke="#d1006b" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arc-fc-arrow-accent)" data-edge-index="4"></path><path class="arc-edge-accent" d="M 512 494 L 512 534.46" fill="none" stroke="#d1006b" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="4,4" marker-end="url(#arc-fc-arrow-accent)" data-edge-index="5"></path><path class="arc-edge-accent" d="M 512 374 L 512 414" fill="none" stroke="#d1006b" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="4,4" marker-end="url(#arc-fc-arrow-accent)" data-edge-index="6"></path><g data-edge-label="0"><rect class="arc-text-backing" x="116" y="118" width="52" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="116" y="118" width="52" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-muted" x="142" y="130" fill="#5d5d66" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTPS</text></g><g data-edge-label="1"><rect class="arc-text-backing" x="38" y="244" width="44" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="38" y="244" width="44" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-muted" x="60" y="256" fill="#5d5d66" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">READ</text></g><g data-edge-label="2"><rect class="arc-text-backing" x="155" y="260" width="36" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="155" y="260" width="36" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-muted" x="173" y="272" fill="#5d5d66" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SQL</text></g><g data-edge-label="3"><rect class="arc-text-backing" x="396" y="118" width="52" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="396" y="118" width="52" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-muted" x="422" y="130" fill="#5d5d66" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTPS</text></g><g data-edge-label="4"><rect class="arc-text-backing" x="590" y="372" width="44" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="590" y="372" width="44" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-accent" x="612" y="384" fill="#d1006b" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text></g><g data-edge-label="5"><rect class="arc-text-backing" x="458" y="506.2287638331909" width="52" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="458" y="506.2287638331909" width="52" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-accent" x="484" y="518.2287638331909" fill="#d1006b" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">WRITE</text></g><g data-edge-label="6"><rect class="arc-text-backing" x="514" y="386" width="44" height="16" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="514" y="386" width="44" height="16" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-edge-text-accent" x="536" y="398" fill="#d1006b" font-size="9.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.08em">READ</text></g><g data-cluster-title="before"><rect class="arc-text-backing" x="16" y="16" width="160" height="18" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="16" y="16" width="160" height="18" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-cluster-title" x="20" y="28" fill="#6a6a73" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" letter-spacing="0.1em">BEFORE · SEARCH IN SQL</text></g><g data-cluster-title="after"><rect class="arc-text-backing" x="320" y="16" width="152" height="18" rx="2" fill="#fbfaf7"></rect><rect class="arc-cluster-tint" x="320" y="16" width="152" height="18" rx="2" fill="rgba(20,20,22,0.025)"></rect><text class="arc-cluster-title" x="324" y="28" fill="#6a6a73" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" letter-spacing="0.1em">AFTER · SEARCH INDEX</text></g><g data-node-id="OldShop" data-node-role="backend" data-node-shape="stadium"><rect class="arc-node-paper" x="48" y="46" width="132" height="60" rx="30" fill="#fbfaf7"></rect><rect class="arc-node-box-terminal" x="48" y="46" width="132" height="60" rx="30" fill="rgba(93,93,102,0.08)" stroke="#5d5d66" stroke-width="1"></rect><text class="arc-node-name" x="114" y="71" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Shop page</text><text class="arc-node-sub" x="114" y="90.5" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">search box</text></g><g data-node-id="OldQuery" data-node-role="backend" data-node-shape="rect"><rect class="arc-node-paper" x="54" y="146" width="120" height="80" rx="4" fill="#fbfaf7"></rect><rect class="arc-node-box-backend" x="54" y="146" width="120" height="80" rx="4" fill="#ffffff" stroke="#141416" stroke-width="1"></rect><text class="arc-node-name" x="114" y="181" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Search route</text><text class="arc-node-sub" x="114" y="200.5" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">LIKE query</text></g><g data-node-id="OldCache" data-node-role="backend" data-node-shape="rect"><rect class="arc-node-paper" x="24" y="278" width="120" height="80" rx="4" fill="#fbfaf7"></rect><rect class="arc-node-box-removed" x="24" y="278" width="120" height="80" rx="4" fill="#fbfaf7" stroke="#5d5d66" stroke-width="1" stroke-dasharray="4,3"></rect><rect class="arc-node-tag-box-removed" x="52" y="290.5" width="64" height="16" rx="2" fill="none" stroke="rgba(93,93,102,0.4)" stroke-width="0.8"></rect><text class="arc-node-tag-text-removed" x="84" y="302" fill="#6a6a73" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.06em">REMOVED</text><text class="arc-node-name" x="84" y="323.5" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Result cache</text><text class="arc-node-sub" x="84" y="343" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">10 min</text></g><g data-node-id="OldDB" data-node-role="store" data-node-shape="cylinder"><path class="arc-node-paper" d="M 184 286 A 48 8 0 0 1 280 286 L 280 366 A 48 8 0 0 1 184 366 Z" fill="#fbfaf7"></path><path class="arc-node-box-store" d="M 184 286 A 48 8 0 0 1 280 286 L 280 366 A 48 8 0 0 1 184 366 Z" fill="rgba(20,20,22,0.05)" stroke="#5d5d66" stroke-width="1"></path><path class="arc-node-line-store" d="M 184 286 A 48 8 0 0 0 280 286" fill="none" stroke="#5d5d66" stroke-width="1"></path><rect class="arc-node-tag-box-store" x="218" y="302.5" width="28" height="16" rx="2" fill="none" stroke="rgba(20,20,22,0.25)" stroke-width="0.8"></rect><text class="arc-node-tag-text-store" x="232" y="314" fill="#6a6a73" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DB</text><text class="arc-node-name" x="232" y="335.5" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Products</text><text class="arc-node-sub" x="232" y="355" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Postgres</text></g><g data-node-id="Shop" data-node-role="backend" data-node-shape="stadium"><rect class="arc-node-paper" x="328" y="46" width="132" height="60" rx="30" fill="#fbfaf7"></rect><rect class="arc-node-box-terminal" x="328" y="46" width="132" height="60" rx="30" fill="rgba(93,93,102,0.08)" stroke="#5d5d66" stroke-width="1"></rect><text class="arc-node-name" x="394" y="71" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Shop page</text><text class="arc-node-sub" x="394" y="90.5" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">search box</text></g><g data-node-id="Lookup" data-node-role="backend" data-node-shape="rect"><rect class="arc-node-paper" x="334" y="146" width="120" height="80" rx="4" fill="#fbfaf7"></rect><rect class="arc-node-box-changed" x="334" y="146" width="120" height="80" rx="4" fill="#ffffff" stroke="#d1006b" stroke-width="1.4" stroke-dasharray="5,3"></rect><rect class="arc-node-tag-box-changed" x="362" y="158.5" width="64" height="16" rx="2" fill="none" stroke="rgba(209,0,107,0.5)" stroke-width="0.8"></rect><text class="arc-node-tag-text-changed" x="394" y="170" fill="#d1006b" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CHANGED</text><text class="arc-node-name" x="394" y="191.5" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Search route</text><text class="arc-node-sub" x="394" y="211" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">index query</text></g><g data-node-id="Index" data-node-role="store" data-node-shape="cylinder"><path class="arc-node-paper" d="M 472 542 A 60 8 0 0 1 592 542 L 592 622 A 60 8 0 0 1 472 622 Z" fill="#fbfaf7"></path><path class="arc-node-box-added" d="M 472 542 A 60 8 0 0 1 592 542 L 592 622 A 60 8 0 0 1 472 622 Z" fill="rgba(209,0,107,0.08)" stroke="#d1006b" stroke-width="1.4"></path><path class="arc-node-line-added" d="M 472 542 A 60 8 0 0 0 592 542" fill="none" stroke="#d1006b" stroke-width="1"></path><rect class="arc-node-tag-box-added" x="488" y="558.5" width="88" height="16" rx="2" fill="none" stroke="rgba(209,0,107,0.5)" stroke-width="0.8"></rect><text class="arc-node-tag-text-added" x="532" y="570" fill="#d1006b" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NEW · INDEX</text><text class="arc-node-name" x="532" y="591.5" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Search index</text><text class="arc-node-sub" x="532" y="611" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">typo-tolerant</text></g><g data-node-id="Sync" data-node-role="backend" data-node-shape="rect"><rect class="arc-node-paper" x="456" y="414" width="112" height="80" rx="4" fill="#fbfaf7"></rect><rect class="arc-node-box-added" x="456" y="414" width="112" height="80" rx="4" fill="rgba(209,0,107,0.08)" stroke="#d1006b" stroke-width="1.4"></rect><rect class="arc-node-tag-box-added" x="472" y="426.5" width="80" height="16" rx="2" fill="none" stroke="rgba(209,0,107,0.5)" stroke-width="0.8"></rect><text class="arc-node-tag-text-added" x="512" y="438" fill="#d1006b" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NEW · CRON</text><text class="arc-node-name" x="512" y="459.5" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Index sync</text><text class="arc-node-sub" x="512" y="479" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">changed rows</text></g><g data-node-id="DB" data-node-role="store" data-node-shape="cylinder"><path class="arc-node-paper" d="M 464 286 A 48 8 0 0 1 560 286 L 560 366 A 48 8 0 0 1 464 366 Z" fill="#fbfaf7"></path><path class="arc-node-box-store" d="M 464 286 A 48 8 0 0 1 560 286 L 560 366 A 48 8 0 0 1 464 366 Z" fill="rgba(20,20,22,0.05)" stroke="#5d5d66" stroke-width="1"></path><path class="arc-node-line-store" d="M 464 286 A 48 8 0 0 0 560 286" fill="none" stroke="#5d5d66" stroke-width="1"></path><rect class="arc-node-tag-box-store" x="498" y="302.5" width="28" height="16" rx="2" fill="none" stroke="rgba(20,20,22,0.25)" stroke-width="0.8"></rect><text class="arc-node-tag-text-store" x="512" y="314" fill="#6a6a73" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DB</text><text class="arc-node-name" x="512" y="335.5" fill="#141416" font-size="12" font-weight="600" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" text-anchor="middle">Products</text><text class="arc-node-sub" x="512" y="355" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" text-anchor="middle">Postgres</text></g><g data-legend="true"><line class="arc-legend-sep" x1="8" y1="668" x2="652" y2="668" stroke="rgba(20,20,22,0.1)" stroke-width="1"></line><text class="arc-legend-eyebrow" x="8" y="686" fill="#5d5d66" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" letter-spacing="0.18em">LEGEND</text><g><rect class="arc-node-box-added" x="14" y="703" width="24" height="14" rx="4" fill="rgba(209,0,107,0.08)" stroke="#d1006b" stroke-width="1"></rect><text class="arc-legend-label" x="52" y="713.5" fill="#5d5d66" font-size="10.5" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif">Added</text></g><g><rect class="arc-node-box-changed" x="122" y="703" width="24" height="14" rx="4" fill="#ffffff" stroke="#d1006b" stroke-width="1" stroke-dasharray="3,2"></rect><text class="arc-legend-label" x="160" y="713.5" fill="#5d5d66" font-size="10.5" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif">Changed</text></g><g><rect class="arc-node-box-removed" x="242" y="703" width="24" height="14" rx="4" fill="#fbfaf7" stroke="#5d5d66" stroke-width="1" stroke-dasharray="3,2"></rect><text class="arc-legend-label" x="280" y="713.5" fill="#5d5d66" font-size="10.5" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif">Removed</text></g><g><rect class="arc-node-box-backend" x="362" y="703" width="24" height="14" rx="4" fill="#ffffff" stroke="#141416" stroke-width="1"></rect><text class="arc-legend-label" x="400" y="713.5" fill="#5d5d66" font-size="10.5" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif">Unchanged</text></g><g><line class="arc-edge-accent" x1="488" y1="710" x2="520" y2="710" stroke="#d1006b" stroke-width="1.6" marker-end="url(#arc-fc-arrow-accent)" stroke-dasharray="4,4"></line><text class="arc-legend-label" x="532" y="713.5" fill="#5d5d66" font-size="10.5" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif">Every minute</text></g></g></svg></div><footer class="arc-footer"><details class="arc-source-details"><summary>Mermaid source · curated (arc / auto)</summary><pre><code>flowchart TB
+  %% @arc title: Product search: before and after
+  %% @arc eyebrow: Architecture · Before and after
+  %% @arc compare: before-&gt;after
+  %% @arc legend "Dotted link"="Every minute"
+  %% @arc node Index role=store tag=index
+  %% @arc node Sync tag=cron
+  subgraph before [Before · search in SQL]
+    OldShop([Shop page&lt;br/&gt;search box]) --&gt;|HTTPS| OldQuery[Search route&lt;br/&gt;LIKE query]
+    OldQuery --&gt;|read| OldCache[Result cache&lt;br/&gt;10 min]
+    OldQuery --&gt;|SQL| OldDB[(Products&lt;br/&gt;Postgres)]
+  end
+  subgraph after [After · search index]
+    Shop([Shop page&lt;br/&gt;search box]) --&gt;|HTTPS| Lookup[Search route&lt;br/&gt;index query]
+    Lookup --&gt;|HTTP| Index[(Search index&lt;br/&gt;typo-tolerant)]
+    Sync[Index sync&lt;br/&gt;changed rows] -.-&gt;|write| Index
+    DB[(Products&lt;br/&gt;Postgres)] -.-&gt;|read| Sync
+  end</code></pre></details></footer></main>
+</body>
+</html>

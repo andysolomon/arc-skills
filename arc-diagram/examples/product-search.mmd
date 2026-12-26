@@ -1,0 +1,18 @@
+flowchart TB
+  %% @arc title: Product search: before and after
+  %% @arc eyebrow: Architecture · Before and after
+  %% @arc compare: before->after
+  %% @arc legend "Dotted link"="Every minute"
+  %% @arc node Index role=store tag=index
+  %% @arc node Sync tag=cron
+  subgraph before [Before · search in SQL]
+    OldShop([Shop page<br/>search box]) -->|HTTPS| OldQuery[Search route<br/>LIKE query]
+    OldQuery -->|read| OldCache[Result cache<br/>10 min]
+    OldQuery -->|SQL| OldDB[(Products<br/>Postgres)]
+  end
+  subgraph after [After · search index]
+    Shop([Shop page<br/>search box]) -->|HTTPS| Lookup[Search route<br/>index query]
+    Lookup -->|HTTP| Index[(Search index<br/>typo-tolerant)]
+    Sync[Index sync<br/>changed rows] -.->|write| Index
+    DB[(Products<br/>Postgres)] -.->|read| Sync
+  end

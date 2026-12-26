@@ -39,7 +39,7 @@
     {
       "model": "legend items",
       "code": "arc-diagram/src/diagrams/er/layout.ts",
-      "anchor": "height = snap4(y + 32);"
+      "anchor": "height = snap4(y + 34);"
     }
   ],
   "covers": [
@@ -73,14 +73,14 @@
     {
       "name": "the canvas is not widened for the legend",
       "in": "arc-diagram/src/diagrams/er/layout.ts",
-      "find": "    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 9, 0.62))) + MARGIN));\n",
+      "find": "    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 10.5, 0.62))) + MARGIN));\n",
       "replace": "",
       "fails": "run"
     },
     {
       "name": "the canvas has room for one legend row only",
       "in": "arc-diagram/src/diagrams/er/layout.ts",
-      "find": "height = snap4(y + 32);",
+      "find": "height = snap4(y + 34);",
       "replace": "height = snap4(separatorY + 72);",
       "fails": "run"
     }

@@ -10,7 +10,6 @@ apply="$skill/scripts/apply-theme.mjs"
 check="$skill/scripts/check-theme.mjs"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export DIAGRAM_DESIGN_DIR=none
 
 pass=0 fail=0
 run() { # run <want-exit> <name> <needle or ""> <command...>
@@ -66,18 +65,6 @@ run 1 no-marker "no /* theme: <name> */ marker" node "$check" "$skill/template.h
 # installed skills are symlinks, and the check must still run through one
 ln -s "$skill" "$work/linked"
 run 1 check-through-symlink "rules block" node "$work/linked/scripts/check-theme.mjs" "$work/paper-norules.html"
-
-# With diagram-design installed, its self_check runs too and must not reject the font links.
-dd=
-for d in "$HOME/.claude/skills/diagram-design" "$HOME/.codex/skills/diagram-design" "$HOME/.agents/skills/diagram-design"; do
-  [ -f "$d/scripts/self_check.py" ] && { dd=$d; break; }
-done
-if [ -n "$dd" ] && command -v python3 >/dev/null 2>&1; then
-  run 0 paper-kit-with-self-check PASS env DIAGRAM_DESIGN_DIR="$dd" bash "$lint" "$work/paper-kit.html"
-  run 1 default-link-with-self-check "<link> is blocked" env DIAGRAM_DESIGN_DIR="$dd" bash "$lint" "$work/arc-link.html"
-else
-  echo "skip    paper-kit-with-self-check: diagram-design not installed"
-fi
 
 # Paper is the slide look of arc-plan-design's paper theme, value for value: fail when the two drift.
 plan="$skill/../arc-plan-design/scripts/themes.mjs"

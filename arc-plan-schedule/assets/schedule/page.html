@@ -151,14 +151,14 @@
       .wide {
         overflow-x: auto;
       } /* wrap a wide table so only the table scrolls on phones */
-      svg:where(:not(.stage svg)) {
+      svg:where(:not(.stage svg, [data-arc-diagram])) {
         width: 100%;
         height: auto;
         display: block;
-      } /* captured stills size their own icons */
-      svg:not(.spot svg, .stage svg) text {
+      } /* captured stills and arc-diagram SVGs keep their own width */
+      svg:not(.spot svg, .stage svg, [data-arc-diagram]) text {
         font-family: var(--sans);
-      } /* illustration cards and stills keep their own fonts */
+      } /* illustration cards, stills and arc-diagram keep their own fonts */
       table {
         width: 100%;
         border-collapse: collapse;
@@ -376,12 +376,17 @@
         margin-top: 4px;
       }
 
-      /* component: diagram (the shell for anything beyond a straight flow; follows diagram-design's rules:
+      /* component: diagram (the shell for hand-drawn figures or embedded arc-diagram SVGs:
    right-angle elbows r=8, arrows drawn before boxes, labels on a paper mask beside the line,
    names in sans, technical sublabels in mono, one accent path, local scroll on phones) */
       .dd-wrap {
         width: 100%;
         overflow-x: auto;
+      }
+      .dd-wrap > svg[data-arc-diagram] {
+        display: block;
+        max-width: none;
+        height: auto;
       }
       .dd {
         width: 100%;
