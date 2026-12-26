@@ -23,6 +23,8 @@ export interface ArcAnnotations {
   readonly mode?: ModeOption | undefined;
   readonly dots?: boolean | undefined;
   readonly legend?: boolean | undefined;
+  /** Gantt `%% @arc today: YYYY-MM-DD` deterministic today marker date. */
+  readonly today?: string | undefined;
   readonly actors: Readonly<Record<string, ActorAnnotation>>;
   readonly boxes: Readonly<Record<number, BoxBoundsOverride>>;
   readonly focalMessages: ReadonlySet<number>;
@@ -132,6 +134,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
   let mode: ModeOption | undefined;
   let dots: boolean | undefined;
   let legend: boolean | undefined;
+  let today: string | undefined;
   const actors: Record<string, ActorAnnotation> = {};
   const boxes: Record<number, BoxBoundsOverride> = {};
   const focalMessages = new Set<number>();
@@ -185,6 +188,9 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
           break;
         case "legend":
           legend = parseBoolean(value);
+          break;
+        case "today":
+          today = value;
           break;
         case "focal-message":
         case "focal-messages":
@@ -267,6 +273,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
     mode,
     dots,
     legend,
+    today,
     actors,
     boxes,
     focalMessages,

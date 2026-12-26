@@ -405,6 +405,11 @@ export const entityTreatment = (theme: ResolvedTheme, look: ActorRole | "join"):
 /** Opacity of the muted tint behind a flowchart's start and end shapes. */
 export const TERMINAL_TINT = 0.08;
 
+/** Opacities of the tints behind Gantt active bars, done bars, and section headers. */
+export const GANTT_ACTIVE_TINT = 0.11;
+export const GANTT_DONE_TINT = 0.05;
+export const GANTT_SECTION_TINT = 0.035;
+
 export const actorTreatment = (theme: ResolvedTheme, role: ActorRole): NodeTreatment => {
   const t = theme.tokens;
   switch (role) {

@@ -1,0 +1,27 @@
+{
+  "commit": "7e2bf04",
+  "uncommitted": true,
+  "covered": {
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts": "dde6c0fd8dfa7fe81bcebff6eec0aed6185ed74b6abe79784fa50d6d00078df6",
+    "arc-diagram/package-lock.json": "1376be45edf04820b4b772ede4f064626ae565cfd4be3ac9d8c93533cc7ca7f6",
+    "arc-diagram/src/diagrams/gantt/drawio.ts": "75babdb04f94dde078343a58dbcf85d9ae9455d34d1b3fa8022c404bc9585bd4",
+    "arc-diagram/src/diagrams/gantt/extension.ts": "433b9882d801c101399c2907c1cbb46e7d46228a9438ab5fc154a59ce89ebc9f",
+    "arc-diagram/src/diagrams/gantt/layout.ts": "13b2932f82c61c27cbb6a15c739b9490144f658401d9a062429932b866fb986a",
+    "arc-diagram/src/diagrams/gantt/model.ts": "6949ac54e9909f100000643ef12bf1383a0e9fb9ceedc90da87dc5fb044a2010",
+    "arc-diagram/src/diagrams/gantt/normalize.ts": "219225abab57220d03cf094e4c98b5569e04d4a8970fa4ab8025c22df758200d",
+    "arc-diagram/src/diagrams/gantt/parts.ts": "3d9f4945b7805f87c04d058b917ea4f8983f5593fa6a9e1ef09561ecd197aec2",
+    "arc-diagram/src/diagrams/gantt/route.ts": "7b3922c788cd4b7d70afbb585232a0376f590fe8c6fa442c9dd066c4c395001d",
+    "arc-diagram/src/diagrams/gantt/schedule.ts": "a9f333320aa25b5f36194b1d504b98bbd1f9289e1f980e7dc1a8ef0d959dd15b",
+    "arc-diagram/src/diagrams/gantt/text.ts": "228e5c32da32a9abc371ff74a587b63cb89bd354523051a7ff22c972cc66b5fb",
+    "arc-diagram/src/diagrams/gantt/view.ts": "6037edf08facd2c714114a48140bb6926e40d7d3e1bbfba319344f8e90810ba7",
+    "arc-diagram/src/diagrams/shared/drawio.ts": "404f538447a18f0fb8f43ce51298e7c7f5881623f8218625e31a8da08f8e5d65",
+    "arc-diagram/src/diagrams/shared/elk.ts": "55aa51c8b2b83a1af40732324b29c1e251454b1d71b1ec300dff530763dfc912",
+    "arc-diagram/src/diagrams/shared/parts.ts": "1bc07d3a6bf0a50a747de9ca282d43b1c733fc77225cd4209914d3625fed9ce6",
+    "arc-diagram/src/diagrams/shared/svg.ts": "4debf0b5651a07fa26c3d65430528cfd914180f9d0664b21d1e9c502ad45a010",
+    "arc-diagram/src/diagrams/shared/text.ts": "db989af102f4e463615650605834f2ca19b661f4abe33ed899356ef83d9247b8",
+    "arc-diagram/src/parser/annotations.ts": "dbc1332f96793f7f45db61a0d6fd8b5ebc58dddb809d1292e7ab67c8c0713908",
+    "arc-diagram/src/parser/mermaid.ts": "53915f49336c8b672ccf8f444878ec64366238a55e6e4cc98f87af237c1d8330",
+    "arc-diagram/test/gantt-properties.test.ts": "b97d284d571b3d68e373d7ec7811e104c8861ceb9aabaf1f9419905665b57599"
+  },
+  "claim": "e8cb6e81d8b0c8cd87033dbc99fa8ced5baeb753bac6fbebf900c95ee7f374d9"
+}

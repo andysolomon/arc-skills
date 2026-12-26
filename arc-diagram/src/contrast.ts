@@ -1,5 +1,15 @@
 import { Effect } from "effect";
-import { ENTITY_HEADER_TINT, TERMINAL_TINT, THEMES, type ColorMode, type PaletteTokens, type ThemeDefinition } from "./themes.ts";
+import {
+  ENTITY_HEADER_TINT,
+  GANTT_ACTIVE_TINT,
+  GANTT_DONE_TINT,
+  GANTT_SECTION_TINT,
+  TERMINAL_TINT,
+  THEMES,
+  type ColorMode,
+  type PaletteTokens,
+  type ThemeDefinition,
+} from "./themes.ts";
 
 export interface RgbaColor {
   readonly r: number;
@@ -159,6 +169,22 @@ export const checkPaletteContrast = (
     ["accent-on-focal-header", tokens.accent, overCard(parseColor(tokens.accentTint))],
   ];
   for (const [token, foreground, background] of cardPairs) {
+    const ratio = contrastRatio(foreground, background);
+    checks.push({ theme, mode, token, foreground, background, ratio, minimum: 4.5, pass: ratio >= 4.5 });
+  }
+
+  // Gantt chart bars & section headers.
+  const paper = parseColor(tokens.paper);
+  const overPaper = (tint: RgbaColor): string => {
+    const c = compositeOver(tint, paper);
+    return `rgb(${c.r},${c.g},${c.b})`;
+  };
+  const ganttPairs: ReadonlyArray<readonly [string, string, string]> = [
+    ["ink-on-gantt-active-bar", tokens.ink, overPaper({ ...parseColor(tokens.link), a: GANTT_ACTIVE_TINT })],
+    ["muted-on-gantt-done-bar", tokens.muted, overPaper({ ...parseColor(tokens.ink), a: GANTT_DONE_TINT })],
+    ["muted-on-gantt-section", tokens.muted, overPaper({ ...parseColor(tokens.ink), a: GANTT_SECTION_TINT })],
+  ];
+  for (const [token, foreground, background] of ganttPairs) {
     const ratio = contrastRatio(foreground, background);
     checks.push({ theme, mode, token, foreground, background, ratio, minimum: 4.5, pass: ratio >= 4.5 });
   }
