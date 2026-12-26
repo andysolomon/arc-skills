@@ -4,17 +4,19 @@
 //
 //   node check-layout.mjs <page.html> [--shots <dir>]
 //
-// FAIL  the page scrolls sideways; text is cut off by its own box; HTML text on a solid
+// FAIL  the page scrolls sideways; a kit class is used without its CSS from components.html;
+//       text is cut off by its own box; HTML text on a solid
 //       background is under 4.5:1 (3:1 when large); text renders under 9 px; a page error.
+// note  a diagram is wider than a phone, so its reader has to scroll it sideways.
 // --shots writes <width>-<scheme>.png, full page, for you to look at.
 // Uses CHROME_PATH, else chromium or google-chrome on PATH. With no browser it prints
 // NOT_RUN and exits 3. No packages: it speaks the DevTools protocol over Node's WebSocket.
 // Exits 0 on pass, 1 on FAIL, 2 on bad usage.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
 const i = args.indexOf('--shots');
@@ -24,9 +26,17 @@ const which = (name) => { try { return execFileSync('sh', ['-c', `command -v ${n
 const chrome = process.env.CHROME_PATH || ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable'].map(which).find(Boolean);
 if (!chrome) { console.log('NOT_RUN layout: no Chromium or Chrome; set CHROME_PATH'); process.exit(3); }
 
+// The classes the kit styles, so a block pasted without its CSS is caught.
+const kitFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'components.html');
+const kit = existsSync(kitFile) ? [...new Set([...readFileSync(kitFile, 'utf8').split('</style>')[0].replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([a-z][\w-]*)(?=[^{}]*\{)/g)].map((m) => m[1]))] : [];
+
 /** Runs in the page. Returns the problems it can measure there. */
-const measure = () => {
+const measure = (kit) => {
   const out = [];
+  const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+  const bare = kit.filter((c) => document.querySelector(`body .${c}`) && !new RegExp(`\\.${c}(?![\\w-])`).test(css));
+  if (bare.length) out.push(`no CSS on the page for ${bare.map((c) => `.${c}`).join(', ')}: copy the block's CSS from components.html`);
+  for (const w of document.querySelectorAll('.dd-wrap')) if (innerWidth < 400 && w.scrollWidth > w.clientWidth + 1) out.push('note: a diagram is wider than a phone; draw it top to bottom as .dd.tall if it can fold');
   const name = (el) => `<${el.tagName.toLowerCase()}${el.classList?.length ? `.${[...el.classList].join('.')}` : ''}> "${(el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) {
@@ -111,7 +121,7 @@ try {
     await tab('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
     await tab('Page.navigate', { url: pathToFileURL(resolve(args[0])).href });
     for (let n = 0; n < 200 && !events.some((e) => e.method === 'Page.loadEventFired'); n++) await new Promise((r) => setTimeout(r, 50));
-    const settle = `document.fonts.ready.then(() => { for (const a of document.getAnimations()) { try { a.finish() } catch { a.cancel() } } return (${measure})() })`;
+    const settle = `document.fonts.ready.then(() => { for (const a of document.getAnimations()) { try { a.finish() } catch { a.cancel() } } return (${measure})(${JSON.stringify(kit)}) })`;
     const { result, exceptionDetails } = await tab('Runtime.evaluate', { expression: settle, awaitPromise: true, returnByValue: true });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     const thrown = events.filter((e) => e.method === 'Runtime.exceptionThrown').map((e) => `page error: ${e.params.exceptionDetails.exception?.description ?? e.params.exceptionDetails.text}`);
@@ -122,6 +132,7 @@ try {
     }
   }
 } catch (e) { console.log(`FAIL layout: ${e.message}`); await bye(1); }
+for (const p of [...problems.keys()].filter((p) => p.startsWith('note: '))) { console.log(p); problems.delete(p); }
 if (problems.size) { console.log('FAIL layout'); for (const [p, at] of problems) console.log(`  ${p} (${at.join(', ')})`); await bye(1); }
 console.log('ok  layout: 320, 390 and 728 px, light and dark');
 await bye(0);
