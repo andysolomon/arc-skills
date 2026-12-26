@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
+import { safeLink } from "../shared/link.ts";
 import {
   MAX_CURATED_NODES,
   type FlowCluster,
@@ -176,6 +177,7 @@ export const normalizeClassModel = (
       const stereotype = (c.annotations ?? []).map((a) => a.trim()).find((a) => a.length > 0);
       const tag = hint?.tag ?? stereotype;
       const name = plain(c.label ?? c.id) || c.id;
+      const link = given(c.link) !== undefined ? safeLink(c.link!, warnings) : undefined;
       nodes.push({
         id: c.id,
         label: given(c.type) !== undefined ? `${name}<${plain(c.type)}>` : name,
@@ -183,7 +185,7 @@ export const normalizeClassModel = (
         role: hint?.role ?? "backend",
         ...(tag !== undefined ? { tag: tag.toUpperCase() } : {}),
         ...(c.parent !== undefined && clusterIds.has(c.parent) ? { cluster: c.parent } : {}),
-        ...(given(c.link) !== undefined ? { link: c.link } : {}),
+        ...(link !== undefined ? { link } : {}),
         ...(given(c.tooltip) !== undefined ? { tooltip: c.tooltip } : {}),
         card: {
           attributes: (c.attributes ?? []).map(attribute),

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import type { ArcAnnotations, FocalEdgeAnnotation } from "../../parser/annotations.ts";
 import type { ActorRole } from "../../themes.ts";
+import { safeLink } from "../shared/link.ts";
 import { decodeEntities } from "../shared/text.ts";
 import {
   MAX_CURATED_NODES,
@@ -270,7 +271,8 @@ export const normalizeFlowchartModel = (
       const tag = hint?.tag ?? defaultTag(shape);
       const sublabel = hint?.sublabel ?? parsed.sublabel;
       const cluster = parentOf.get(v.id);
-      const link = links.get(v.id);
+      const url = links.get(v.id);
+      const link = url !== undefined ? safeLink(url, warnings) : undefined;
       const tooltip = tooltips.get(v.id);
       nodes.push({
         id: v.id,
