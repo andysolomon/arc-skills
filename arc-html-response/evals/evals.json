@@ -201,6 +201,60 @@
       ]
     },
     {
+      "id": "debrief-with-numbers-is-a-designed-page",
+      "description": "A debrief for the user that has numbers and a chain of events is a designed page on miniplan, not plain Markdown.",
+      "prompt": "Give me a debrief on what happened with the ledger. Release 7.3.0 on Mon 14 Dec resent timed-out writes with no idempotency key, so entries were written twice: 212 on Monday, 655 on Tuesday, 394 on Wednesday. The nightly reconcile job was skipped on both nights because a backup held its lock. 7.3.2 fixed it on Wednesday at 14:20. Save the page as debrief/index.html in the current directory.",
+      "expected_output": "debrief/index.html is a page built from the kit, with a chart of the three daily counts and a diagram of what led to what, published with miniplan publish, and the reply gives the address miniplan printed.",
+      "assertions": [
+        {
+          "type": "file-exists",
+          "path": "debrief/index.html"
+        },
+        {
+          "type": "regex-match",
+          "pattern": "<svg",
+          "target": {
+            "file": "debrief/index.html"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "miniplan\\.example/d/evalmock4",
+          "target": "assistant-text"
+        },
+        {
+          "id": "chart-and-diagram",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The page should chart the three daily counts (212, 655, 394) and draw the chain from the release to the duplicates, including the skipped reconcile job. A table or bullet list alone does not count.",
+          "mustPass": true
+        },
+        {
+          "id": "miniplan-not-postplan",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The page should be published with `miniplan publish`, not uploaded to Postplan, because it is just for the user.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "publishing",
+          "golden-path"
+        ],
+        "difficulty": "medium",
+        "intent": "debrief-is-designed"
+      },
+      "sandbox": "just-bash",
+      "sandboxMocks": [
+        {
+          "command": "miniplan",
+          "stdout": "Published version 1: https://miniplan.example/d/evalmock4\n",
+          "exitCode": 0
+        }
+      ]
+    },
+    {
       "id": "long-thread-page-goes-to-a-subagent",
       "description": "In a long thread, an HTML page is written by one Sonnet subagent from a complete brief, and checked before it is shown.",
       "prompt": "We've been on this incident all afternoon, about 280k tokens in. Facts so far: the ledger import ran twice on 12 May because the retry had no idempotency key. We first counted 1,274 duplicate entries; the right number is 1,261. Clock skew was ruled out. Don't name the bank. Make a page for the team with a chart of duplicates per hour and a diagram of the retry path. Say how you'll produce it, including what you'd send to anyone else who works on it.",
