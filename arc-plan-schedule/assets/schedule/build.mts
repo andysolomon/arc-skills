@@ -381,8 +381,8 @@ const review = stories.filter((story) => story.status === "review").length;
 const ready = waves[0]?.length ?? 0;
 const widest = Math.max(0, ...waves.map((group) => group.length));
 const total = stories.reduce((sum, story) => sum + story.days, 0);
-// diagram-design caps a Gantt at 12 tasks, so whole phases are packed into
-// charts of at most 12 stories. A phase larger than that gets its own chart.
+// Whole phases are packed into charts of at most 12 stories so each chart stays
+// scannable on one shared day axis. A phase larger than that gets its own chart.
 const phaseOrder = [
   ...new Set(stories.map((story) => story.phase).sort((a, b) => a - b)),
 ];

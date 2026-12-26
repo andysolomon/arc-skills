@@ -6,6 +6,7 @@ import type {
   SequenceDiagramModel,
   SequenceStatement,
 } from "./model.ts";
+import { renameLegend, type LegendNames } from "../shared/legend.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4 } from "../shared/text.ts";
 
 export interface PositionedActor {
@@ -118,6 +119,8 @@ export interface SequenceLayout {
 
 export interface LayoutOptions {
   readonly showLegend?: boolean | undefined;
+  readonly legendNames?: LegendNames | undefined;
+  readonly warnings?: Array<string> | undefined;
 }
 
 const formatMessageText = (
@@ -220,8 +223,8 @@ export const layoutSequenceDiagram = (
   const actorWidths = model.actors.map((actor) => {
     const nameW = estimateTextWidth(actor.label, 12, 0.62) + 32;
     const subW =
-      actor.sublabel !== undefined ? estimateTextWidth(actor.sublabel, 9, 0.62) + 28 : 0;
-    const tagW = estimateTextWidth(actor.tag, 7, 0.65, 0.08) + 28;
+      actor.sublabel !== undefined ? estimateTextWidth(actor.sublabel, 10.5, 0.62) + 28 : 0;
+    const tagW = estimateTextWidth(actor.tag, 10.5, 0.62, 0.06) + 28;
     return Math.max(144, snap4(Math.max(nameW, subW, tagW)));
   });
 
@@ -237,7 +240,7 @@ export const layoutSequenceDiagram = (
     const left = Math.min(i1, i2);
     const right = Math.max(i1, i2);
     if (right - left === 1) {
-      const neededLabelW = estimateTextWidth(msg.displayText, 8.5, 0.62, 0.08) + 40;
+      const neededLabelW = estimateTextWidth(msg.displayText, 10.5, 0.62, 0.08) + 40;
       const halfWidths = (actorWidths[left]! + actorWidths[right]!) / 2;
       const neededGap = snap4(Math.max(72, neededLabelW - halfWidths));
       gapAfter[left] = Math.max(gapAfter[left]!, Math.min(neededGap, 180));
@@ -249,7 +252,7 @@ export const layoutSequenceDiagram = (
   const lastActorId = model.actors[model.actors.length - 1]?.id;
   for (const msg of allMessages) {
     if (msg.from === lastActorId && msg.to === lastActorId) {
-      const needed = 48 + estimateTextWidth(msg.displayText, 8.5, 0.62, 0.08) + 24;
+      const needed = 48 + estimateTextWidth(msg.displayText, 10.5, 0.62, 0.08) + 24;
       extraRightMargin = Math.max(extraRightMargin, snap4(needed));
     }
   }
@@ -275,7 +278,7 @@ export const layoutSequenceDiagram = (
     const width = actorWidths[i]!;
     const x = round4(cursorX);
     const cx = round4(x + width / 2);
-    const tagWidth = Math.max(28, snap4(estimateTextWidth(actor.tag, 7, 0.65, 0.08) + 12));
+    const tagWidth = Math.max(28, snap4(estimateTextWidth(actor.tag, 10.5, 0.62, 0.06) + 14));
     actors.push({
       actor,
       x,
@@ -390,11 +393,11 @@ export const layoutSequenceDiagram = (
           const toIdx = indexById.get(stmt.to)!;
           const isSelf = stmt.from === stmt.to;
           const { displayText, uppercase } = formatMessageText(stmt.text, stmt.autonumber);
-          const fontSize = uppercase ? 8.5 : 11;
+          const fontSize = uppercase ? 10.5 : 11;
           const maskWidth = snap4(
             estimateTextWidth(displayText, fontSize, 0.62, uppercase ? 0.08 : 0) + 16,
           );
-          const maskHeight = uppercase ? 14 : 18;
+          const maskHeight = uppercase ? 16 : 18;
 
           if (stmt.activation === "activate") {
             pushActivation(stmt.to, y - 4);
@@ -407,7 +410,7 @@ export const layoutSequenceDiagram = (
             const maskX = round4(xStart + loopW + 8);
             const maskY = round4(y + loopH / 2 - maskHeight / 2);
             const labelX = round4(maskX + maskWidth / 2);
-            const labelY = round4(maskY + (uppercase ? 10 : 13));
+            const labelY = round4(maskY + (uppercase ? 11.5 : 13));
 
             messages.push({
               index: stmt.index,
@@ -446,7 +449,7 @@ export const layoutSequenceDiagram = (
             const maskX = Math.max(16, centeredMaskX);
             const maskY = round4(y - maskHeight - 4);
             const labelX = maskX === centeredMaskX ? labelCenter : maskX + maskWidth / 2;
-            const labelY = round4(maskY + (uppercase ? 10 : 13));
+            const labelY = round4(maskY + (uppercase ? 11.5 : 13));
 
             messages.push({
               index: stmt.index,
@@ -486,7 +489,7 @@ export const layoutSequenceDiagram = (
         }
         case "note": {
           const lines = wrapNoteText(stmt.text, 30);
-          const maxLineW = Math.max(...lines.map((l) => estimateTextWidth(l, 10, 0.6)));
+          const maxLineW = Math.max(...lines.map((l) => estimateTextWidth(l, 10.5, 0.6)));
           const noteW = Math.max(120, snap4(maxLineW + 24));
           const noteH = snap4(lines.length * 14 + 16);
 
@@ -552,7 +555,7 @@ export const layoutSequenceDiagram = (
           const frameTopY = round4(y - 16);
 
           const opLabel = OPERATOR_LABELS[stmt.operator];
-          const tabWidth = Math.max(40, snap4(estimateTextWidth(opLabel, 8, 0.65, 0.12) + 16));
+          const tabWidth = Math.max(40, snap4(estimateTextWidth(opLabel, 10.5, 0.62, 0.12) + 16));
 
           const firstSec = stmt.sections[0];
           const firstGuardText =
@@ -694,19 +697,20 @@ export const layoutSequenceDiagram = (
       usedItems.push({ kind: "focal-message", label: "Primary response" });
     }
 
-    if (usedItems.length > 0) {
+    const namedItems = renameLegend(usedItems, options);
+    if (namedItems.length > 0) {
       const separatorY = round4(lifelineBottomY + 16);
-      const eyebrowY = round4(separatorY + 16);
-      const rowY = round4(separatorY + 40);
+      const eyebrowY = round4(separatorY + 18);
+      const rowY = round4(separatorY + 42);
       const items: Array<LegendItem> = [];
       let lx = sideMargin;
-      for (const item of usedItems) {
+      for (const item of namedItems) {
         items.push({ ...item, x: lx });
-        lx = snap4(lx + 44 + estimateTextWidth(item.label, 9, 0.62) + 28);
+        lx = snap4(lx + 44 + estimateTextWidth(item.label, 10.5, 0.62) + 28);
       }
       canvasWidth = Math.max(canvasWidth, snap4(lx + sideMargin - 28));
       legend = { separatorY, eyebrowY, rowY, items };
-      totalHeight = snap4(rowY + 32);
+      totalHeight = snap4(rowY + 34);
     }
   }
 

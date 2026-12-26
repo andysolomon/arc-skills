@@ -52,18 +52,32 @@ const ALL_ROLES: ReadonlyArray<ActorRole> = [
  * How a node is painted: its role, or with none of its own, the start/end tint for a terminal
  * shape or an outcome, or the dashes of a side state.
  */
-type NodeLook = ActorRole | "terminal" | "side";
-const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal", "side"];
+type NodeLook = ActorRole | "terminal" | "side" | "added" | "changed" | "moved" | "removed";
+const ALL_LOOKS: ReadonlyArray<NodeLook> = [...ALL_ROLES, "terminal", "side", "added", "changed", "moved", "removed"];
 const TERMINAL_SHAPES: ReadonlySet<FlowShape> = new Set(["stadium", "circle", "doublecircle"]);
 
 export const lookOf = (node: FlowNode): NodeLook =>
-  node.role !== "backend" ? node.role
+  node.change !== undefined && node.change !== "same" ? node.change
+  : node.role !== "backend" ? node.role
   : node.stage === "side" ? "side"
   : node.stage === "outcome" || TERMINAL_SHAPES.has(node.shape) ? "terminal"
   : "backend";
 
+/**
+ * A new part is filled and solid in the accent, a changed one is hollow with a long accent dash,
+ * a moved one hollow with a short accent dash, and a removed one dashed in the muted tone, so
+ * every mark reads apart in both color modes.
+ */
 export const treatmentFor = (theme: ResolvedTheme, look: NodeLook) =>
-  look === "terminal" ? terminalTreatment(theme) : look === "side" ? sideTreatment(theme) : actorTreatment(theme, look);
+  look === "terminal" ? terminalTreatment(theme)
+  : look === "side" || look === "removed" ? sideTreatment(theme)
+  : look === "added" ? actorTreatment(theme, "focal")
+  : look === "changed" ? { ...actorTreatment(theme, "focal"), fill: theme.tokens.backendFill, strokeDasharray: "5,3" }
+  : look === "moved" ? { ...actorTreatment(theme, "focal"), fill: theme.tokens.backendFill, strokeDasharray: "2,3" }
+  : actorTreatment(theme, look);
+
+/** A box drawn a little heavier: the focal one, or one that is new, changed or moved. */
+export const isHeavy = (look: NodeLook): boolean => look === "focal" || look === "added" || look === "changed" || look === "moved";
 
 type Tone = "muted" | "ink" | "accent";
 const TONES: ReadonlyArray<Tone> = ["muted", "ink", "accent"];
@@ -71,14 +85,18 @@ const TONES: ReadonlyArray<Tone> = ["muted", "ink", "accent"];
 export const toneColor = (tone: Tone, theme: ResolvedTheme): string =>
   tone === "accent" ? theme.tokens.accent : tone === "ink" ? theme.tokens.ink : theme.tokens.muted;
 
-export const edgeTone = (e: FlowEdge): Tone => (e.focal ? "accent" : e.stroke === "thick" ? "ink" : "muted");
+export const edgeTone = (e: FlowEdge): Tone => (e.focal || e.change === "added" || e.change === "changed" ? "accent" : e.stroke === "thick" ? "ink" : "muted");
 
-export const edgeWidth = (e: FlowEdge): number => (e.stroke === "thick" ? 2.2 : e.focal ? 1.6 : 1.2);
+export const edgeWidth = (e: FlowEdge): number => (e.stroke === "thick" ? 2.2 : edgeTone(e) === "accent" ? 1.6 : 1.2);
 
 const BACK_DASH = "6,4";
 
 export const edgeDash = (e: PositionedFlowEdge): string | undefined =>
-  e.edge.note !== undefined ? "2,3" : e.edge.stroke === "dotted" ? "4,4" : e.back ? BACK_DASH : undefined;
+  e.edge.note !== undefined || e.edge.change === "removed" ? "2,3"
+  : e.edge.change === "changed" || e.edge.change === "moved" ? "5,3"
+  : e.edge.stroke === "dotted" ? "4,4"
+  : e.back ? BACK_DASH
+  : undefined;
 
 /** A subgraph's fill, laid over the paper once per level of nesting. */
 export const CLUSTER_ALPHA = (theme: ResolvedTheme): number => (theme.mode === "dark" ? 0.04 : 0.025);
@@ -345,7 +363,7 @@ const renderClusterTitle = <M>(h: Html.H<M>, c: PositionedFlowCluster, model: Fl
       .attrs({
         class: state ? "arc-composite-title" : "arc-cluster-title",
         x: String(c.titleBox.x),
-        y: String(c.titleBox.y + (state ? 12 : 11)),
+        y: String(c.titleBox.y + (state ? 12 : 12)),
         fill: state ? t.ink : t.soft,
         "font-size": String(type.size),
         ...(state
@@ -377,7 +395,7 @@ const renderBandTitle = <M>(h: Html.H<M>, b: PositionedFlowBand, theme: Resolved
       .attrs({
         class: "arc-cluster-title",
         x: String(b.titleBox.x),
-        y: String(b.titleBox.y + 11),
+        y: String(b.titleBox.y + 12),
         fill: theme.tokens.soft,
         "font-size": String(CLUSTER_TITLE.size),
         "font-family": theme.fonts.mono,
@@ -435,7 +453,7 @@ const renderEdgeLabel = <M>(h: Html.H<M>, e: PositionedFlowEdge, layout: Flowcha
       .attrs({
         class: `arc-edge-text-${tone}`,
         x: String(label.x + label.width / 2),
-        y: String(label.y + 11),
+        y: String(label.y + 12),
         fill: toneColor(tone, theme),
         "font-size": String(label.uppercase ? EDGE_LABEL.size : EDGE_LABEL.sizeNonLatin),
         "font-family": label.uppercase ? theme.fonts.mono : theme.fonts.sans,
@@ -454,7 +472,7 @@ const renderEndLabel = <M>(h: Html.H<M>, e: PositionedFlowEdge, label: Positione
       class: `arc-edge-text-${tone}`,
       "data-edge-end": `${e.edge.index}-${end}`,
       x: String(label.anchor === "start" ? label.x : label.x + label.width),
-      y: String(label.y + 9),
+      y: String(label.y + 10.5),
       fill: toneColor(tone, theme),
       "font-size": String(END_LABEL.size),
       "font-family": theme.fonts.mono,
@@ -655,7 +673,7 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
           .attrs({
             class: "arc-note-text",
             x: String(n.cx),
-            y: String(n.textBox.y + 10 + i * NOTE_TEXT.lineHeight),
+            y: String(n.textBox.y + 11 + i * NOTE_TEXT.lineHeight),
             fill: t.ink,
             "font-size": String(NOTE_TEXT.size),
             "font-family": theme.fonts.sans,
@@ -668,7 +686,7 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
   const role = n.node.role;
   const look = lookOf(n.node);
   const tr = treatmentFor(theme, look);
-  const paint: Record<string, string> = { fill: tr.fill, stroke: tr.stroke, "stroke-width": role === "focal" ? "1.4" : "1" };
+  const paint: Record<string, string> = { fill: tr.fill, stroke: tr.stroke, "stroke-width": isHeavy(look) ? "1.4" : "1" };
   if (tr.strokeDasharray !== undefined) paint["stroke-dasharray"] = tr.strokeDasharray;
 
   const text: Array<ReturnType<typeof h.svgText.attrs>> = [];
@@ -693,7 +711,7 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
         .attrs({
           class: `arc-node-tag-text-${look}`,
           x: String(n.cx),
-          y: String(cursor + 9),
+          y: String(cursor + 11.5),
           fill: tr.tagFill,
           "font-size": String(NODE_TAG.size),
           "font-family": theme.fonts.mono,
@@ -728,7 +746,7 @@ const renderNode = <M>(h: Html.H<M>, n: PositionedFlowNode, theme: ResolvedTheme
         .attrs({
           class: "arc-node-sub",
           x: String(n.cx),
-          y: String(cursor + 10 + i * NODE_SUB.lineHeight),
+          y: String(cursor + 11.5 + i * NODE_SUB.lineHeight),
           fill: t.muted,
           "font-size": String(NODE_SUB.size),
           "font-family": theme.fonts.mono,
@@ -762,9 +780,9 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
     .attrs({
       class: "arc-legend-label",
       x: String(item.x + 44),
-      y: String(item.y + 3),
+      y: String(item.y + 3.5),
       fill: t.muted,
-      "font-size": "9",
+      "font-size": "10.5",
       "font-family": theme.fonts.sans,
     })
     .children(item.label);
@@ -785,8 +803,8 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
   const swatch = (cls: string, fill: string, stroke: string) =>
     h.rect.attrs({ class: cls, x: String(item.x + 8), y: String(item.y - 6), width: "18", height: "12", rx: "2", fill, stroke, "stroke-width": "1" });
   // A shape item's glyph is the shape itself, small, painted as that kind of node is.
-  const glyph = (shape: FlowShape, stage?: FlowNode["stage"]) => {
-    const node: FlowNode = { id: "", label: "", shape, role: shape === "cylinder" ? "store" : "backend", stage };
+  const glyph = (shape: FlowShape, stage?: FlowNode["stage"], change?: FlowNode["change"], role?: ActorRole) => {
+    const node: FlowNode = { id: "", label: "", shape, role: role ?? (shape === "cylinder" ? "store" : "backend"), stage, change };
     const x = item.x + 6;
     const y = item.y - 7;
     const g: PositionedFlowNode = {
@@ -830,7 +848,9 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
       return h.g(h.line.attrs(attrs), label);
     }
     case "shape":
-      return h.g(...glyph(item.shape!, item.stage), label);
+      return h.g(...glyph(item.shape!, item.stage, undefined, item.role), label);
+    case "change":
+      return h.g(...glyph("rect", undefined, item.change), label);
     case "focal-node":
       return h.g(swatch("arc-legend-focal-swatch", t.accentTint, t.accent), label);
     case "store":
@@ -840,9 +860,9 @@ const renderLegendItem = <M>(h: Html.H<M>, item: FlowLegendItem, theme: Resolved
     case "back":
       return h.g(line("muted", 1.2, BACK_DASH), label);
     case "dotted":
-      return h.g(line("muted", 1.2, "4,4"), label);
+      return h.g(line(item.accent === true ? "accent" : "muted", item.accent === true ? 1.6 : 1.2, "4,4"), label);
     case "thick":
-      return h.g(line("ink", 2.2), label);
+      return h.g(line(item.accent === true ? "accent" : "ink", 2.2), label);
     case "focal-edge":
       return h.g(line("accent", 1.6), label);
   }
@@ -886,9 +906,9 @@ export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps
             h.g.attrs({ "data-legend": "true" }).children(
               h.line.attrs({
                 class: "arc-legend-sep",
-                x1: "48",
+                x1: String(layout.legend.left),
                 y1: String(layout.legend.separatorY),
-                x2: String(layout.width - 48),
+                x2: String(layout.width - layout.legend.left),
                 y2: String(layout.legend.separatorY),
                 stroke: rgba(t.inkRgb, 0.1),
                 "stroke-width": "1",
@@ -896,10 +916,10 @@ export const renderFlowchartSvgView = <M>(h: Html.H<M>, props: FlowchartSvgProps
               h.svgText
                 .attrs({
                   class: "arc-legend-eyebrow",
-                  x: "48",
+                  x: String(layout.legend.left),
                   y: String(layout.legend.eyebrowY),
                   fill: t.muted,
-                  "font-size": "8",
+                  "font-size": "10.5",
                   "font-family": theme.fonts.mono,
                   "letter-spacing": "0.18em",
                 })

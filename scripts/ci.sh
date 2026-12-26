@@ -34,6 +34,7 @@ CHECKS=(
   "arc-sf limits tables agree|node scripts/check-sf-limits.mjs"
   "page lint tests|bash arc-html-response/tests/test-lint.sh"
   "page layout tests|bash arc-html-response/tests/test-layout.sh"
+  "page figure tests|bash arc-html-response/tests/test-figure.sh"
   "app program lint tests|bash arc-web-production/tests/test-program-lint.sh"
   "page theme tests|bash arc-html-response/tests/test-themes.sh"
   "plan page lint tests|bash arc-plan-design/tests/test-lint.sh"

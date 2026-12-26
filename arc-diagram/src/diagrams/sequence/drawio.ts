@@ -102,7 +102,7 @@ export const buildSequenceMxFile = (
     const fill = ink(boxAlpha(theme));
     const style =
       `${corner(8)}container=1;collapsible=0;recursiveResize=0;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;` +
-      `fillColor=${fill};strokeColor=${ink(0.16)};${font(8, MONO, solid(t.soft, fill))}`;
+      `fillColor=${fill};strokeColor=${ink(0.16)};${font(9, MONO, solid(t.soft, fill))}`;
     shape(id, escapeXml(box.label.toUpperCase()), style, box);
   }
 
@@ -133,8 +133,8 @@ export const buildSequenceMxFile = (
     shape(
       `${id}-tag`,
       escapeXml(a.actor.tag),
-      `${corner(2)}connectable=0;align=center;verticalAlign=middle;fillColor=none;strokeColor=${solid(look.tagStroke, fill)};strokeWidth=0.8;${font(7, MONO, solid(look.tagFill, fill))}`,
-      { x: 8, y: 8, width: a.tagWidth, height: 12 },
+      `${corner(2)}connectable=0;align=center;verticalAlign=middle;fillColor=none;strokeColor=${solid(look.tagStroke, fill)};strokeWidth=0.8;${font(9, MONO, solid(look.tagFill, fill))}`,
+      { x: 8, y: 8, width: a.tagWidth, height: 14 },
       id,
     );
     line(
@@ -168,7 +168,7 @@ export const buildSequenceMxFile = (
     shape(
       `f-${i}-tab`,
       escapeXml(frag.operatorLabel),
-      `${corner(2)}align=center;verticalAlign=middle;fillColor=${t.paper};strokeColor=${stroke};${font(8, MONO, muted)}`,
+      `${corner(2)}align=center;verticalAlign=middle;fillColor=${t.paper};strokeColor=${stroke};${font(9, MONO, muted)}`,
       { x: frag.x, y: frag.y, width: frag.tabWidth, height: 16 },
     );
     for (const [s, div] of frag.dividers.entries()) {
@@ -185,7 +185,7 @@ export const buildSequenceMxFile = (
       shape(
         id,
         escapeXml(text),
-        `${corner(2)}align=left;verticalAlign=middle;spacingLeft=4;fillColor=${fragmentSurface};strokeColor=none;${font(8.5, MONO, muted)}`,
+        `${corner(2)}align=left;verticalAlign=middle;spacingLeft=4;fillColor=${fragmentSurface};strokeColor=none;${font(9, MONO, muted)}`,
         guardMask(frag, text, baseline),
       );
     if (frag.firstGuardText.length > 0) guard(`f-${i}-guard`, frag.firstGuardText, frag.firstGuardY);
@@ -215,7 +215,7 @@ export const buildSequenceMxFile = (
       `endArrow=${endArrow};endFill=${endFill};endSize=8;startArrow=${startArrow};startFill=${startFill};startSize=8;rounded=0;` +
       (msg.dashed ? "dashed=1;dashPattern=5 4;" : "") +
       `strokeColor=${color};strokeWidth=${msg.styleKind === "focal" ? "1.4" : "1.2"};` +
-      (msg.uppercase ? font(8.5, MONO, color) : font(11, SANS, color)) +
+      (msg.uppercase ? font(9.5, MONO, color) : font(11, SANS, color)) +
       `labelBackgroundColor=${msg.insideFragment ? fragmentSurface : t.paper};`;
     line(`m-${msg.index}`, escapeXml(msg.displayText), style, points, {
       ...(from !== undefined ? { source: actorId(from.actor.id) } : {}),

@@ -39,6 +39,24 @@ export type FlowHead = typeof FlowHeadSchema.Type;
 export const FlowStrokeSchema = Schema.Literals(["normal", "dotted", "thick", "invisible"]);
 export type FlowStroke = typeof FlowStrokeSchema.Type;
 
+/**
+ * What became of a node or line in a before/after comparison. `moved` is a node that is in a
+ * different group after than before. What was removed is marked on the before side, the rest on
+ * the after side.
+ */
+export type FlowChange = "same" | "added" | "changed" | "moved" | "removed";
+
+/** The two sides of a comparison, and what on them stands for the same thing. */
+export interface FlowComparison {
+  /** Ids of the two top-level subgraphs. */
+  readonly before: string;
+  readonly after: string;
+  /** Before id to after id, of the nodes and groups that are drawn in the same place. */
+  readonly aligned: ReadonlyMap<string, string>;
+  /** Before index to after index, of the lines that are drawn in the same place. */
+  readonly alignedEdges: ReadonlyMap<number, number>;
+}
+
 /** One attribute or method of a class. */
 export interface FlowMember {
   readonly visibility?: "+" | "-" | "#" | "~" | undefined;
@@ -88,6 +106,9 @@ export interface FlowNode {
   readonly stage?: "side" | "outcome" | undefined;
   /** A class's members. Only a `card` has them. */
   readonly card?: FlowCard | undefined;
+  readonly change?: FlowChange | undefined;
+  /** The least its box may be, when it has to match one it is compared with. */
+  readonly atLeast?: { readonly width: number; readonly height: number } | undefined;
 }
 
 export interface FlowEdge {
@@ -107,6 +128,7 @@ export interface FlowEdge {
   /** How many there are at each end of a class's relation, such as `1` and `0..*`. */
   readonly startLabel?: string | undefined;
   readonly endLabel?: string | undefined;
+  readonly change?: FlowChange | undefined;
 }
 
 export interface FlowCluster {
@@ -149,12 +171,13 @@ export interface FlowchartModel {
   readonly regions?: ReadonlyArray<FlowRegion> | undefined;
   /** Top to bottom on each side of the main row. */
   readonly bands?: ReadonlyArray<FlowBand> | undefined;
+  readonly comparison?: FlowComparison | undefined;
   /** Things the renderer dropped, such as styles under `--engine curated` or extra focal accents. */
   readonly warnings: ReadonlyArray<string>;
 }
 
-/** Most focal nodes and focal edges one flowchart may highlight. */
-export const MAX_FOCAL = 2;
+/** Most focal nodes and focal edges one flowchart may highlight, enough for a whole main path. */
+export const MAX_FOCAL = 4;
 
 /** Above this many nodes (or states) a chart falls back to Mermaid: split it instead. */
 export const MAX_CURATED_NODES = 40;

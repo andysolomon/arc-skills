@@ -6,7 +6,7 @@ Every maker is optional. When its skill or tool isn't installed, say so and use 
 
 | Maker | Makes | Shown from | Wired in by | How it takes the look | Without it |
 |---|---|---|---|---|---|
-| `diagram-design` | SVG diagrams | level 1 | `arc-html-response` | Its profile `diagram-profile.md` maps each diagram role to a token. | The kit's `diagram` shell, drawn by hand. |
+| `arc-diagram` | SVG diagrams from Mermaid | level 1 | `arc-html-response` | Its built-in `arc` theme (`--theme arc --mode auto`) matches `tokens.css` in light and dark. | The kit's `diagram` shell, drawn by hand. |
 | Illustration cards (`illustration-isometric-mono`, `illustration-teal-spot`, `illustration-line-interior`, `illustration-halftone-line`) | One SVG card a page, only on request, when no figure fits the idea | level 1 | `arc-html-response` | The kit's colour map for each style recolours the card from the page tokens. | No illustration. |
 | `stageshow` | A still of an interface that doesn't exist yet or isn't ours | level 1 | `arc-html-response` | `stage.mjs` captures it, scopes its CSS and follows the page's colour scheme. | No still. Our own apps are shown by a screenshot. |
 | `arc-article-to-images` | Article covers and carousels as PNG | level 1 | itself | It doesn't. It has its own field-notes style, kept apart from `tokens.css`. | Not applicable. |
@@ -34,4 +34,4 @@ npx skills add achimala/dream-loop -g -y -s dream-loop
 npx skills add heygen-com/hyperframes -g
 ```
 
-`diagram-design` installs from its own repo (see `arc-html-response`). `blender-skills` needs Blender 5.2 or later on the machine first.
+`arc-diagram` lives in this repo beside `arc-design`. `blender-skills` needs Blender 5.2 or later on the machine first.

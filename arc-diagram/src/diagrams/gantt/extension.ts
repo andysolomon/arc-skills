@@ -20,7 +20,8 @@ const gantt: DiagramDefinition = {
         forced,
         config: ganttConfig,
       });
-      const layout = layoutGanttDiagram(model, { showLegend: req.showLegend });
+      const warnings = [...model.warnings];
+      const layout = layoutGanttDiagram(model, { showLegend: req.showLegend, legendNames: req.prepared.annotations.legendNames, warnings });
       return {
         title: model.title,
         eyebrow: model.eyebrow,
@@ -37,7 +38,7 @@ const gantt: DiagramDefinition = {
         parts: ganttParts(layout),
         drawio: buildGanttMxFile(model, layout, theme),
         text: () => ganttTextScene(model, layout, theme),
-        warnings: model.warnings,
+        warnings,
       };
     }),
 };

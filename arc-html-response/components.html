@@ -43,8 +43,8 @@ h2{font-size:clamp(20px,3.2vw,25px);letter-spacing:-.015em;line-height:1.25;marg
 section{margin-top:56px}
 .sub{color:var(--dim);margin:0 0 18px;max-width:640px}
 code{font-family:var(--mono);font-size:.88em;border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
-svg:where(:not(.stage svg)){width:100%;height:auto;display:block} /* captured stills size their own icons */
-svg:not(.spot svg, .stage svg) text{font-family:var(--sans)} /* illustration cards and stills keep their own fonts */
+svg:where(:not(.stage svg,[data-arc-diagram])){width:100%;height:auto;display:block} /* captured stills and arc-diagram SVGs keep their own width */
+svg:not(.spot svg,.stage svg,[data-arc-diagram]) text{font-family:var(--sans)} /* illustration cards, stills and arc-diagram keep their own fonts */
 table{width:100%;border-collapse:collapse;font-size:15px}
 /* numbers line up and don't jitter; body text stays near 65 characters a line */
 table,.packet,.bar .val,.changes td.n{font-variant-numeric:tabular-nums}
@@ -155,10 +155,14 @@ th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);borde
 }
 @keyframes flow{to{stroke-dashoffset:-12}}
 
-/* component: diagram (the shell for anything beyond a straight flow; follows diagram-design's rules:
+/* component: diagram (the shell for hand-drawn figures or embedded arc-diagram SVGs:
    right-angle elbows r=8, arrows drawn before boxes, labels on a paper mask beside the line,
    names in sans, technical sublabels in mono, one accent path, local scroll on phones) */
-.dd-wrap{width:100%;overflow-x:auto}
+.dd-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.dd-wrap:focus-visible{outline:2px solid var(--hi);outline-offset:4px;border-radius:4px}
+.dd-wrap > svg[data-arc-diagram]{display:block;max-width:none;height:auto;margin-inline:auto}
+.dd-hint{display:none;font-size:13px;color:var(--dim);margin:6px 0 0}
+@media (max-width:600px){.dd-wrap[data-wide] + .dd-hint{display:block}}
 .dd{width:100%;min-width:680px;height:auto;display:block} /* min-width = viewBox width */
 .dd .box{fill:var(--surface);stroke:var(--line);stroke-width:1}
 .dd .box.key{fill:color-mix(in srgb,var(--hi) 10%,var(--surface));stroke:var(--hi);stroke-width:1.5}
@@ -174,10 +178,10 @@ th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);borde
 .dd .wire.opt{stroke-dasharray:5 4}
 .dd .tip{fill:var(--dim)} .dd .tip.key{fill:var(--hi)}
 .dd .mask{fill:var(--paper)}
-.dd .lab{fill:var(--dim);font-family:var(--mono);font-size:10px;letter-spacing:.06em}
+.dd .lab{fill:var(--dim);font-family:var(--mono);font-size:10.5px;letter-spacing:.06em}
 .dd .rule{stroke:var(--line);stroke-width:1} /* legend strip separator */
-.dd .legend{fill:var(--dim);font-family:var(--mono);font-size:10px}
-@media print{.dd-wrap{overflow-x:visible}.dd{min-width:0}}
+.dd .legend{fill:var(--dim);font-family:var(--mono);font-size:10.5px}
+@media print{.dd-wrap{overflow-x:visible}.dd{min-width:0}.dd-wrap > svg[data-arc-diagram]{width:100%}}
 /* reveal: svg.dd.reveal draws itself in order. Give each wire, label and box group --i in drawing order, wires first */
 @media (prefers-reduced-motion: no-preference){
   .dd.reveal > :not(defs,title,desc){animation:statein var(--t-enter) var(--ease) backwards;animation-delay:calc(var(--i,0) * var(--stagger))}
@@ -624,8 +628,8 @@ svg .anno-line{fill:none;stroke:var(--hi);stroke-width:1;stroke-dasharray:2 3}
   <!-- component: diagram -->
   <section>
     <h2>diagram: forks, branches, anything past a straight line</h2>
-    <p class="sub">Drawn to diagram-design's rules: right-angle elbows, a masked label on every branch, names in sans with mono sublabels, one accent path. It keeps its width and scrolls inside its own box on phones. With the <code>diagram-design</code> skill installed, pick the type and layout there and write the result into this shell. A <code>packet</code> rides the accent path, so the route a pull request takes moves.</p>
-    <div class="dd-wrap">
+    <p class="sub">Render Mermaid diagrams with the <code>arc-diagram</code> skill (<code>--theme arc --mode auto --fonts system</code>) and place the SVG inside <code>.dd-wrap</code>; or draw by hand in this <code>svg.dd</code> shell with right-angle elbows, masked branch labels, names in sans with mono sublabels and one accent path. It keeps its width and scrolls inside its own focusable box on phones (tabindex 0, so arrow keys scroll), with a scroll hint when wide. A <code>packet</code> rides the accent path, so the route a pull request takes moves.</p>
+    <div class="dd-wrap" data-diagram="main" data-wide="true" tabindex="0" role="region" aria-label="Pull request review routing">
       <svg class="dd" viewBox="0 0 680 264" role="img" aria-labelledby="review-title review-desc">
         <title id="review-title">Pull request review routing</title>
         <desc id="review-desc">A pull request runs CI. A passing run goes to human review and then merges; a failing run goes back to the author as a fix request.</desc>
@@ -656,6 +660,7 @@ svg .anno-line{fill:none;stroke:var(--hi);stroke-width:1;stroke-dasharray:2 3}
         <text class="name" x="546" y="44">Merge</text><text class="subl" x="546" y="64">squash to main</text>
       </svg>
     </div>
+    <p class="note dd-hint">Scroll sideways to see the whole diagram.</p>
   </section>
   <!-- /component: diagram -->
 
@@ -798,7 +803,7 @@ svg .anno-line{fill:none;stroke:var(--hi);stroke-width:1;stroke-dasharray:2 3}
   <!-- component: steps -->
   <section>
     <h2>steps: walk a figure through its stages</h2>
-    <p class="sub">Pick a step and the rest of the figure steps back, its own boxes and wires light up, and its caption shows alone. "All" is the resting state, with the whole figure and every caption. This replaces diagram-design's script-driven <code>step</code> mode.</p>
+    <p class="sub">Pick a step and the rest of the figure steps back, its own boxes and wires light up, and its caption shows alone. "All" is the resting state, with the whole figure and every caption.</p>
     <div class="steps">
       <div class="steps-bar" role="radiogroup" aria-label="Steps of a cached read">
         <label><input type="radio" name="read-step" value="0" checked>All</label>

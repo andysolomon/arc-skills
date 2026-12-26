@@ -10,13 +10,13 @@ Read this at step 5. The generator is one TypeScript file that Node 24 runs as i
 - **Longest chain**: the run of blockers with the most work left, counting built stories as done. Its first unbuilt story is the one pink bar and chip.
 - **Waves**: wave 1 is every unbuilt story whose blockers are all built. A later story's wave is one more than the latest wave among its unbuilt blockers. Stories in one wave can run side by side, and a story needs only its own blockers, not the whole wave before it. Waves shift as stories merge, so never write wave numbers into issues or labels.
 - **Ready** counts wave 1; the headline's "can start now" leaves out stories already in review.
-- **Charts** hold whole phases, at most 12 stories each (diagram-design's Gantt budget), on one shared day axis.
+- **Charts** hold whole phases, at most 12 stories each so every chart stays scannable on one shared day axis.
 
 ## Install
 
 1. Pick a folder, `scripts/<slug>-schedule/` (`<slug>` is a short name for the plan). Copy `<skill-dir>/assets/schedule/build.mts` and `page.html` into it.
 2. Write `plan.json` from `<skill-dir>/assets/schedule/plan.example.json`: title, kicker (`project · topic`), repo, spec number, a phase name per phase, and each story's issue, phase and short label. Leave `draft` empty for now.
-3. Optional: for figures only this project needs, such as a before and after process diagram, write them as `<section>`s in `extra.html` and their styles in `extra.css` in the same folder. The generator places `extra.html` before the last section and adds `extra.css` to the page's one `<style>`.
+3. Optional: for figures only this project needs, such as a before and after process diagram, render them with `arc-diagram` (or draw in the kit's `diagram` shell) and put them as `<section>`s in `extra.html` and their styles in `extra.css` in the same folder. The generator places `extra.html` before the last section and adds `extra.css` to the page's one `<style>`.
 4. Copy `<skill-dir>/assets/schedule-workflow.yml` to `.github/workflows/<slug>-schedule.yml` and replace `__TITLE__`, `__SPEC__`, `__SLUG__`, `__LABEL__` (the epic label) and `__DIR__` (the folder). Match `actions/checkout` and `actions/setup-node` to the repo's other workflows.
 5. Add the folder's `page.html` to `.prettierignore`. Prettier rewrites the arc tokens, for example `--ease`, and the token check then fails.
 6. Build and check:
@@ -25,7 +25,7 @@ Read this at step 5. The generator is one TypeScript file that Node 24 runs as i
    node scripts/<slug>-schedule/build.mts
    bash <arc-html-response>/scripts/lint.sh dist/<slug>-schedule/index.html
    node <arc-design>/scripts/check-tokens.mjs dist/<slug>-schedule/index.html
-   python3 <diagram-design>/scripts/verify_geometry.py dist/<slug>-schedule/index.html
+   node <arc-html-response>/scripts/check-layout.mjs dist/<slug>-schedule/index.html
    ```
 
    Then run the repo's format, lint and typecheck on the new files. Preview at 728 px in dark and 390 px in light. For an inline render, strip the template's standalone block with `re.sub(r'/\* standalone:.*?\*/\s*body \{[^}]*\}\s*main \{[^}]*\}', '', html, flags=re.S)`.

@@ -108,7 +108,7 @@ css=$(awk '/\/\* component: (bars|line|donut|details|units|toggle) /{p=1} /\/\* 
   node "$chart" units --part 1 --whole 4 --hit open
   printf '</body></html>\n'
 } > "$work/page.html"
-lout=$(DIAGRAM_DESIGN_DIR=none bash "$lint" "$work/page.html" 2>&1)
+lout=$(bash "$lint" "$work/page.html" 2>&1)
 if [ $? -eq 0 ]; then ok "generated markup passes lint"; else bad "generated markup passes lint" "$lout"; fi
 
 echo "--- $pass passed, $fail failed"

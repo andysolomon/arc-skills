@@ -104,7 +104,7 @@ function bars() {
   if (labels.length !== values.length) die(`${labels.length} labels but ${values.length} values`);
   const then = opt('then') === undefined ? null : nums('then');
   if (then && then.length !== values.length) die(`${values.length} values but ${then.length} --then values`);
-  if ([...values, ...(then || [])].some(v => v < 0)) die('bars cannot show negative values; use a table or diagram-design (waterfall)');
+  if ([...values, ...(then || [])].some(v => v < 0)) die('bars cannot show negative values; use a table or a waterfall SVG');
   const unit = opt('unit', '');
   const key = opt('key');
   const sort = opt('sort', 'desc');

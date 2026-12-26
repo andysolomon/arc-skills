@@ -62,6 +62,7 @@ const rendererOf = ({ name, draw }: DiagramDefinition): DiagramRenderer => ({
       const mermaidSource = prepared.source;
       const drawing = yield* draw({ ...req, showLegend: req.showLegend ?? prepared.annotations.legend });
       const { title, eyebrow, width, height, parts, text } = drawing;
+      const unread = prepared.annotations.unread.map((body) => `couldn't read "%% @arc ${body}"`);
       if (!(width > 0 && height > 0 && width < Infinity && height < Infinity)) throw new Error(`the drawing is ${width} by ${height}`);
       if (!Array.isArray(parts?.nodes) || !Array.isArray(parts.edges)) throw new Error("the drawing doesn't list its parts");
 
@@ -99,7 +100,7 @@ const rendererOf = ({ name, draw }: DiagramDefinition): DiagramRenderer => ({
           (({ charset, color }: TextOptions) =>
             (scene ??= text()).render({ charset, title: req.title ?? prepared.annotations.title, ...(color ? { color: { paper, ink } } : {}) })),
         parts,
-        warnings: drawing.warnings,
+        warnings: [...unread, ...(drawing.warnings ?? [])],
       };
     }).pipe(
       Effect.catchDefect((cause) =>

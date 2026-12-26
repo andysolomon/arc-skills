@@ -343,7 +343,7 @@ const renderRailRow = <M>(
               .attrs({
                 class: "arc-gantt-muted",
                 x: num(rail.x),
-                y: num(rail.sublabelY + 9),
+                y: num(rail.sublabelY + 10.5),
                 fill: t.muted,
                 "font-size": String(TASK_SUB_STYLE.size),
                 "font-family": theme.fonts.mono,
@@ -368,7 +368,7 @@ const renderRailRow = <M>(
               .attrs({
                 class: pt.task.focal ? "arc-gantt-accent" : "arc-gantt-muted",
                 x: num(tagBox.x + tagBox.width / 2),
-                y: num(tagBox.y + 11.5),
+                y: num(tagBox.y + 12.5),
                 fill: pt.task.focal ? t.accent : t.muted,
                 "font-size": String(TASK_TAG_STYLE.size),
                 "font-family": theme.fonts.mono,
@@ -575,9 +575,9 @@ const renderLegendItem = <M>(h: Html.H<M>, item: GanttLegendItem, theme: Resolve
     .attrs({
       class: "arc-legend-label",
       x: num(item.x + 36),
-      y: num(item.y + 3),
+      y: num(item.y + 3.5),
       fill: t.muted,
-      "font-size": "9",
+      "font-size": "10.5",
       "font-family": theme.fonts.sans,
     })
     .children(item.label);
@@ -808,7 +808,7 @@ export const renderGanttSvgView = <M>(h: Html.H<M>, props: GanttSvgProps) => {
                 x: num(layout.railX + 12),
                 y: num(layout.axisY - 9),
                 fill: t.soft,
-                "font-size": "8.5",
+                "font-size": "10.5",
                 "font-family": theme.fonts.mono,
                 "letter-spacing": "0.16em",
               })
@@ -910,7 +910,7 @@ export const renderGanttSvgView = <M>(h: Html.H<M>, props: GanttSvgProps) => {
                   x: num(layout.railX),
                   y: num(layout.legend.eyebrowY),
                   fill: t.muted,
-                  "font-size": "8",
+                  "font-size": "10.5",
                   "font-family": theme.fonts.mono,
                   "letter-spacing": "0.18em",
                 })

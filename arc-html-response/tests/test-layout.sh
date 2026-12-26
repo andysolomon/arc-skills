@@ -19,6 +19,9 @@ try "clipped text fails" 1 "text is cut off" ".c{width:60px;overflow:hidden;whit
 try "faint text fails" 1 "contrast" ".f{color:#bbb}" '<p class="f">faint</p>'
 try "faint text in dark only fails, and names the view" 1 "320 dark" "@media (prefers-color-scheme:dark){body{background:#000}}" "<p>dark on dark</p>"
 try "shrunken SVG text fails" 1 "text renders at" "svg{width:100%}" '<svg viewBox="0 0 2000 200"><text x="10" y="50" font-size="14">tiny</text></svg>'
+try "arc-diagram in .dd-wrap passes" 0 "ok  layout" ".dd-wrap{width:100%;overflow-x:auto}.dd-wrap>svg[data-arc-diagram]{display:block;max-width:none;height:auto}" '<div class="dd-wrap"><svg data-arc-diagram="flowchart" viewBox="0 0 688 100" width="688" height="100"><text x="10" y="50" font-size="10.5">DB</text></svg></div>'
+try "shrunken arc-diagram fails" 1 "text renders at" "svg{width:100%;height:auto}" '<svg data-arc-diagram="flowchart" viewBox="0 0 688 100" width="688" height="100"><text x="10" y="50" font-size="10.5">Ingest</text></svg>'
+try "tiny svg text fails" 1 "text renders at" "" '<svg width="100" height="40" viewBox="0 0 100 40"><text x="5" y="25" font-size="8.5">too small</text></svg>'
 node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null
 if node "$skill/scripts/check-layout.mjs" "$work/worst.html" > "$work/out" 2>&1; then echo "PASS worst-case page"; pass=$((pass + 1)); else echo "FAIL worst-case page"; cat "$work/out"; fail=$((fail + 1)); fi
 # Fonts differ between machines, and the fallback ones are wider.

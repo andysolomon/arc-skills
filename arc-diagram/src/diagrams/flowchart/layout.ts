@@ -2,12 +2,14 @@ import type { ElkExtendedEdge, ElkLabel, ElkNode } from "elkjs/lib/elk.bundled.j
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import { elk } from "../shared/elk.ts";
+import { renameLegend, type LegendOptions } from "../shared/legend.ts";
 import { estimateTextWidth, hasNonLatinScript, round4, snap4, wrapWords } from "../shared/text.ts";
 import { cardSize, CARD } from "./card.ts";
 import { anyOverlap, planBands, settleEnds, type BandEdge, type BandItem, type BandPlan } from "./bands.ts";
 import { foldRows, type FoldItem } from "./fold.ts";
+import type { ActorRole } from "../../themes.ts";
 import { crossesRect, horizontal, runsAlongside, simplified, vertical } from "./geometry.ts";
-import type { FlowBand, FlowCluster, FlowEdge, FlowHead, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
+import type { FlowBand, FlowChange, FlowCluster, FlowEdge, FlowHead, FlowNode, FlowShape, FlowchartModel } from "./model.ts";
 
 export interface Point {
   readonly x: number;
@@ -77,7 +79,7 @@ export interface RegionDivider {
 }
 
 export interface FlowLegendItem {
-  readonly kind: "shape" | "focal-node" | "store" | "link" | "back" | "dotted" | "thick" | "focal-edge" | "relation";
+  readonly kind: "shape" | "change" | "focal-node" | "store" | "link" | "back" | "dotted" | "thick" | "focal-edge" | "relation";
   /** For a `relation` item, the mark its line ends in and whether the line is dashed. */
   readonly head?: FlowHead | undefined;
   readonly dashed?: boolean | undefined;
@@ -85,12 +87,20 @@ export interface FlowLegendItem {
   readonly shape?: FlowShape | undefined;
   /** For a `shape` item, the kind of banded state it stands for. */
   readonly stage?: FlowNode["stage"];
+  /** For a `shape` item, the role whose treatment marks it, such as an optional node. */
+  readonly role?: ActorRole | undefined;
+  /** For a line item, whether it is drawn in the accent, as every line it stands for is. */
+  readonly accent?: boolean | undefined;
+  /** For a `change` item, what became of the nodes it stands for. */
+  readonly change?: FlowChange | undefined;
   readonly label: string;
   readonly x: number;
   readonly y: number;
 }
 
 export interface FlowLegend {
+  /** Its left edge, and as far from the right of the canvas its right one. */
+  readonly left: number;
   readonly separatorY: number;
   readonly eyebrowY: number;
   readonly items: ReadonlyArray<FlowLegendItem>;
@@ -108,24 +118,22 @@ export interface FlowchartLayout {
   readonly legend?: FlowLegend | undefined;
 }
 
-export interface FlowchartLayoutOptions {
-  readonly showLegend?: boolean | undefined;
-}
+export type FlowchartLayoutOptions = LegendOptions;
 
 // ---------------------------------------------------------------- text metrics
 
 export const NODE_LABEL = { size: 12, advance: 0.62, lineHeight: 16 } as const;
-export const NODE_SUB = { size: 9, advance: 0.62, lineHeight: 13 } as const;
-export const NODE_TAG = { size: 7, advance: 0.65, spacing: 0.08, height: 12, gap: 6 } as const;
+export const NODE_SUB = { size: 10.5, advance: 0.62, lineHeight: 14 } as const;
+export const NODE_TAG = { size: 10.5, advance: 0.62, spacing: 0.06, height: 16, gap: 5 } as const;
 /** Latin edge labels are uppercase mono; others keep their case in a larger sans. */
-export const EDGE_LABEL = { size: 8.5, sizeNonLatin: 10, advance: 0.62, spacing: 0.08, height: 16 } as const;
-export const CLUSTER_TITLE = { size: 8.5, advance: 0.62, spacing: 0.12, height: 16 } as const;
+export const EDGE_LABEL = { size: 9.5, sizeNonLatin: 10, advance: 0.62, spacing: 0.08, height: 16 } as const;
+export const CLUSTER_TITLE = { size: 10.5, advance: 0.62, spacing: 0.1, height: 18 } as const;
 /** A composite state is a state, so its title is a name, not a group's caption. */
 export const COMPOSITE_TITLE = { size: 11, advance: 0.62, spacing: 0, height: 16 } as const;
-export const NOTE_TEXT = { size: 10, advance: 0.6, lineHeight: 14 } as const;
-export const END_LABEL = { size: 9, advance: 0.62, height: 12 } as const;
+export const NOTE_TEXT = { size: 10.5, advance: 0.6, lineHeight: 14 } as const;
+export const END_LABEL = { size: 10.5, advance: 0.62, height: 14 } as const;
 
-const MARGIN = 48;
+export const MARGIN = 48;
 const LEGEND_MIN_ROW = 560;
 
 const widest = (lines: ReadonlyArray<string>, size: number, advance: number): number =>
@@ -212,7 +220,7 @@ const endsRoom = (node: FlowNode, model: FlowchartModel): number => {
   return (most + 1) * endsApart(numbers, flowsAcross(model));
 };
 
-const sizeNode = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<number>): SizedNode => {
+export const sizeNode = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<number>): SizedNode => {
   if (node.label === "") return { node, ...textlessSize(node, model, backward), ...NO_CONTENT };
   if (node.shape === "card") {
     const size = cardSize(node);
@@ -311,6 +319,8 @@ const sizeNode = (node: FlowNode, model: FlowchartModel, backward: ReadonlySet<n
     height = Math.max(height, flowsAcross(model) ? length : forLoops);
     width = Math.max(width, flowsAcross(model) ? forLoops : length);
   }
+  width = Math.max(width, node.atLeast?.width ?? 0);
+  height = Math.max(height, node.atLeast?.height ?? 0);
   return {
     node,
     width: snap4(width),
@@ -414,13 +424,13 @@ export const edgeLabelSize = (lbl: { readonly text: string; readonly uppercase: 
   height: EDGE_LABEL.height,
 });
 
-const clusterTitleText = (title: string, model: FlowchartModel): string =>
+export const clusterTitleText = (title: string, model: FlowchartModel): string =>
   model.kind === "state" || hasNonLatinScript(title) ? title : title.toUpperCase();
 
 /** The type a chart's subgraph titles are set in. */
 export const clusterTitleType = (model: FlowchartModel) => (model.kind === "state" ? COMPOSITE_TITLE : CLUSTER_TITLE);
 
-const clusterTitleWidth = (text: string, model: FlowchartModel): number => {
+export const clusterTitleWidth = (text: string, model: FlowchartModel): number => {
   const { size, advance, spacing } = clusterTitleType(model);
   return snap4(estimateTextWidth(text, size, advance, spacing));
 };
@@ -571,16 +581,16 @@ export const insideShape = (n: PositionedFlowNode, p: Point): boolean => {
 // ---------------------------------------------------------------- layout
 
 /** The title sits this far below a subgraph's top edge... */
-const TITLE_TOP = 8;
+export const TITLE_TOP = 8;
 
 /** ...in a band this tall, which a subgraph's members stay below. */
-const TITLE_BAND = TITLE_TOP + CLUSTER_TITLE.height + 12;
+export const TITLE_BAND = TITLE_TOP + CLUSTER_TITLE.height + 12;
 
 /** The least space between a title and either side of its subgraph or band. */
-const TITLE_INSET = 12;
+export const TITLE_INSET = 12;
 
 /** Space kept between a subgraph's edge and its members. */
-const CLUSTER_PAD = 16;
+export const CLUSTER_PAD = 16;
 
 const ELK_DIRECTION = { TB: "DOWN", BT: "UP", LR: "RIGHT", RL: "LEFT" } as const;
 
@@ -1383,32 +1393,7 @@ const placeLayout = (
     ...(e.endLabel !== undefined ? { endLabel: shiftRect(e.endLabel) } : {}),
   }));
 
-  let width = snap4(maxX + dx + MARGIN);
-  let height = snap4(maxY + dy + MARGIN);
-
-  // ---- legend, wrapped to the canvas width
-  const legendItems = legendItemsFor(model, edges);
-  let legend: FlowLegend | undefined;
-  if (options.showLegend !== false && legendItems.length > 0) {
-    const rowWidth = Math.max(width, LEGEND_MIN_ROW);
-    const separatorY = height - 16;
-    const eyebrowY = separatorY + 16;
-    let x = MARGIN;
-    let y = separatorY + 40;
-    const items: Array<FlowLegendItem> = [];
-    for (const item of legendItems) {
-      const itemWidth = snap4(44 + estimateTextWidth(item.label, 9, 0.62) + 28);
-      if (x > MARGIN && x + itemWidth > rowWidth - MARGIN + 28) {
-        x = MARGIN;
-        y += 28;
-      }
-      items.push({ ...item, x, y });
-      x += itemWidth;
-    }
-    width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 9, 0.62))) + MARGIN));
-    height = snap4(y + 32);
-    legend = { separatorY, eyebrowY, items };
-  }
+  const { width, height, legend } = withLegend(model, edges, snap4(maxX + dx + MARGIN), snap4(maxY + dy + MARGIN), options);
 
   const layout = {
     width,
@@ -2414,9 +2399,11 @@ const drawSelfLoops = (
  */
 const pushOntoOutline = (end: Point, next: Point, n: PositionedFlowNode): Point => {
   const vertical = Math.abs(end.x - next.x) < 1e-6;
+  // Keep the route's own line: a point on the box edge (a rounded corner's tangent) stays put,
+  // rather than being nudged 0.5px inward and turning a straight segment slightly diagonal.
   const inner = vertical
-    ? { x: Math.min(n.x + n.width - 0.5, Math.max(n.x + 0.5, end.x)), y: n.cy }
-    : { x: n.cx, y: Math.min(n.y + n.height - 0.5, Math.max(n.y + 0.5, end.y)) };
+    ? { x: Math.min(n.x + n.width, Math.max(n.x, end.x)), y: n.cy }
+    : { x: n.cx, y: Math.min(n.y + n.height, Math.max(n.y, end.y)) };
   const outer = vertical ? { x: inner.x, y: end.y } : { x: end.x, y: inner.y };
   if (insideShape(n, outer)) return outer;
   let lo = outer;
@@ -2430,7 +2417,7 @@ const pushOntoOutline = (end: Point, next: Point, n: PositionedFlowNode): Point 
 };
 
 /** Puts both ends of a route on the outlines the view draws. */
-const clipToOutlines = (
+export const clipToOutlines = (
   raw: ReadonlyArray<Point>,
   from: PositionedFlowNode,
   to: PositionedFlowNode,
@@ -2494,8 +2481,29 @@ const classLegendItems = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendI
   ];
 };
 
+/** A comparison's legend says what the marks mean; its nodes are told apart by their tags. */
+const comparisonLegendItems = (model: FlowchartModel): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {
+  const parts = [...model.nodes, ...model.edges.filter((e) => e.stroke !== "invisible")];
+  const has = (...changes: ReadonlyArray<FlowChange>): boolean => parts.some((p) => p.change !== undefined && changes.includes(p.change));
+  const strokes = new Set(model.edges.map((e) => e.stroke));
+  const accent = (stroke: FlowEdge["stroke"]): boolean => model.edges.every((e) => e.stroke !== stroke || e.change === "added" || e.change === "changed");
+  const roles = new Set(model.nodes.map((n) => n.role));
+  return [
+    ...(has("added") ? [{ kind: "change" as const, change: "added" as const, label: "Added" }] : []),
+    ...(has("changed") ? [{ kind: "change" as const, change: "changed" as const, label: "Changed" }] : []),
+    ...(has("moved") ? [{ kind: "change" as const, change: "moved" as const, label: "Moved" }] : []),
+    ...(has("removed") ? [{ kind: "change" as const, change: "removed" as const, label: "Removed" }] : []),
+    ...(has("same") ? [{ kind: "change" as const, change: "same" as const, label: "Unchanged" }] : []),
+    ...(roles.has("optional") ? [{ kind: "shape" as const, shape: "rect" as const, role: "optional" as const, label: "Optional" }] : []),
+    ...(roles.has("external") ? [{ kind: "shape" as const, shape: "rect" as const, role: "external" as const, label: "External" }] : []),
+    ...(strokes.has("dotted") ? [{ kind: "dotted" as const, accent: accent("dotted"), label: "Dotted link" }] : []),
+    ...(strokes.has("thick") ? [{ kind: "thick" as const, accent: accent("thick"), label: "Thick link" }] : []),
+  ];
+};
+
 const legendItemsFor = (model: FlowchartModel, edges: ReadonlyArray<PositionedFlowEdge>): ReadonlyArray<Omit<FlowLegendItem, "x" | "y">> => {
   if (model.kind === "class") return classLegendItems(model);
+  if (model.comparison !== undefined) return comparisonLegendItems(model);
   const state = model.kind === "state";
   const visible = model.edges.filter((e) => e.stroke !== "invisible" && e.note === undefined);
   const items: Array<Omit<FlowLegendItem, "x" | "y">> = [];
@@ -2517,4 +2525,36 @@ const legendItemsFor = (model: FlowchartModel, edges: ReadonlyArray<PositionedFl
   if (visible.some((e) => e.stroke === "thick" && !e.focal)) items.push({ kind: "thick", label: "Thick link" });
   if (visible.some((e) => e.focal)) items.push({ kind: "focal-edge", label: "Focal path" });
   return items;
+};
+
+/** The canvas of a drawing that size, with the legend under it, wrapped to its width. */
+export const withLegend = (
+  model: FlowchartModel,
+  edges: ReadonlyArray<PositionedFlowEdge>,
+  drawnWidth: number,
+  drawnHeight: number,
+  options: FlowchartLayoutOptions,
+  margin = MARGIN,
+): { readonly width: number; readonly height: number; readonly legend: FlowLegend | undefined } => {
+  const legendItems = renameLegend(legendItemsFor(model, edges), options);
+  if (options.showLegend === false || legendItems.length === 0) return { width: drawnWidth, height: drawnHeight, legend: undefined };
+  let width = drawnWidth;
+  let height = drawnHeight;
+  const rowWidth = Math.max(width, LEGEND_MIN_ROW);
+  const separatorY = drawnHeight - 16;
+  let x = margin;
+  let y = separatorY + 42;
+  const items: Array<FlowLegendItem> = [];
+  for (const item of legendItems) {
+    const itemWidth = snap4(44 + estimateTextWidth(item.label, 10.5, 0.62) + 28);
+    if (x > margin && x + itemWidth > rowWidth - margin + 28) {
+      x = margin;
+      y += 32;
+    }
+    items.push({ ...item, x, y });
+    x += itemWidth;
+  }
+  width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + 44 + estimateTextWidth(i.label, 10.5, 0.62))) + margin));
+  height = snap4(y + 34);
+  return { width, height, legend: { left: margin, separatorY, eyebrowY: separatorY + 18, items } };
 };

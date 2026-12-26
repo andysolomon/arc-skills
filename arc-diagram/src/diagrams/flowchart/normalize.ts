@@ -4,6 +4,7 @@ import type { ArcAnnotations, FocalEdgeAnnotation } from "../../parser/annotatio
 import type { ActorRole } from "../../themes.ts";
 import { safeLink } from "../shared/link.ts";
 import { decodeEntities } from "../shared/text.ts";
+import { compareSides } from "./compare.ts";
 import {
   MAX_CURATED_NODES,
   MAX_FOCAL,
@@ -268,7 +269,10 @@ export const normalizeFlowchartModel = (
       const parsed = splitLabel(v.text ?? v.id, v.id, shape);
       const hint = annotations.nodes[v.id];
       const role = hint?.role ?? defaultRole(shape);
-      const tag = hint?.tag ?? defaultTag(shape);
+      const rawTag = hint?.tag ?? defaultTag(shape);
+      // A tag that only repeats the node's own name adds noise, so leave it off.
+      const named = parsed.label.replace(/\s+/g, " ").trim().toLowerCase();
+      const tag = rawTag !== undefined && rawTag.replace(/\s+/g, " ").trim().toLowerCase() === named ? undefined : rawTag;
       const sublabel = hint?.sublabel ?? parsed.sublabel;
       const cluster = parentOf.get(v.id);
       const url = links.get(v.id);
@@ -359,15 +363,6 @@ export const normalizeFlowchartModel = (
         ? raw.accDescr.trim()
         : `Flowchart of ${finalNodes.length} node${finalNodes.length === 1 ? "" : "s"} and ${visibleEdges} edge${visibleEdges === 1 ? "" : "s"}${clusters.length > 0 ? ` in ${clusters.length} group${clusters.length === 1 ? "" : "s"}` : ""}.`;
 
-    return {
-      kind: "flowchart",
-      title,
-      eyebrow,
-      description,
-      direction,
-      nodes: finalNodes,
-      edges,
-      clusters,
-      warnings,
-    };
+    const model: FlowchartModel = { kind: "flowchart", title, eyebrow, description, direction, nodes: finalNodes, edges, clusters, warnings };
+    return compareSides(model, annotations, warnings);
   });

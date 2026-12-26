@@ -137,22 +137,23 @@ describe("normalizeErModel", () => {
     assert.deepEqual(m.entities.map((e) => [e.id, e.join, e.tag]), [["POST", false, undefined], ["POST_TAG", true, "JOIN"]]);
   });
 
-  it("applies @arc hints, two focal accents at most, and names the ones it can't place", async () => {
+  it("applies @arc hints, four focal accents at most, and names the ones it can't place", async () => {
     const m = await normalize(`
       %% @arc title: Tables
       %% @arc node A role=store tag=core sub="read only"
-      %% @arc focal-node: B, C, LINE-ITEM, NOPE
+      %% @arc focal-node: B, C, LINE-ITEM, A, D, NOPE
       %% @arc focal-edge: LINE-ITEM->A
       A ||--o{ LINE-ITEM : x
       A ||--o{ B : y
-      B ||--o{ C : z`);
+      B ||--o{ C : z
+      C ||--o{ D : w`);
     assert.equal(m.title, "Tables");
-    assert.deepEqual(m.entities.map((e) => [e.id, e.role]), [["A", "store"], ["LINE-ITEM", "backend"], ["B", "focal"], ["C", "focal"]]);
+    assert.deepEqual(m.entities.map((e) => [e.id, e.role]), [["A", "focal"], ["LINE-ITEM", "focal"], ["B", "focal"], ["C", "focal"], ["D", "backend"]]);
     assert.deepEqual([m.entities[0]!.tag, m.entities[0]!.sublabel], ["CORE", "read only"]);
-    assert.deepEqual(m.relationships.map((r) => r.focal), [true, false, false]);
+    assert.deepEqual(m.relationships.map((r) => r.focal), [true, false, false, false]);
     assert.deepEqual(m.warnings, [
       "no entity is named NOPE; ignored its @arc hint",
-      "only 2 focal entities are drawn; ignored LINE-ITEM",
+      "only 4 focal entities are drawn; ignored D",
     ]);
   });
 

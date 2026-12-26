@@ -161,6 +161,7 @@ const cases: ReadonlyArray<{
   { name: "classes-curated-ink-auto", source: CLASSES, options: { theme: "ink", mode: "auto" } },
   { name: "launch-roadmap-arc-dark", source: example("launch-roadmap"), options: { theme: "arc", mode: "dark" } },
   { name: "launch-roadmap-cobalt-auto", source: example("launch-roadmap"), options: { theme: "cobalt", mode: "auto", dots: true } },
+  { name: "product-search-arc-auto", source: example("product-search"), options: { theme: "arc", mode: "auto" } },
   { name: "gantt-compact-chalk-light", source: GANTT_COMPACT, options: { theme: "chalk", mode: "light" } },
 ];
 
@@ -209,6 +210,7 @@ const textCases: ReadonlyArray<{ readonly name: string; readonly source: string;
   { name: "classes-curated-ascii", source: CLASSES, charset: "ascii" },
   { name: "launch-roadmap", source: example("launch-roadmap") },
   { name: "launch-roadmap-ascii", source: example("launch-roadmap"), charset: "ascii" },
+  { name: "product-search", source: example("product-search") },
   { name: "gantt-compact", source: GANTT_COMPACT },
 ];
 

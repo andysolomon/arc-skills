@@ -10,9 +10,6 @@ trap 'rm -rf "$work"' EXIT
 
 pass=0 fail=0
 
-# Keep the base cases independent of whether diagram-design is installed.
-export DIAGRAM_DESIGN_DIR=none
-
 page() { # page <name> <head-extra> <body>
   cat > "$work/$1.html" <<EOF
 <!doctype html><html><head><meta charset="utf-8">
@@ -171,25 +168,6 @@ page date-relative '' '<p>It broke 3 days ago.</p>'
 expect 0 date-relative 'WARN relative date'
 cp "$skill/template.html" "$work/untouched.html"
 expect 0 untouched 'placeholder title'
-
-# diagram-design's self_check runs when the skill is found, and its failure fails the lint.
-stub="$work/dd-stub"; mkdir -p "$stub/scripts"
-printf 'import sys\nprint("FAIL x")\nprint("  - stub finding")\nsys.exit(1)\n' > "$stub/scripts/self_check.py"
-DIAGRAM_DESIGN_DIR="$stub" expect 1 clean 'stub finding'
-printf 'import sys\nprint("OK")\n' > "$stub/scripts/self_check.py"
-DIAGRAM_DESIGN_DIR="$stub" expect 0 clean PASS
-printf 'import sys\nprint("FAIL x")\nprint("  - remote reference on <a>: https://example.com")\nsys.exit(1)\n' > "$stub/scripts/self_check.py"
-DIAGRAM_DESIGN_DIR="$stub" expect 0 clean PASS
-page no-svg '' '<p>No diagram here</p>'
-printf 'import sys\nprint("  - stub finding")\nsys.exit(1)\n' > "$stub/scripts/self_check.py"
-DIAGRAM_DESIGN_DIR="$stub" expect 0 no-svg PASS
-# A scripted page with a diagram: self_check allows no script but its own, so it reads the page with the script cut out.
-printf 'import sys\nif "<script" in open(sys.argv[-1], encoding="utf-8").read():\n    print("  - script finding")\n    sys.exit(1)\nprint("OK")\n' > "$stub/scripts/self_check.py"
-page sc-svg '' "$BTN$SVG_OK<script>const b=document.getElementById('b');b.hidden=false;b.addEventListener('click',()=>{b.textContent='Done'})</script>"
-DIAGRAM_DESIGN_DIR="$stub" LINT_FLAGS=--scripted expect 0 sc-svg '(0 warning(s)'
-# A captured still's icons are all aria-hidden: self_check (which wants an accessible SVG) is skipped.
-page still-icons '' '<figure class="stage"><div class="stage-frame" role="img" aria-label="A still"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M0 0h24"/></svg></div></figure>'
-DIAGRAM_DESIGN_DIR="$stub" expect 0 still-icons PASS
 
 # The worst-case page (template + kit with worst data) builds and passes the lint.
 if node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null && bash "$lint" "$work/worst.html" >/dev/null 2>&1; then

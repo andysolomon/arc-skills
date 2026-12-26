@@ -138,7 +138,7 @@ const renderLabel = <M>(h: Html.H<M>, p: PositionedRelationship, theme: Resolved
       .attrs({
         class: `arc-edge-text-${tone}`,
         x: String(label.x + label.width / 2),
-        y: String(label.y + 11),
+        y: String(label.y + 12),
         fill: relationshipColor(p.relationship, theme),
         "font-size": String(label.uppercase ? EDGE_LABEL.size : EDGE_LABEL.sizeNonLatin),
         "font-family": label.uppercase ? theme.fonts.mono : theme.fonts.sans,
@@ -270,7 +270,7 @@ const renderEntity = <M>(h: Html.H<M>, p: PositionedEntity, theme: ResolvedTheme
 
 const renderLegendItem = <M>(h: Html.H<M>, item: ErLegendItem, theme: ResolvedTheme) => {
   const label = h.svgText
-    .attrs({ class: "arc-legend-label", x: String(item.x + 44), y: String(item.y + 3), fill: theme.tokens.muted, "font-size": "9", "font-family": theme.fonts.sans })
+    .attrs({ class: "arc-legend-label", x: String(item.x + 44), y: String(item.y + 3.5), fill: theme.tokens.muted, "font-size": "10.5", "font-family": theme.fonts.sans })
     .children(item.label);
   const line = (tone: Tone, dash?: string) =>
     h.line.attrs({
@@ -360,7 +360,7 @@ export const renderErSvgView = <M>(h: Html.H<M>, props: ErSvgProps) => {
                   x: "48",
                   y: String(layout.legend.eyebrowY),
                   fill: t.muted,
-                  "font-size": "8",
+                  "font-size": "10.5",
                   "font-family": theme.fonts.mono,
                   "letter-spacing": "0.18em",
                 })

@@ -43,7 +43,7 @@
     {
       "model": "growing canvas height for wrapped legend rows",
       "code": "arc-diagram/src/diagrams/gantt/layout.ts",
-      "anchor": "    height = snap4(y + 32);"
+      "anchor": "    height = snap4(y + 34);"
     }
   ],
   "covers": [
@@ -75,7 +75,7 @@
     {
       "name": "the canvas does not grow for wrapped legend rows",
       "in": "arc-diagram/src/diagrams/gantt/layout.ts",
-      "find": "    height = snap4(y + 32);",
+      "find": "    height = snap4(y + 34);",
       "replace": "    height = snap4(bodyBottom + 16);",
       "fails": "run"
     },

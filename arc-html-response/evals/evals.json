@@ -410,7 +410,7 @@
       "metadata": {
         "tags": [
           "figures",
-          "diagram-design",
+          "waterfall",
           "golden-path"
         ],
         "difficulty": "medium",
@@ -445,7 +445,7 @@
       "metadata": {
         "tags": [
           "figures",
-          "diagram-design"
+          "arc-diagram"
         ],
         "difficulty": "medium",
         "intent": "figure-fits-claim"
@@ -486,7 +486,7 @@
       "metadata": {
         "tags": [
           "figures",
-          "diagram-design"
+          "arc-diagram"
         ],
         "difficulty": "medium",
         "intent": "figure-fits-claim"

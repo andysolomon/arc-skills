@@ -1,0 +1,22 @@
+{
+  "name": "arc-html-response-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Figure and component tools for the HTML response skill, built with Effect TS and Effect UI.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bash tests/test-figure.sh"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.1",
+    "effect": "^4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^5.9.3"
+  }
+}

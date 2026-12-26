@@ -10,10 +10,6 @@
 # --scripted checks a page on level 1's scripted rung instead: one plain inline
 # <script> is allowed, with no network, no storage, no eval and no animation
 # API, so the page still keeps nothing and sends nothing.
-#
-# When the diagram-design skill is installed and the page has an <svg>, its
-# self_check.py --offline also runs (accessible-SVG contract, content inside
-# the viewBox). Point DIAGRAM_DESIGN_DIR at the skill, or set it to "none" to skip.
 
 set -u
 
@@ -76,20 +72,8 @@ svg_unnamed() {
   ' "$1" | head -5 | paste -sd, -
 }
 
-# Directory of an installed diagram-design skill, or nothing.
-diagram_design_dir() {
-  local d
-  if [ -n "${DIAGRAM_DESIGN_DIR:-}" ]; then
-    [ -f "$DIAGRAM_DESIGN_DIR/scripts/self_check.py" ] && echo "$DIAGRAM_DESIGN_DIR"
-    return
-  fi
-  for d in "$HOME/.claude/skills/diagram-design" "$HOME/.codex/skills/diagram-design" "$HOME/.agents/skills/diagram-design"; do
-    [ -f "$d/scripts/self_check.py" ] && { echo "$d"; return; }
-  done
-}
-
 lint_file() {
-  local file=$1 fails=0 warns=0 bytes at dd out target tmp
+  local file=$1 fails=0 warns=0 bytes at
 
   echo "$file"
   if [ ! -f "$file" ]; then
@@ -178,31 +162,6 @@ lint_file() {
   at=$(grep -Eno '<[a-z]+[^>]*class="(bars|[^"]* bars)( [^"]*)?"[^>]*>' "$file" | grep -Ev 'role="img"[^>]*aria-label|aria-label[^>]*role="img"' | cut -d: -f1 | head -5 | paste -sd, -)
   [ -n "$at" ] && fail "bar chart at line $at needs role=\"img\" and an aria-label that says what it shows"
   at=$(svg_unnamed "$file");                                           [ -n "$at" ] && fail "<svg> at line $at needs a <title> and a <desc> (or aria-hidden=\"true\" if decorative)"
-  # Only pages with an accessible SVG (a diagram or chart) go to self_check: a captured
-  # still's icons are all aria-hidden, and self_check rejects a page with no accessible SVG.
-  if grep -Eoi '<svg[^>]*>' "$file" | grep -qviE "aria-hidden=${Q}true" && command -v python3 >/dev/null 2>&1; then
-    dd=$(diagram_design_dir)
-    if [ -n "$dd" ]; then
-      # self_check allows no script but its own motion controller, so it reads a
-      # scripted page with the script cut out. The checks above cover the script.
-      target=$file; tmp=
-      if [ "$SCRIPTED" -eq 1 ]; then
-        tmp=$(mktemp -d); target="$tmp/page.html"
-        python3 -c 'import re, sys; sys.stdout.write(re.sub(r"(?is)<script\b.*?</script\s*>", "", open(sys.argv[1], encoding="utf-8").read()))' "$file" > "$target"
-      fi
-      # Its single-file rule rejects every remote URL. A page may link out and
-      # load https images (Postplan allows both), so those findings are dropped.
-      out=$(python3 "$dd/scripts/self_check.py" --offline "$target" 2>&1 |
-        grep -E '^[[:space:]]*-' | grep -Ev 'remote reference on <(a|img)>: https://' |
-        # a theme's own font links (allowed above) are not self_check findings either
-        { if [ -n "$allowed" ]; then grep -Ev 'remote reference on <link>: https://fonts\.(googleapis|gstatic)\.com|file loads Google Fonts'; else cat; fi; })
-      [ -n "$tmp" ] && rm -rf "$tmp"
-      if [ -n "$out" ]; then
-        fail "diagram-design self_check:"
-        printf '%s\n' "$out" | head -8 | sed 's/^[[:space:]]*/       /'
-      fi
-    fi
-  fi
 
   # Motion taste (warnings): list exact properties, and never ease-in on UI
   # (it starts slow, delaying the moment the reader is watching).

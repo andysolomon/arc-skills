@@ -147,28 +147,30 @@ describe("flowchart normalizer", () => {
     assert.equal(node(model, "C").cluster, "outer");
   });
 
-  it("applies node hints and caps focal nodes and edges at two", async () => {
+  it("applies node hints and caps focal nodes and edges at four", async () => {
     const model = await normalize(`flowchart TD
       %% @arc node A role=input tag=app sub="Web client"
       %% @arc node B role=focal
-      %% @arc focal-node: C, D
-      %% @arc focal-edge: A->B, B-->C, C->D
+      %% @arc focal-node: C, D, E, F
+      %% @arc focal-edge: A->B, B-->C, C->D, D-->E, E-->F
       A --> B --> C --> D
       E[(Orders)]
-      D --> E`);
+      D --> E
+      F[Finish]
+      E --> F`);
     assert.equal(node(model, "A").role, "input");
     assert.equal(node(model, "A").tag, "APP");
     assert.equal(node(model, "A").sublabel, "Web client");
     assert.deepEqual(
       model.nodes.filter((n) => n.role === "focal").map((n) => n.id),
-      ["B", "C"],
+      ["B", "C", "D", "E"],
     );
-    assert.equal(node(model, "D").role, "backend");
-    assert.equal(node(model, "E").role, "store");
+    assert.equal(node(model, "F").role, "backend");
+    assert.equal(node(model, "E").role, "focal");
     assert.equal(node(model, "E").tag, "DB");
     assert.deepEqual(
       model.edges.filter((e) => e.focal).map((e) => `${e.from}->${e.to}`),
-      ["A->B", "B->C"],
+      ["A->B", "B->C", "C->D", "D->E"],
     );
     assert.equal(model.warnings.length, 2);
   });

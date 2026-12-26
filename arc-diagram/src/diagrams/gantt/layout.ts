@@ -1,4 +1,5 @@
 import type { Point, Rect } from "../flowchart/layout.ts";
+import { renameLegend, type LegendNames } from "../shared/legend.ts";
 import { boldTextWidth, estimateTextWidth, hasNonLatinScript, snap4, wrapWords } from "../shared/text.ts";
 import type {
   GanttDependency,
@@ -21,14 +22,14 @@ export const AXIS_HEADER_H = 26;
 export const MARKER_PILL_H = 20;
 export const MARKER_PILL_GAP = 6;
 
-export const SECTION_TITLE_STYLE = { size: 9.5, spacing: 0.14 } as const;
+export const SECTION_TITLE_STYLE = { size: 10.5, spacing: 0.14 } as const;
 export const TASK_LABEL_STYLE = { size: 12, lineHeight: 16, maxChars: 34 } as const;
-export const TASK_SUB_STYLE = { size: 9.5, lineHeight: 13 } as const;
-export const TASK_TAG_STYLE = { size: 8.5, height: 16, padX: 6 } as const;
-export const BAR_META_STYLE = { size: 9.5 } as const;
-export const TICK_STYLE = { size: 10 } as const;
-export const GROUP_STYLE = { size: 9, spacing: 0.14 } as const;
-export const MARKER_STYLE = { size: 9.5, padX: 8 } as const;
+export const TASK_SUB_STYLE = { size: 10.5, lineHeight: 14 } as const;
+export const TASK_TAG_STYLE = { size: 10.5, height: 18, padX: 6 } as const;
+export const BAR_META_STYLE = { size: 10.5 } as const;
+export const TICK_STYLE = { size: 10.5 } as const;
+export const GROUP_STYLE = { size: 10.5, spacing: 0.14 } as const;
+export const MARKER_STYLE = { size: 10.5, padX: 8 } as const;
 
 export interface PositionedGanttSection {
   readonly section: GanttSection;
@@ -160,6 +161,8 @@ export const barKindOf = (task: GanttTask): GanttBarKind =>
 
 export interface GanttLayoutOptions {
   readonly showLegend?: boolean | undefined;
+  readonly legendNames?: LegendNames | undefined;
+  readonly warnings?: Array<string> | undefined;
 }
 
 const sectionHeading = (title: string): string =>
@@ -640,8 +643,11 @@ export const layoutGanttDiagram = (
   if (dependencies.length > 0) candidateLegend.push(["dependency", "Dependency"]);
   if (excluded.length > 0) candidateLegend.push(["excluded", "Excluded days"]);
 
+  // With one kind there is nothing to tell apart, and no legend.
+  const legendItems = candidateLegend.length > 1 ? renameLegend(candidateLegend.map(([kind, label]) => ({ kind, label })), options) : [];
+
   let legend: GanttLegend | undefined;
-  if (options.showLegend !== false && candidateLegend.length > 1) {
+  if (options.showLegend !== false && legendItems.length > 0) {
     const separatorY = snap4(bodyBottom + 24);
     const eyebrowY = separatorY + 18;
     const minRowWidth = MARGIN * 2 + 320;
@@ -650,11 +656,11 @@ export const layoutGanttDiagram = (
     let x = MARGIN;
     let y = separatorY + 42;
     const items: Array<GanttLegendItem> = [];
-    for (const [kind, label] of candidateLegend) {
-      const itemWidth = snap4(36 + boldTextWidth(label, 9) + 16);
+    for (const { kind, label } of legendItems) {
+      const itemWidth = snap4(36 + boldTextWidth(label, 10.5) + 16);
       if (x > MARGIN && x + itemWidth - 16 > maxLineRight) {
         x = MARGIN;
-        y += 28;
+        y += 32;
       }
       if (x + itemWidth - 16 > width - MARGIN) {
         width = snap4(x + itemWidth - 16 + MARGIN);
@@ -662,7 +668,7 @@ export const layoutGanttDiagram = (
       items.push({ kind, label, x, y, width: itemWidth });
       x += itemWidth;
     }
-    height = snap4(y + 32);
+    height = snap4(y + 34);
     legend = { separatorY, eyebrowY, items };
   }
 

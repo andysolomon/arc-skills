@@ -23,6 +23,14 @@ export interface ArcAnnotations {
   readonly mode?: ModeOption | undefined;
   readonly dots?: boolean | undefined;
   readonly legend?: boolean | undefined;
+  /** `%% @arc legend "Dotted link"="Async"`: the source's own names for legend items. */
+  readonly legendNames: Readonly<Record<string, string>>;
+  /** Flowchart `%% @arc compare: before->after`: the two subgraphs to set side by side. */
+  readonly compare?: FocalEdgeAnnotation | undefined;
+  /** Flowchart `%% @arc match: S3=R2`: nodes that stand for each other in a comparison. */
+  readonly matches: ReadonlyArray<FocalEdgeAnnotation>;
+  /** The `legend`, `compare` and `match` comments that aren't written that way, to warn about. */
+  readonly unread: ReadonlyArray<string>;
   /** Gantt `%% @arc today: YYYY-MM-DD` deterministic today marker date. */
   readonly today?: string | undefined;
   readonly actors: Readonly<Record<string, ActorAnnotation>>;
@@ -94,6 +102,14 @@ const parseEdgeList = (raw: string): ReadonlyArray<FocalEdgeAnnotation> =>
       m !== null && m[1] !== undefined && m[2] !== undefined ? [{ from: m[1], to: m[2] }] : [],
     );
 
+/** `A=B, C = D` → pairs. */
+const parseMatches = (raw: string): ReadonlyArray<FocalEdgeAnnotation> | undefined => {
+  const pairs = raw.split(",").map((part) => /^\s*([^\s=]+)\s*=\s*([^\s=]+)\s*$/.exec(part));
+  return pairs.every((m) => m !== null) ? pairs.map((m) => ({ from: m[1]!, to: m[2]! })) : undefined;
+};
+
+const LEGEND_NAMES = /"([^"]+)"\s*=\s*"([^"]*)"/g;
+
 const parseHint = (
   id: string,
   rest: string,
@@ -144,6 +160,10 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
   const focalEdges: Array<FocalEdgeAnnotation> = [];
   const bands: Array<BandAnnotation> = [];
   const unreadBands: Array<string> = [];
+  const legendNames: Record<string, string> = {};
+  let compare: FocalEdgeAnnotation | undefined;
+  const matches: Array<FocalEdgeAnnotation> = [];
+  const unread: Array<string> = [];
 
   for (const rawLine of source.split(/\r?\n/)) {
     const match = /^\s*%%\s*@arc\s+(.+)$/i.exec(rawLine);
@@ -157,6 +177,13 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
       const states = [...new Set(parseIdList(list ?? ""))];
       if (title === "" || states.length === 0) unreadBands.push(body);
       else bands.push({ side: side!.toLowerCase() === "above" ? "above" : "below", title, states });
+      continue;
+    }
+
+    const legendBody = /^legend\s+(.+)$/i.exec(body)?.[1];
+    if (legendBody !== undefined && !legendBody.startsWith(":")) {
+      if (legendBody.replace(LEGEND_NAMES, "").replace(/[\s,]+/g, "") !== "") unread.push(body);
+      else for (const [, from, to] of legendBody.matchAll(LEGEND_NAMES)) legendNames[from!] = to!;
       continue;
     }
 
@@ -189,6 +216,18 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
         case "legend":
           legend = parseBoolean(value);
           break;
+        case "compare": {
+          const [sides, ...more] = parseEdgeList(value);
+          if (sides === undefined || more.length > 0) unread.push(body);
+          else compare = sides;
+          break;
+        }
+        case "match": {
+          const pairs = parseMatches(value);
+          if (pairs === undefined) unread.push(body);
+          else matches.push(...pairs);
+          break;
+        }
         case "today":
           today = value;
           break;
@@ -273,6 +312,10 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
     mode,
     dots,
     legend,
+    legendNames,
+    compare,
+    matches,
+    unread,
     today,
     actors,
     boxes,
