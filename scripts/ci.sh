@@ -47,6 +47,7 @@ CHECKS=(
   "plan progress scripts|bash arc-planning-work/tests/test-progress.sh"
   "arc-3d entry guard|bash arc-3d/tests/test-entry-guard.sh"
   "diagram film storyboard, timing and camera|node --test arc-diagram-content/tests/film.test.mjs"
+  "eval runner and tally|node --test arc-eval/tests/eval.test.mjs"
 )
 TEMPLATES=(
   "arc-web-production template|bash arc-web-production/tests/test-template.sh"

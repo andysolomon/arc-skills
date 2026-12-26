@@ -1,0 +1,5 @@
+{"type":"thread.started","thread_id":"00000000-0000-0000-0000-000000000001"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"command_execution","command":"/usr/bin/bash -lc 'cat a.txt'","aggregated_output":"hello-42\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"hello-42","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":29428,"cached_input_tokens":24280,"cache_write_input_tokens":0,"output_tokens":42,"reasoning_output_tokens":0}}

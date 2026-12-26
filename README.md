@@ -36,6 +36,6 @@ A merge to `main` changes every machine: [sync-machines.yml](.github/workflows/s
 
 Source: [docs/delivery-skills-flow.mmd](docs/delivery-skills-flow.mmd)
 
-Not in the picture: the design levels start at `arc-design`, Salesforce integrations at `arc-sf-integration-architecture`, and choosing checks at `arc-verification`. `andrew-mode` sets how work is done, and applies only when called by name.
+Not in the picture: the design levels start at `arc-design`, Salesforce integrations at `arc-sf-integration-architecture`, choosing checks at `arc-verification`, and choosing between two ways of working at `arc-eval`. `andrew-mode` sets how work is done, and applies only when called by name.
 
 Models: plan and judge with the strongest (Fable, Sol); review a pull request with a strong model that didn't write it (Neon in Cursor, Sol, Opus, Fable); give bounded mechanical work to the cheapest that does it reliably.
