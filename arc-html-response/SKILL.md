@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 **Words only, just for the user?** Write Markdown, not HTML: `# ` and the title first, no secrets or absolute local paths. `miniplan publish <file>.md` makes the page and prints its address, which opens on the user's own devices only. Edit and run it again to update. Then reply as below; the rest doesn't apply. For other people, Postplan, inline or a figure, or if `miniplan` is missing or fails, make an HTML page.
 
+**An HTML page from a long thread?** Hand it to one Sonnet subagent and wait for it. It can't see the thread, so its brief carries this file's path, every fact and correction, what to leave out, and that it writes the page itself. Check its page against the brief, labels and units too. If the page will wait over an hour, save the brief to a file and write it from a new thread.
+
 Start from [template.html](template.html). Figures and blocks are in [components.html](components.html): search it for `component: <name>`. `node <skill-dir>/scripts/chart.mjs --help` draws charts from real numbers. A page is done when both of these pass:
 
 ```sh
