@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
 import type { ActorRole } from "../../themes.ts";
+import { safeLink } from "../shared/link.ts";
 import { decodeEntities } from "../shared/text.ts";
 import {
   MAX_CURATED_TASKS,
@@ -154,8 +155,9 @@ export const normalizeGanttModel = (
     // Click links by task id.
     const hrefById = new Map<string, string>();
     for (const click of raw.clicks ?? []) {
-      if (click.href !== undefined) {
-        for (const id of click.ids ?? []) hrefById.set(id, click.href);
+      const href = click.href !== undefined ? safeLink(click.href, warnings) : undefined;
+      if (href !== undefined) {
+        for (const id of click.ids ?? []) hrefById.set(id, href);
       }
     }
 
@@ -311,7 +313,8 @@ export const normalizeGanttModel = (
 
     // Avoid zero-span domain (e.g. a single milestone or zero-duration task).
     if (maxMs <= minMs) {
-      const pad = 86_400_000; // 1 day
+      const timeOnly = !/[YDMxX]/.test(dateFormat);
+      const pad = timeOnly ? 3_600_000 : 86_400_000;
       minMs -= pad;
       maxMs += pad;
     }

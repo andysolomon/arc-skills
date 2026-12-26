@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { CuratedRenderUnsupportedError } from "../../errors.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
+import { safeLink } from "../shared/link.ts";
 import {
   MAX_CURATED_NODES,
   type FlowBand,
@@ -251,6 +252,7 @@ export const normalizeStateModel = (
       const hint = annotations.nodes[s.id];
       const sublabel = hint?.sublabel ?? (lines.length > 1 ? lines.slice(1).join("\n") : undefined);
       const link = links.get(s.id);
+      const url = link !== undefined ? safeLink(link.url, warnings) : undefined;
       nodes.push({
         id: s.id,
         label: lines[0] ?? s.id,
@@ -259,7 +261,7 @@ export const normalizeStateModel = (
         role: hint?.role ?? "backend",
         ...(hint?.tag !== undefined ? { tag: hint.tag.toUpperCase() } : {}),
         ...place,
-        ...(link !== undefined ? { link: link.url } : {}),
+        ...(url !== undefined ? { link: url } : {}),
         ...(given(link?.tooltip) !== undefined ? { tooltip: link!.tooltip } : {}),
       });
     }

@@ -64,6 +64,7 @@ interface GenTask {
   readonly milestone: boolean;
   readonly offsetDays: number;
   readonly durationDays: number;
+  readonly endKind: "duration" | "date" | "until";
   readonly afterPrev: boolean;
   readonly afterExtra: number | null;
   readonly tag: string | null;
@@ -74,6 +75,8 @@ interface GenGantt {
   readonly compact: boolean;
   readonly axisFormat: string;
   readonly excludeWeekends: boolean;
+  readonly weekendFriday: boolean;
+  readonly inclusiveEndDates: boolean;
   readonly showLegend: boolean;
   readonly todayOffset: number | null;
   readonly sections: ReadonlyArray<string>;
@@ -86,6 +89,8 @@ const genGantt: fc.Arbitrary<GenGantt> = fc
     compact: fc.boolean(),
     axisFormat: fc.constantFrom("%b %d", "%Y-%m-%d", "%A %d %B %Y"),
     excludeWeekends: fc.boolean(),
+    weekendFriday: fc.boolean(),
+    inclusiveEndDates: fc.boolean(),
     showLegend: fc.boolean(),
     todayOffset: fc.option(fc.integer({ min: 0, max: 35 })),
     sections: fc.array(labelText, { minLength: 0, maxLength: 4 }),
@@ -99,7 +104,7 @@ const genGantt: fc.Arbitrary<GenGantt> = fc
       { minLength: 0, maxLength: 3 },
     ),
   })
-  .chain(({ compact, axisFormat, excludeWeekends, showLegend, todayOffset, sections, taskCount, verts }) =>
+  .chain(({ compact, axisFormat, excludeWeekends, weekendFriday, inclusiveEndDates, showLegend, todayOffset, sections, taskCount, verts }) =>
     fc
       .array(
         fc.record({
@@ -110,6 +115,7 @@ const genGantt: fc.Arbitrary<GenGantt> = fc
           milestone: fc.boolean(),
           offsetDays: fc.integer({ min: 0, max: 25 }),
           durationDays: fc.integer({ min: 1, max: 14 }),
+          endKind: fc.constantFrom("duration" as const, "duration" as const, "duration" as const, "date" as const, "until" as const),
           afterPrev: fc.boolean(),
           afterExtra: fc.option(fc.nat(15)),
           tag: fc.option(fc.constantFrom("API", "WEB", "OPS", "SEC")),
@@ -117,7 +123,7 @@ const genGantt: fc.Arbitrary<GenGantt> = fc
         }),
         { minLength: taskCount, maxLength: taskCount },
       )
-      .map((tasks) => ({ compact, axisFormat, excludeWeekends, showLegend, todayOffset, sections, tasks, verts })),
+      .map((tasks) => ({ compact, axisFormat, excludeWeekends, weekendFriday, inclusiveEndDates, showLegend, todayOffset, sections, tasks, verts })),
   );
 
 const isoDay = (offsetDays: number): string => {
@@ -136,7 +142,9 @@ const toMermaid = (g: GenGantt): string => {
   lines.push("gantt");
   lines.push("  dateFormat YYYY-MM-DD");
   lines.push(`  axisFormat ${g.axisFormat}`);
+  if (g.weekendFriday) lines.push("  weekend friday");
   if (g.excludeWeekends) lines.push("  excludes weekends");
+  if (g.inclusiveEndDates) lines.push("  inclusiveEndDates");
   if (g.todayOffset !== null) lines.push(`  %% @arc today: ${isoDay(g.todayOffset)}`);
   g.tasks.forEach((t, i) => {
     const parts: Array<string> = [];
@@ -176,7 +184,13 @@ const toMermaid = (g: GenGantt): string => {
       } else {
         startSpec = isoDay(task.offsetDays);
       }
-      const dur = task.milestone ? `${task.durationDays % 4}d` : `${task.durationDays}d`;
+      const dur = task.milestone
+        ? `${task.durationDays % 4}d`
+        : task.endKind === "date" && !task.afterPrev
+          ? isoDay(task.offsetDays + task.durationDays)
+          : task.endKind === "until" && !task.afterPrev && declared.length > 0
+            ? `until t${declared.at(-1)!}`
+            : `${task.durationDays}d`;
       // Prefix task label with "Step" so random words never collide with Mermaid directives like `click`/`section`/`title`.
       lines.push(`  Step ${task.label} :${prefix}t${idx}, ${startSpec}, ${dur}`);
       declared.push(idx);
@@ -428,14 +442,28 @@ describe("gantt chart layout properties (fast-check)", () => {
       const d = new Date(ms);
       return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
     };
+    const compared = { until: 0, other: 0 };
     await fc.assert(
       fc.asyncProperty(genGantt, async (g) => {
         const source = toMermaid(g);
         const prepared = await Effect.runPromise(prepareMermaid(source));
         const { model } = await build(source);
         const theirs = new Map(schedule(prepared.model as Parameters<typeof schedule>[0], { now: 0 }).tasks.map((t) => [t.task.id, t]));
+        // Two documented differences: an `until` end is never pushed past excluded days, and a task that
+        // ends before it starts has no length. Those tasks are skipped, and so are the ones that follow them.
+        const differs = new Set<string>();
+        for (let grown = -1; grown < differs.size; ) {
+          grown = differs.size;
+          for (const { task, start, end } of theirs.values()) {
+            const until = /^until\s/i.test(task.end.trim());
+            const refs = `${task.start ?? `after ${task.prevId}`} ${until ? task.end : ""}`.split(/\s+/);
+            if ((until && g.excludeWeekends) || end! < start! || refs.some((id) => differs.has(id))) differs.add(task.id);
+          }
+        }
         for (const t of model.tasks) {
           const m = theirs.get(t.rawId)!;
+          if (differs.has(t.rawId)) continue;
+          compared[/^until\s/i.test(m.task.end.trim()) ? "until" : "other"] += 1;
           const [start, end, drawn] = [clock(m.start!), clock(m.end!), clock(m.renderEnd ?? m.end!)];
           const want = t.milestone ? [(start + end) / 2, (start + end) / 2, (start + end) / 2] : [start, end, drawn];
           assert.deepEqual([t.startMs, t.endMs, t.barEndMs], want, `${t.id}\n${source}`);
@@ -443,6 +471,7 @@ describe("gantt chart layout properties (fast-check)", () => {
       }),
       { ...params, numRuns: Math.ceil(RUNS / 4) },
     );
+    assert.ok(compared.until > 0 && compared.other > compared.until, JSON.stringify(compared));
   });
 
   it("exports every task, section and dependency to draw.io with solid colors", async () => {
@@ -497,5 +526,67 @@ describe("gantt chart layout properties (fast-check)", () => {
       }),
       { ...params, numRuns: Math.ceil(RUNS / 10) },
     );
+  });
+
+  it("handles maximum-scale 60-task charts cleanly in standard and compact modes", async () => {
+    const standard60 = [
+      "gantt",
+      "  dateFormat YYYY-MM-DD",
+      "  excludes weekends",
+      ...Array.from(
+        { length: 60 },
+        (_, i) =>
+          `${i % 10 === 0 ? `  section Phase ${i / 10 + 1}\n` : ""}  Task ${i} :${i % 7 === 0 ? "crit, " : ""}${i % 5 === 0 ? "active, " : ""}t${i}, ${i === 0 ? "2026-04-01" : `after t${Math.max(0, i - ((i % 3) + 1))}`}, ${(i % 5) + 1}d`,
+      ),
+    ].join("\n");
+    const compact60 = [
+      "---",
+      "displayMode: compact",
+      "---",
+      "gantt",
+      "  dateFormat YYYY-MM-DD",
+      ...Array.from(
+        { length: 60 },
+        (_, i) =>
+          `${i % 12 === 0 ? `  section S${i / 12 + 1}\n` : ""}  T${i} :t${i}, 2026-04-${String((i % 20) + 1).padStart(2, "0")}, ${(i % 4) + 1}d`,
+      ),
+    ].join("\n");
+
+    for (const source of [standard60, compact60]) {
+      const { model, layout } = await build(source, true);
+      assert.equal(layout.tasks.length, 60);
+      checkCanvas(layout, source);
+      for (let i = 0; i < layout.tasks.length; i += 1) {
+        for (let j = i + 1; j < layout.tasks.length; j += 1) {
+          assert.ok(!overlaps(layout.tasks[i]!.barBox, layout.tasks[j]!.barBox));
+          if (layout.tasks[i]!.row === layout.tasks[j]!.row) {
+            assert.ok(!overlaps(layout.tasks[i]!.box, layout.tasks[j]!.box));
+          }
+        }
+      }
+      for (const { dependency: d, points } of layout.dependencies) {
+        points.slice(1).forEach((q, i) => {
+          const p = points[i]!;
+          const run: Rect = { x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, width: Math.abs(p.x - q.x) + 2, height: Math.abs(p.y - q.y) + 2 };
+          for (const pt of layout.tasks) {
+            if (pt.barText !== undefined && !pt.barText.inside) assert.ok(!overlaps(run, pt.barText.box));
+            const joined = pt.task.id === d.from || pt.task.id === d.to;
+            const r = pt.barBox;
+            const box = joined ? { x: r.x + 1.5, y: r.y + 1.5, width: r.width - 3, height: r.height - 3 } : r;
+            assert.ok(!overlaps(run, box));
+          }
+        });
+      }
+      const expected = [
+        ...layout.sections.map((s) => s.headerText),
+        ...layout.tasks.flatMap((pt) => pt.railLabel?.lines ?? [pt.task.label]),
+        ...layout.ticks.map((t) => t.label),
+      ];
+      assert.deepEqual(textProblems(ganttTextScene(model, layout, THEME), expected), []);
+      const xml = buildGanttMxFile(model, layout, THEME);
+      assert.doesNotMatch(xml, /rgba?\(/);
+      const cells = drawioCells(xml);
+      assert.equal([...cells.values()].filter((c) => c.kind === "edge").length, layout.dependencies.length);
+    }
   });
 });

@@ -198,11 +198,14 @@ export const parseDate = (
     const minutes = fields.minutes ?? 0;
     const seconds = fields.seconds ?? 0;
     const ms = fields.ms ?? 0;
-    if (is12h && fields.afternoon !== undefined) {
-      if (fields.afternoon && hours < 12) hours += 12;
-      if (!fields.afternoon && hours === 12) hours = 0;
+    if (is12h) {
+      if (hours < 1 || hours > 12) return undefined;
+      if (fields.afternoon !== undefined) {
+        if (fields.afternoon && hours < 12) hours += 12;
+        if (!fields.afternoon && hours === 12) hours = 0;
+      }
     }
-    if (month < 1 || month > 12 || day < 1 || day > 31 || hours > 24 || minutes > 59 || seconds > 59) {
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hours > 23 || minutes > 59 || seconds > 59) {
       return undefined;
     }
     const utc = Date.UTC(year, month - 1, day, hours, minutes, seconds, ms) - (fields.offsetMin ?? 0) * MINUTE;
@@ -266,7 +269,13 @@ export const addDuration = (startMs: number, value: number, unit: DurationUnit):
     case "y": {
       if (Number.isInteger(value)) {
         const d = new Date(startMs);
+        const origDay = d.getUTCDate();
+        const origMonth = d.getUTCMonth();
+        d.setUTCDate(1);
         d.setUTCFullYear(d.getUTCFullYear() + value);
+        d.setUTCMonth(origMonth);
+        const lastDay = new Date(Date.UTC(d.getUTCFullYear(), origMonth + 1, 0)).getUTCDate();
+        d.setUTCDate(Math.min(origDay, lastDay));
         return d.getTime();
       }
       return startMs + Math.round(value * 365 * DAY);
@@ -276,7 +285,11 @@ export const addDuration = (startMs: number, value: number, unit: DurationUnit):
 
 export const formatDuration = (ms: number): string => {
   if (ms <= 0) return "0d";
-  if (ms < MINUTE) return `${Math.round(ms / SECOND)}s`;
+  if (ms < SECOND) return `${Math.round(ms)}ms`;
+  if (ms < MINUTE) {
+    const s = ms / SECOND;
+    return Number.isInteger(s) ? `${s}s` : `${Math.round(s * 10) / 10}s`;
+  }
   if (ms < HOUR) return `${Math.round(ms / MINUTE)}m`;
   if (ms < DAY) {
     const h = ms / HOUR;
@@ -744,7 +757,7 @@ const chooseAutoStep = (spanMs: number): { readonly count: number; readonly unit
   if (spanMs <= 2 * MINUTE) return { count: 15, unit: "second", defaultFormat: "%H:%M:%S" };
   if (spanMs <= 2 * HOUR) return { count: 15, unit: "minute", defaultFormat: "%H:%M" };
   if (spanMs <= 12 * HOUR) return { count: 1, unit: "hour", defaultFormat: "%H:%M" };
-  if (spanMs <= 2 * DAY) return { count: 4, unit: "hour", defaultFormat: "%H:%M" };
+  if (spanMs < 2 * DAY) return { count: 4, unit: "hour", defaultFormat: "%H:%M" };
   if (spanMs <= 10 * DAY) return { count: 1, unit: "day", defaultFormat: "%b %d" };
   if (spanMs <= 21 * DAY) return { count: 2, unit: "day", defaultFormat: "%b %d" };
   if (spanMs <= 70 * DAY) return { count: 1, unit: "week", defaultFormat: "%b %d" };

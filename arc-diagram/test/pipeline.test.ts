@@ -718,4 +718,23 @@ describe("end-to-end rendering pipeline", () => {
     assert.equal(forced.engine, "curated-gantt");
     assert.ok(forced.warnings.some((w) => w.includes("dropped the source's own styles")));
   });
+
+  for (const [type, body] of [
+    ["gantt", "dateFormat YYYY-MM-DD\n  Bad :a, 2026-04-01, 3d\n  Good :b, after a, 2d"],
+    ["flowchart LR", "a --> b"],
+    ["classDiagram", "class a\n  class b {\n    +run()\n  }"],
+    ["stateDiagram-v2", "a --> b"],
+  ] as const) {
+    it(`drops links that can run code from every ${type} export, with a warning`, async () => {
+      const source = `${type}\n  ${body}\n  click a href "JavaScript:alert(1)"\n  click b href "docs/b.html"\n`;
+      const out = await Effect.runPromise(renderDiagram(source, { fonts: "system", formats: ["svg", "drawio.svg", "html"] }));
+      assert.match(out.engine, /^curated-/);
+      assert.deepEqual(out.warnings, ['ignored unsafe link "JavaScript:alert(1)"']);
+      // Each file also carries its Mermaid source, which keeps the link as text, so check the links themselves.
+      for (const file of [out.svg, out.html!]) {
+        assert.deepEqual([...file.matchAll(/<a\b[^>]*?href="([^"]*)"/g)].map((m) => m[1]), ["docs/b.html"]);
+      }
+      assert.deepEqual([...out.drawioSvg!.matchAll(/ link=&quot;(.*?)&quot;/g)].map((m) => m[1]), ["docs/b.html"]);
+    });
+  }
 });

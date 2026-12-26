@@ -226,4 +226,150 @@ gantt
     const forced = await normalize(styled, { forced: true });
     assert.ok(forced.warnings.some((w) => w.includes("dropped the source's own styles")));
   });
+
+  it("handles single-task, single-milestone (date and time-only), vert-only, duplicate ids, and empty/mixed sections", async () => {
+    const one = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  Only :a, 2026-04-01, 3d");
+    assert.equal(one.tasks.length, 1);
+    assert.equal(layoutGanttDiagram(one).legend, undefined);
+
+    // Zero-span date milestone gets daily ticks (±1d), not 4h ticks.
+    const msDate = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  Launch :milestone, m1, 2026-04-01, 0d");
+    assert.equal(msDate.domainEndMs - msDate.domainStartMs, 2 * 86_400_000);
+    assert.deepEqual(msDate.ticks.map((t) => t.label), ["Mar 31", "Apr 01", "Apr 02"]);
+    assert.ok(layoutGanttDiagram(msDate).width <= 900);
+
+    // Zero-span time-only milestone gets a compact ±1h window around 09:00.
+    const msTime = await normalize("gantt\n  dateFormat HH:mm\n  axisFormat %H:%M\n  Ping :milestone, m1, 09:00, 0m");
+    assert.equal(msTime.domainEndMs - msTime.domainStartMs, 2 * 3_600_000);
+    assert.equal(msTime.ticks[0]!.label, "08:00");
+    assert.equal(msTime.ticks.at(-1)!.label, "10:00");
+
+    // Vert-only chart has no tasks -> fallback.
+    assert.match(await fallbackReason("gantt\n  dateFormat YYYY-MM-DD\n  Freeze :vert, v1, 2026-04-05, 0d"), /no tasks/);
+
+    // Duplicate IDs stay unique in the model; `after t1` links to the latest definition.
+    const dup = await normalize(`gantt
+      dateFormat YYYY-MM-DD
+      First :t1, 2026-04-01, 2d
+      Second :t1, 2026-04-04, 3d
+      Third :t2, after t1, 2d
+    `);
+    assert.deepEqual(dup.tasks.map((t) => t.id), ["t1", "t1#2", "t2"]);
+    assert.deepEqual(dup.dependencies.map((d) => `${d.from}->${d.to}`), ["t1#2->t2"]);
+
+    // Empty sections are dropped; unsectioned tasks stay unsectioned alongside sectioned ones.
+    const mixed = await normalize(`gantt
+      dateFormat YYYY-MM-DD
+      Loose :u1, 2026-04-01, 2d
+      section Empty
+      section Active
+      Work :w1, after u1, 3d
+      section TrailingEmpty
+    `);
+    assert.deepEqual(mixed.sections.map((s) => s.title), ["Active"]);
+    assert.equal(mixed.tasks[0]!.section, undefined);
+    assert.equal(mixed.tasks[1]!.section, 0);
+  });
+
+  it("handles weekend friday, weekday excludes, leap-year/month-end rollovers, and diverse date/duration formats", async () => {
+    // 2026-04-02 is Thursday. With weekend=friday, Fri Apr 03 and Sat Apr 04 are excluded; Sun Apr 05 works.
+    const fri = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  weekend friday\n  excludes weekends\n  Work :w1, 2026-04-02, 3d");
+    assert.equal(fri.tasks[0]!.endMs, Date.UTC(2026, 3, 7));
+
+    // Named weekdays excluded (Wed Apr 08, Fri Apr 10).
+    const named = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  excludes wednesday friday\n  Work :w1, 2026-04-06, 4d");
+    assert.equal(named.tasks[0]!.endMs, Date.UTC(2026, 3, 12));
+
+    // Month-end and leap-day rollovers clamp like Mermaid.
+    const leap = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  Jan31 :a, 2024-01-31, 1M\n  Feb29 :b, 2024-02-29, 1y");
+    assert.equal(leap.tasks[0]!.endMs, Date.UTC(2024, 1, 29));
+    assert.equal(leap.tasks[1]!.endMs, Date.UTC(2025, 1, 28));
+
+    // 12-hour AM/PM clock (including midnight 12:00 AM and noon 12:30 PM).
+    const clock12 = await normalize("gantt\n  dateFormat YYYY-MM-DD hh:mm A\n  Midnight :a, 2026-04-01 12:00 AM, 2h\n  Noon :b, 2026-04-01 12:30 PM, 1.5h");
+    assert.equal(clock12.tasks[0]!.startMs, Date.UTC(2026, 3, 1, 0, 0));
+    assert.equal(clock12.tasks[1]!.startMs, Date.UTC(2026, 3, 1, 12, 30));
+    assert.equal(clock12.tasks[1]!.metaLabel, "1.5h");
+
+    // DD/MM/YYYY, Unix X (seconds), Unix x (milliseconds), and sub-second durations.
+    const eu = await normalize("gantt\n  dateFormat DD/MM/YYYY\n  A :a, 01/04/2026, 05/04/2026");
+    assert.equal(eu.tasks[0]!.startMs, Date.UTC(2026, 3, 1));
+    assert.equal(eu.tasks[0]!.endMs, Date.UTC(2026, 3, 5));
+
+    const unixSec = await normalize("gantt\n  dateFormat X\n  A :a, 1775001600, 2d");
+    assert.equal(unixSec.tasks[0]!.startMs, 1775001600 * 1000);
+    const unixMs = await normalize("gantt\n  dateFormat x\n  A :a, 1775001600000, 2d");
+    assert.equal(unixMs.tasks[0]!.startMs, 1775001600000);
+
+    const sub = await normalize("gantt\n  dateFormat YYYY-MM-DD HH:mm:ss.SSS\n  Fast :a, 2026-04-01 00:00:00.000, 2026-04-01 00:00:00.500\n  Next :b, after a, 2.5s");
+    assert.equal(sub.tasks[0]!.metaLabel, "500ms");
+    assert.equal(sub.tasks[1]!.metaLabel, "2.5s");
+
+    // Invalid calendar dates and invalid hours fall back cleanly.
+    assert.match(await fallbackReason("gantt\n  dateFormat YYYY-MM-DD\n  Bad :a, 2026-02-30, 2d"), /could not parse start date/);
+    assert.match(await fallbackReason("gantt\n  dateFormat YYYY-MM-DD HH:mm\n  Bad :a, 2026-04-01 24:30, 1h"), /could not parse start date/);
+    assert.match(await fallbackReason("gantt\n  dateFormat YYYY-MM-DD hh:mm A\n  Bad :a, 2026-04-01 13:00 PM, 1h"), /could not parse start date/);
+  });
+
+  it("handles backward spans, bad durations, todayMarker edge cases, long spans, dense tickInterval, unknown refs, and unsafe links", async () => {
+    const backward = await normalize(`gantt
+      dateFormat YYYY-MM-DD
+      Early :a, 2026-04-01, 2d
+      BackUntil :b, 2026-04-10, until a
+      BackDate :c, 2026-04-10, 2026-04-05
+      BadDur :d, 2026-04-01, nope
+    `);
+    assert.equal(backward.tasks[1]!.endMs, backward.tasks[1]!.startMs);
+    assert.equal(backward.tasks[2]!.endMs, backward.tasks[2]!.startMs);
+    assert.equal(backward.tasks[3]!.endMs, backward.tasks[3]!.startMs);
+    assert.ok(backward.warnings.filter((w) => w.includes("ends before it starts")).length === 2);
+    assert.ok(backward.warnings.some((w) => w.includes('could not parse duration "nope"')));
+
+    const outOfRange = await normalize("gantt\n  %% @arc today: 2020-01-01\n  dateFormat YYYY-MM-DD\n  A :a, 2026-04-01, 5d");
+    assert.equal(outOfRange.todayMarker, undefined);
+    assert.ok(outOfRange.warnings.some((w) => w.includes("outside the chart's date range")));
+
+    const malformedToday = await normalize("gantt\n  %% @arc today: not-a-date\n  dateFormat YYYY-MM-DD\n  A :a, 2026-04-01, 5d");
+    assert.equal(malformedToday.todayMarker, undefined);
+    assert.ok(malformedToday.warnings.some((w) => w.includes("could not parse today marker")));
+
+    const offToday = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  todayMarker off\n  A :a, 2026-04-01, 5d");
+    assert.equal(offToday.todayMarker, undefined);
+    assert.deepEqual(offToday.warnings, []);
+
+    // >180-day span suppresses per-day excluded shading; excessive tickInterval falls back to auto ticks (<= 80).
+    const longSpan = await normalize("gantt\n  dateFormat YYYY-MM-DD\n  excludes weekends\n  tickInterval 1hour\n  Year :a, 2026-01-01, 1y");
+    assert.deepEqual(longSpan.excludedSpans, []);
+    assert.ok(longSpan.ticks.length >= 2 && longSpan.ticks.length <= 80);
+
+    // Unknown annotation hints, partial unknown after-ref, and unsafe href sanitization.
+    const warned = await normalize(`gantt
+      %% @arc focal-node: ghost
+      %% @arc node ghost2 tag=X
+      dateFormat YYYY-MM-DD
+      A :a, 2026-04-01, 3d
+      B :b, after a missing, 2d
+      click a href "javascript:alert(1)"
+      click b href "https://example.com/b"
+    `);
+    assert.equal(warned.tasks[0]!.href, undefined);
+    assert.equal(warned.tasks[1]!.href, "https://example.com/b");
+    assert.ok(warned.warnings.some((w) => w.includes('unknown task "missing"')));
+    assert.ok(warned.warnings.some((w) => w.includes('focal-node "ghost"')));
+    assert.ok(warned.warnings.some((w) => w.includes('node hint "ghost2"')));
+    assert.ok(warned.warnings.some((w) => w.includes('ignored unsafe link "javascript:alert(1)"')));
+
+    // Only links that can run code are dropped; relative links and other schemes stay.
+    const linked = async (url: string) =>
+      (await normalize(`gantt\n  dateFormat YYYY-MM-DD\n  A :a, 2026-04-01, 3d\n  click a href "${url}"`)).tasks[0]!.href;
+    for (const url of ["docs/a.html", "../a.html", "#top", "www.example.com", "a?b=c:d", "tel:+15550100", "mailto:a@example.com", "//cdn.example.com/x"]) {
+      assert.equal(await linked(url), url);
+    }
+    for (const url of ["JaVa\tScript:alert(1)", " javascript:alert(1)", "vbscript:x", "data:text/html,x"]) {
+      assert.equal(await linked(url), undefined, url);
+    }
+
+    // All-unknown after-ref falls back cleanly.
+    assert.match(await fallbackReason("gantt\n  dateFormat YYYY-MM-DD\n  A :a, after nope, 2d"), /references no known task/);
+  });
 });
