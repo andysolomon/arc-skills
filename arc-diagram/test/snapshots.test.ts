@@ -120,6 +120,24 @@ const CLASSES = `classDiagram
   Canvas -- Point
   note for Canvas "One per window"`;
 
+/** Compact displayMode with dependencies and a milestone. */
+const GANTT_COMPACT = `---
+displayMode: compact
+---
+gantt
+  title Sprint 14
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+  excludes weekends
+  section Backend
+  Auth service :done, b1, 2026-05-04, 3d
+  Billing API :crit, active, b2, after b1, 4d
+  Webhooks :b3, after b2, 2d
+  section Frontend
+  Design tokens :done, f1, 2026-05-04, 2d
+  Settings UI :active, f2, after f1, 4d
+  QA sign-off :milestone, m1, after b3 f2, 0d`;
+
 const cases: ReadonlyArray<{
   readonly name: string;
   readonly source: string;
@@ -141,6 +159,9 @@ const cases: ReadonlyArray<{
   { name: "states-curated-arc-auto", source: STATES, options: { theme: "arc", mode: "auto" } },
   { name: "payment-classes-arc-light", source: example("payment-classes"), options: { theme: "arc", mode: "light" } },
   { name: "classes-curated-ink-auto", source: CLASSES, options: { theme: "ink", mode: "auto" } },
+  { name: "launch-roadmap-arc-dark", source: example("launch-roadmap"), options: { theme: "arc", mode: "dark" } },
+  { name: "launch-roadmap-cobalt-auto", source: example("launch-roadmap"), options: { theme: "cobalt", mode: "auto", dots: true } },
+  { name: "gantt-compact-chalk-light", source: GANTT_COMPACT, options: { theme: "chalk", mode: "light" } },
 ];
 
 const compare = (file: string, actual: string): void => {
@@ -186,6 +207,9 @@ const textCases: ReadonlyArray<{ readonly name: string; readonly source: string;
   { name: "payment-classes", source: example("payment-classes") },
   { name: "classes-curated", source: CLASSES },
   { name: "classes-curated-ascii", source: CLASSES, charset: "ascii" },
+  { name: "launch-roadmap", source: example("launch-roadmap") },
+  { name: "launch-roadmap-ascii", source: example("launch-roadmap"), charset: "ascii" },
+  { name: "gantt-compact", source: GANTT_COMPACT },
 ];
 
 describe("text snapshots", () => {

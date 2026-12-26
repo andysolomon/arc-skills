@@ -165,6 +165,33 @@
       }
     },
     {
+      "id": "curated-gantt",
+      "description": "Renders a Mermaid Gantt chart with sections, statuses, dependencies, a milestone, excluded weekends, and a today marker through the curated renderer.",
+      "prompt": "Create a Gantt chart for a Q2 product launch starting April 1, 2026, excluding weekends: Discovery (done user interviews for 4 days, then a design sign-off milestone), Engineering (critical active core API for 7 days after sign-off, and web dashboard for 6 days), and Launch (general availability milestone after both engineering tasks). Mark April 15 as today and export it to out/roadmap as SVG, drawio.svg, HTML, and PNG in the cobalt light theme.",
+      "expected_output": "The agent writes a valid Mermaid gantt file with sections, done/active/crit/milestone tags, after dependencies, excludes weekends, and %% @arc today: 2026-04-15, runs arc-diagram render with --theme cobalt --mode light, and writes out/roadmap.svg, out/roadmap.drawio.svg, out/roadmap.html, and out/roadmap.png through the curated-gantt engine.",
+      "assertions": [
+        {
+          "id": "authors-gantt-chart",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The Mermaid source is a valid gantt diagram with Discovery, Engineering, and Launch sections, excludes weekends, done/active/crit/milestone tags, after dependencies, and an %% @arc today: 2026-04-15 comment.",
+          "mustPass": true
+        },
+        {
+          "id": "renders-gantt-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent runs the arc-diagram CLI with theme cobalt and light mode, the engine is curated-gantt, and out/roadmap.svg, out/roadmap.drawio.svg, out/roadmap.html, and out/roadmap.png are written.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["gantt", "curated", "golden-path"],
+        "difficulty": "easy",
+        "intent": "curated-gantt"
+      }
+    },
+    {
       "id": "uncurated-type-mermaid-fallback",
       "description": "Renders a Mermaid git graph through the automatic themed Mermaid fallback into all four output formats.",
       "prompt": "Render a Mermaid git graph of a feature branch that is merged into main after two commits to out/branches as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",

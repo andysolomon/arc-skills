@@ -1,0 +1,29 @@
+                                        [TODAY · Apr 15]       [Code freeze]
+                                Apr 06    Apr 13       Apr 20   Apr 27    May 04
+                        ──────────────────────────────────────────────────────────────
+DISCOVERY
+                            ╭┄┄┄┄┄┄┄╮
+User interviews             ┆  4d   ┆
+                            ╰┄┄┄┄┄┄┄╯
+                                    ╭┄┄┄┄╮
+Architecture RFC                    ┆ 3d ┆
+                                    ╰┄┄┄┄╯
+Design sign-off                          ◆ Apr 10
+ENGINEERING
+                                         ┏━━━━━━━━━━━━━━━━━┓
+Core API endpoints                       ┃       7d        ┃
+                                         ┗━━━━━━━━━━━━━━━━━┛
+                                         ┏━━━━━━━━━━┓
+Schema migrations                        ┃    4d    ┃
+                                         ┗━━━━━━━━━━┛
+                                                    ╭──────────╮
+Web dashboard                                       │    6d    │
+                                                    ╰──────────╯
+                                                               ╭────────╮
+Security audit                                                 │   4d   │
+                                                               ╰────────╯
+LAUNCH
+                                                                        ╭──────╮
+Beta rollout                                                            │  3d  │
+                                                                        ╰──────╯
+General availability                                                           ◆ May 05

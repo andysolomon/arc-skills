@@ -1,0 +1,99 @@
+{
+  "kind": "command",
+  "promise": "Every section, task bar, milestone, label, tick, marker pill, dependency route, excluded band and legend item in a curated Gantt chart is drawn inside the canvas.",
+  "harm": "Part of a schedule is cut off in the SVG, PNG and HTML files people share, such as a milestone date label at the end of the timeline, a marker pill at the edge, or a legend row.",
+  "run": [
+    "../nothing-off-canvas/check.ts",
+    "test/gantt-properties.test.ts",
+    "draws nothing off the canvas",
+    "1"
+  ],
+  "bounds": "Testing, not proof: 1,000 Gantt charts generated from a fixed seed, plus 1 kept example of a milestone at the right end of the timeline with a wide date label. Each has one to sixteen tasks across up to four sections, standard and compact display modes, done/active/crit/milestone tags, single and multi-target after dependencies, weekend exclusions, three axis formats from short to long, milestones with and without a duration, up to three vertical markers, optional deterministic today markers, task tags and sublabels, long unbroken words, CJK and Cyrillic labels, with and without legends, run through the real Mermaid parser, scheduler/normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle, or along the points, its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
+    "Stroke widths and arrowheads reach a few pixels past line endpoints; the 48px outer margin and plot padding hold them.",
+    "Text is as wide as estimateTextWidth and boldTextWidth say. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "Gantt charts the normalizer hands to plain Mermaid, such as empty charts, cyclic dependencies, more than 60 tasks, or custom CSS todayMarker styles.",
+    "Whether elements overlap inside the canvas, time ordering, draw.io export, and character-cell output. Other properties in the same test file check those.",
+    "The drawio page size, and Gantt charts of more than sixteen tasks."
+  ],
+  "map": [
+    {
+      "model": "right gutter for external bar and milestone labels",
+      "code": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "anchor": "      const overhang = barRight + textGapOf(t) + textW + 16 - (scaleStart + innerW);\n      if (overhang > rightPad) rightPad = snap4(overhang);"
+    },
+    {
+      "model": "clamping marker pills to the plot width",
+      "code": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "anchor": "    const pillX = clamp(Math.round(x - pillW / 2), plotX + 4, plotRight - pillW - 4);"
+    },
+    {
+      "model": "clamping axis tick labels to the plot width",
+      "code": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "anchor": "    const lx = clamp(tx - lw / 2, plotX + 6, plotRight - lw - 6);"
+    },
+    {
+      "model": "sizing the canvas around the chart and legend",
+      "code": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "anchor": "  let width = snap4(plotRight + MARGIN);\n  let height = snap4(bodyBottom + MARGIN);"
+    },
+    {
+      "model": "growing canvas height for wrapped legend rows",
+      "code": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "anchor": "    height = snap4(y + 32);"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/gantt",
+    "arc-diagram/src/diagrams/shared",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/gantt-properties.test.ts",
+    "arc-diagram/package-lock.json",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "the plot does not reserve a right gutter for milestone and narrow bar labels",
+      "in": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "find": "      const overhang = barRight + textGapOf(t) + textW + 16 - (scaleStart + innerW);\n      if (overhang > rightPad) rightPad = snap4(overhang);",
+      "replace": "      const overhang = 0;\n      if (overhang > rightPad) rightPad = snap4(overhang);",
+      "fails": "run"
+    },
+    {
+      "name": "marker pills are not clamped to the plot edges",
+      "in": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "find": "    const pillX = clamp(Math.round(x - pillW / 2), plotX + 4, plotRight - pillW - 4);",
+      "replace": "    const pillX = Math.round(x - pillW / 2);",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas does not grow for wrapped legend rows",
+      "in": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "find": "    height = snap4(y + 32);",
+      "replace": "    height = snap4(bodyBottom + 16);",
+      "fails": "run"
+    },
+    {
+      "name": "axis tick labels are not clamped inside the plot right edge",
+      "in": "arc-diagram/src/diagrams/gantt/layout.ts",
+      "find": "    const lx = clamp(tx - lw / 2, plotX + 6, plotRight - lw - 6);",
+      "replace": "    const lx = tx - lw / 2;",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and opacities; the layout reads no value from it",
+    "arc-diagram/src/contrast.ts": "color arithmetic for draw.io and contrast checks; it places nothing",
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing",
+    "arc-diagram/src/text/grid.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/src/text/scene.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/test/text-checks.ts": "reads the text export back for another property; it places nothing"
+  }
+}

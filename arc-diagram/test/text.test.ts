@@ -168,7 +168,7 @@ describe("ascii and ansi formats", () => {
   });
 
   it("draws every curated kind of diagram without a warning", async () => {
-    for (const name of ["oauth-refresh", "webhook-delivery", "ingest-pipeline", "order-states", "ticket-states", "shop-tables"]) {
+    for (const name of ["oauth-refresh", "webhook-delivery", "ingest-pipeline", "order-states", "ticket-states", "shop-tables", "payment-classes", "launch-roadmap"]) {
       const out = await Effect.runPromise(renderDiagram(example(name), { formats: ["ascii"] }));
       assert.ok(out.ascii !== undefined && out.ascii.length > 0, name);
       assert.deepEqual(out.warnings, [], name);

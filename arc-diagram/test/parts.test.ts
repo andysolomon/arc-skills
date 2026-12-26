@@ -79,6 +79,18 @@ const SOURCES: Readonly<Record<string, string>> = {
     end
     A<<->>B: a much longer label than the gap between them needs
     Note over A,B: done`,
+  "gantt with sections, statuses, milestones, vertical marker and dependencies": `gantt
+    %% @arc today: 2026-04-06
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    excludes weekends
+    section Plan
+    Spec :done, s1, 2026-04-01, 3d
+    Sign-off :milestone, m1, after s1, 0d
+    section Build
+    API :crit, active, b1, after m1, 4d
+    Freeze :vert, v1, 2026-04-09, 0d
+    QA :b2, after b1, 2d`,
 };
 
 const draw = (source: string) =>
@@ -157,7 +169,7 @@ describe("a drawing's parts", () => {
       for (const n of parts.nodes) if (n.parent !== undefined) assert.equal(parts.nodes.find((p) => p.id === n.parent)?.kind, "group");
       for (const e of parts.edges) assert.ok(ids.has(e.from) && ids.has(e.to), `edge ${e.index} joins ${e.from} and ${e.to}`);
 
-      const marked = [...svg.matchAll(/<\w+[^>]* data-(?:node-id|cluster-id|cluster-title|entity-id|actor-id|edge-index|edge-label|edge-end|relationship-index|relationship-label|message-line|message-index)="[^>]*>/g)];
+      const marked = [...svg.matchAll(/<\w+[^>]* data-(?:node-id|cluster-id|cluster-title|entity-id|actor-id|edge-index|edge-label|edge-end|relationship-index|relationship-label|message-line|message-index|gantt-task-id|gantt-section-id|gantt-dep-index)="[^>]*>/g)];
       assert.deepEqual(marked.filter((m) => !seen.has(m.index)).map((m) => m[0]), [], "drawn, and in no part");
     });
   }

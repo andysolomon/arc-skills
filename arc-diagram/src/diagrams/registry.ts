@@ -10,6 +10,7 @@ import { THEMES, type ThemeDefinition } from "../themes.ts";
 import classDiagram from "./class/extension.ts";
 import er from "./er/extension.ts";
 import flowchart from "./flowchart/extension.ts";
+import gantt from "./gantt/extension.ts";
 import sequence from "./sequence/extension.ts";
 import type { DiagramParts } from "./shared/parts.ts";
 import type { CuratedView } from "./shared/svg.ts";
@@ -138,7 +139,7 @@ const themes = (arc: ArcDiagramApi): void => {
  */
 export const BUILT_IN: Registry = extend(
   { diagrams: new Map(), themes: new Map() },
-  [themes, sequence, flowchart, state, er, classDiagram].map((register) => {
+  [themes, sequence, flowchart, state, er, classDiagram, gantt].map((register) => {
     const { api, contribution } = recorder();
     register(api);
     return contribution;

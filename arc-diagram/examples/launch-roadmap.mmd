@@ -1,0 +1,24 @@
+gantt
+  %% @arc today: 2026-04-15
+  %% @arc node eng1 tag=API sub="2 engineers"
+  %% @arc node eng3 tag=WEB
+  title Launch roadmap
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+  excludes weekends
+
+  section Discovery
+  User interviews         :done,           disc1, 2026-04-01, 4d
+  Architecture RFC        :done,           disc2, after disc1, 3d
+  Design sign-off         :milestone,      m1,    after disc2, 0d
+
+  section Engineering
+  Core API endpoints      :crit, active,   eng1,  after m1, 7d
+  Schema migrations       :crit,           eng2,  after m1, 4d
+  Web dashboard           :active,         eng3,  after eng2, 6d
+  Security audit          :                eng4,  after eng1 eng3, 4d
+
+  section Launch
+  Code freeze             :vert,           v1,    2026-04-28, 0d
+  Beta rollout            :                rel1,  after eng4, 3d
+  General availability    :crit, milestone, m2,   after rel1, 0d

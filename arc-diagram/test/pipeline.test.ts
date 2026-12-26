@@ -658,4 +658,64 @@ describe("end-to-end rendering pipeline", () => {
     const [pinned, plain] = await Promise.all(["  %% @arc pos Circle 600 400\n", ""].map((at) => Effect.runPromise(renderDiagram(classes(at), { formats: ["svg"] }))));
     assert.deepEqual([pinned!.width, pinned!.height], [plain!.width, plain!.height]);
   });
+
+  it("draws a curated Gantt chart in every format, with full dark CSS for --mode auto", async () => {
+    const source = readFileSync(join(rootDir, "examples", "launch-roadmap.mmd"), "utf8");
+    const out = await Effect.runPromise(
+      renderDiagram(source, {
+        theme: "cobalt",
+        mode: "auto",
+        dots: true,
+        formats: ["svg", "drawio.svg", "html", "png", "ascii", "ansi", "parts.json"],
+      }),
+    );
+    assert.equal(out.diagramType, "gantt");
+    assert.equal(out.engine, "curated-gantt");
+    assert.equal(out.fallbackReason, undefined);
+    assert.deepEqual(out.warnings, []);
+    assert.equal(out.title, "Launch roadmap");
+    assert.match(out.svg, /data-arc-diagram="gantt"/);
+    assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
+    assert.match(out.svg, /arc-diagram-mermaid-source/);
+    for (const text of ["DISCOVERY", "ENGINEERING", "LAUNCH", "Core API endpoints", "TODAY · Apr 15", "Code freeze"]) {
+      assert.ok(out.svg.includes(text), `SVG missing "${text}"`);
+    }
+    // Every CSS class painted in the SVG has a matching dark-mode rule.
+    const css = /<style>(@media[^]*?)<\/style>/.exec(out.svg)?.[1] ?? "";
+    const body = out.svg.replace(/<style>[^]*?<\/style>/g, "");
+    const classes = new Set([...body.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(" ")));
+    assert.deepEqual(
+      [...classes].filter((c) => !css.includes(`.${c} `) && !css.includes(`.${c},`)),
+      [],
+    );
+    assert.match(out.drawioSvg ?? "", /content="&lt;mxfile/);
+    assert.match(out.html ?? "", /data-arc-diagram="gantt"/);
+    assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+    assert.ok(out.ascii !== undefined && out.ascii.includes("Core API endpoints"));
+    assert.ok(out.ansi !== undefined && out.ansi.includes("\x1b["));
+    assert.ok(out.parts !== undefined && out.parts.nodes.length > 0 && out.parts.edges.length > 0);
+  });
+
+  it("does not strike section names through in a compact Gantt chart", async () => {
+    const source = "---\ndisplayMode: compact\n---\ngantt\n dateFormat YYYY-MM-DD\n section Build\n A :a, 2026-04-01, 4d\n B :b, 2026-04-02, 4d";
+    const { svg } = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    const name = Number(/<text[^>]* x="([\d.]+)"[^>]*>BUILD</.exec(svg)?.[1]);
+    const rules = [...svg.matchAll(/<line class="arc-gantt-row-rule" x1="([\d.]+)"/g)].map((m) => Number(m[1]));
+    assert.equal(rules.length, 1);
+    assert.ok(rules[0]! > name + 40, `the rule starts at ${rules[0]}, the name at ${name}`);
+  });
+
+  it("falls back to Mermaid for custom Gantt todayMarker styles unless --engine curated forces it", async () => {
+    const source = `gantt
+      dateFormat YYYY-MM-DD
+      todayMarker stroke-width:5px,stroke:#0f0
+      Step A :a1, 2026-04-01, 4d
+    `;
+    const auto = await Effect.runPromise(renderDiagram(source, { formats: ["svg"] }));
+    assert.equal(auto.engine, "mermaid-fallback");
+    assert.match(auto.fallbackReason ?? "", /sets its own styles/);
+    const forced = await Effect.runPromise(renderDiagram(source, { engine: "curated", formats: ["svg"] }));
+    assert.equal(forced.engine, "curated-gantt");
+    assert.ok(forced.warnings.some((w) => w.includes("dropped the source's own styles")));
+  });
 });
