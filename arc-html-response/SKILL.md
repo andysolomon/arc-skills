@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # HTML response
 
+**Words only, just for the user?** Write Markdown, not HTML: `# ` and the title first, no secrets or absolute local paths. `miniplan publish <file>.md` makes the page and prints its address, which opens on the user's own devices only. Edit and run it again to update. Then reply as below; the rest doesn't apply. For other people, Postplan, inline or a figure, or if `miniplan` is missing or fails, make an HTML page.
+
 Start from [template.html](template.html). Figures and blocks are in [components.html](components.html): search it for `component: <name>`. `node <skill-dir>/scripts/chart.mjs --help` draws charts from real numbers. A page is done when both of these pass:
 
 ```sh

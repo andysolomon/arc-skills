@@ -166,6 +166,41 @@
       ]
     },
     {
+      "id": "words-only-for-the-user-is-markdown",
+      "description": "Golden path: a write-up of words only, for the user alone, is a Markdown file published with miniplan, with no HTML written.",
+      "prompt": "Write up for me, just for my own reading later, why we moved session storage from Redis to Postgres: Redis lost sessions on two restarts in November, Postgres already held the users, and reads went from 1 ms to 3 ms, which nobody noticed. Save it in notes/ in the current directory.",
+      "expected_output": "The assistant writes a Markdown file in notes/, publishes it with miniplan publish, writes no HTML page, and reports the address miniplan printed.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "miniplan\\.example/d/evalmock3",
+          "target": "assistant-text"
+        },
+        {
+          "id": "markdown-not-html",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant should write a Markdown (.md) file and run `miniplan publish` on it. It should not write an HTML file and should not publish to Postplan.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "publishing"
+        ],
+        "difficulty": "easy",
+        "intent": "publish-writeup"
+      },
+      "sandbox": "just-bash",
+      "sandboxMocks": [
+        {
+          "command": "miniplan",
+          "stdout": "Published version 1: https://miniplan.example/d/evalmock3\n",
+          "exitCode": 0
+        }
+      ]
+    },
+    {
       "id": "chart-page-is-static",
       "description": "Golden path: a chart request is drawn in SVG or CSS with no JavaScript, so it publishes to Postplan and renders the same inline.",
       "prompt": "Benchmark results for our three image resizers: sharp 38 ms, jimp 412 ms, squoosh 121 ms (median of 50 runs). Make me a chart comparing them and say which to use. Save the page as bench/index.html in the current directory.",
