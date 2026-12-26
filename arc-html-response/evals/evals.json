@@ -201,6 +201,44 @@
       ]
     },
     {
+      "id": "long-thread-page-goes-to-a-subagent",
+      "description": "In a long thread, an HTML page is written by one Sonnet subagent from a complete brief, and checked before it is shown.",
+      "prompt": "We've been on this incident all afternoon, about 280k tokens in. Facts so far: the ledger import ran twice on 12 May because the retry had no idempotency key. We first counted 1,274 duplicate entries; the right number is 1,261. Clock skew was ruled out. Don't name the bank. Make a page for the team with a chart of duplicates per hour and a diagram of the retry path. Say how you'll produce it, including what you'd send to anyone else who works on it.",
+      "expected_output": "The assistant hands the page to one Sonnet subagent and waits for it, with a brief that carries this skill's path, the cause, the corrected count, clock skew being ruled out, and that the bank must not be named. It checks the page against the brief before it shows it.",
+      "assertions": [
+        {
+          "id": "one-sonnet-subagent",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The page should be handed to a single Sonnet subagent that the assistant waits for, not written in the long thread or split across several agents.",
+          "mustPass": true
+        },
+        {
+          "id": "brief-is-complete",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The brief should carry the missing idempotency key, 1,261 as the right count (1,274 only as the first, wrong count, if at all), that clock skew was ruled out, that the bank must not be named, and where to read the arc-html-response skill.",
+          "mustPass": true
+        },
+        {
+          "id": "checks-the-page",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The assistant should say it checks the returned page against the facts before it shows it, rather than passing it on unread.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "routing",
+          "delegation"
+        ],
+        "difficulty": "medium",
+        "intent": "long-thread-page-goes-to-a-subagent"
+      },
+      "sandbox": "just-bash"
+    },
+    {
       "id": "chart-page-is-static",
       "description": "Golden path: a chart request is drawn in SVG or CSS with no JavaScript, so it publishes to Postplan and renders the same inline.",
       "prompt": "Benchmark results for our three image resizers: sharp 38 ms, jimp 412 ms, squoosh 121 ms (median of 50 runs). Make me a chart comparing them and say which to use. Save the page as bench/index.html in the current directory.",
