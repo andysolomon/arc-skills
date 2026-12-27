@@ -405,6 +405,10 @@ export const entityTreatment = (theme: ResolvedTheme, look: ActorRole | "join"):
 /** Opacity of the muted tint behind a flowchart's start and end shapes. */
 export const TERMINAL_TINT = 0.08;
 
+/** Opacities of quiet node borders, kept >= 3:1 against paper in light and dark modes. */
+export const OPTIONAL_STROKE_ALPHA = 0.5;
+export const EXTERNAL_STROKE_ALPHA = 0.52;
+
 /** Opacities of the tints behind Gantt active bars, done bars, and section headers. */
 export const GANTT_ACTIVE_TINT = 0.11;
 export const GANTT_DONE_TINT = 0.05;
@@ -440,9 +444,9 @@ export const actorTreatment = (theme: ResolvedTheme, role: ActorRole): NodeTreat
     case "external":
       return {
         fill: rgba(t.inkRgb, 0.03),
-        stroke: rgba(t.inkRgb, 0.34),
+        stroke: rgba(t.inkRgb, EXTERNAL_STROKE_ALPHA),
         strokeDasharray: undefined,
-        tagStroke: rgba(t.inkRgb, 0.22),
+        tagStroke: rgba(t.inkRgb, 0.36),
         tagFill: t.soft,
       };
     case "input":
@@ -456,9 +460,9 @@ export const actorTreatment = (theme: ResolvedTheme, role: ActorRole): NodeTreat
     case "optional":
       return {
         fill: rgba(t.inkRgb, 0.02),
-        stroke: rgba(t.inkRgb, 0.26),
+        stroke: rgba(t.inkRgb, OPTIONAL_STROKE_ALPHA),
         strokeDasharray: "4,3",
-        tagStroke: rgba(t.inkRgb, 0.22),
+        tagStroke: rgba(t.inkRgb, 0.36),
         tagFill: t.soft,
       };
     case "security":

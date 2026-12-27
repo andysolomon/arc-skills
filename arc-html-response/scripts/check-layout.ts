@@ -4,8 +4,8 @@
 //
 //   node check-layout.ts <page.html> [--shots <dir>]
 //
-// FAIL  the page scrolls sideways; a kit class is used without its CSS from components.html;
-//       text is cut off by its own box; HTML text on a solid
+// FAIL  the page scrolls sideways; a child overflows its bordered box; a kit class is used
+//       without its CSS from components.html; text is cut off by its own box; HTML text on a solid
 //       background is under 4.5:1 (3:1 when large); text renders under 9 px; a page error.
 // note  a diagram is wider than a phone, so its reader has to scroll it sideways.
 // --shots writes <width>-<scheme>.png, full page, for you to look at.
@@ -40,6 +40,31 @@ const measure = (kit: ReadonlyArray<string>): Array<string> => {
     const from = [...document.body.querySelectorAll('*')].filter((e) => over(e) && !over(e.parentElement) && !inScroller(e));
     out.push(`scrolls sideways by ${wide}px${from.length ? `, from ${from.slice(0, 4).map(name).join(', ')}` : ''}`);
   }
+  const inScrollerUntil = (el: Element, stop: Element) => {
+    for (let p = el.parentElement; p && p !== stop; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return true;
+    return false;
+  };
+  for (const box of document.body.querySelectorAll('*')) {
+    if ((box as SVGElement).ownerSVGElement) continue;
+    const bs = getComputedStyle(box);
+    if (bs.overflowX !== 'visible' || !/^(block|grid|flex|flow-root)$/.test(bs.display)) continue;
+    if (parseFloat(bs.borderRightWidth) < 0.5 || bs.borderRightStyle === 'none') continue;
+    const br = box.getBoundingClientRect();
+    if (br.width < 40 || br.height < 10) continue;
+    const limit = br.right - parseFloat(bs.borderRightWidth) - parseFloat(bs.paddingRight);
+    for (const child of box.querySelectorAll('*')) {
+      if ((child as SVGElement).ownerSVGElement) continue;
+      const cs = getComputedStyle(child);
+      if (cs.position === 'absolute' || cs.position === 'fixed' || parseFloat(cs.marginRight) < 0) continue;
+      if (inScrollerUntil(child, box)) continue;
+      const cr = child.getBoundingClientRect();
+      if (cr.width < 2 || cr.height < 2) continue;
+      if (cr.right > limit + 2) {
+        out.push(`overflows its box by ${Math.round(cr.right - limit)}px: ${name(child)} inside ${name(box)}`);
+        break;
+      }
+    }
+  }
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const rgba = (c: string): Array<number> => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0]!, d[1]!, d[2]!, d[3]! / 255]; };
   const over = (a: Array<number>, b: Array<number>) => [0, 1, 2].map((k) => a[k]! * a[3]! + b[k]! * (1 - a[3]!)).concat(1);
@@ -65,6 +90,7 @@ const measure = (kit: ReadonlyArray<string>): Array<string> => {
     if (s.visibility !== 'visible' || box.width < 2 || box.height < 2) continue;
     const svg = el.ownerSVGElement;
     const size = parseFloat(s.fontSize) * (svg ? Math.hypot(el.getScreenCTM()!.a, el.getScreenCTM()!.b) : 1);
+    if (!svg && size === 0 && rgba(s.color)[3] === 0) continue;
     if (size < 9) out.push(`text renders at ${size.toFixed(1)}px: ${name(el)}`);
     if (svg) continue;
     if (s.overflowX !== 'visible' && s.overflowX !== 'auto' && s.overflowX !== 'scroll' && el.scrollWidth > el.clientWidth + 1) out.push(`text is cut off: ${name(el)}`);

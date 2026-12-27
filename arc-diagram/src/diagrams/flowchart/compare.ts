@@ -20,6 +20,7 @@ import {
   edgeLabelSize,
   edgeLabelText,
   layoutFlowchart,
+  placeTitles,
   sizeNode,
   withLegend,
   type FlowchartLayout,
@@ -166,7 +167,7 @@ export const compareSides = (model: FlowchartModel, annotations: ArcAnnotations,
 
   // The accent says what changed, so nothing else has it.
   if (model.nodes.some((n) => n.role === "focal") || model.edges.some((e) => e.focal)) {
-    warnings.push("ignored the focal accents: in a comparison the accent marks what changed");
+    warnings.push("ignored the focal accents: in a comparison the accent marks what changed; use ==> for a main unchanged path");
   }
   const plain = (n: FlowNode): FlowNode => (n.role === "focal" || n.role === "security" ? { ...n, role: n.shape === "cylinder" ? "store" : "backend" } : n);
   const named = (change: FlowChange) => model.nodes.filter((n) => changes.get(n.id) === change && !replaced.has(n.id)).map((n) => n.label);
@@ -251,7 +252,7 @@ const labelIn = (room: Rect, text: string, points: ReadonlyArray<Point>) => {
   const left = Math.min(Infinity, ...onLeft);
   const right = Math.min(Infinity, ...onRight);
   const dx = left === Infinity && right === Infinity ? spare / 2 : left <= right ? 0 : spare;
-  return { x: room.x + dx, y: room.y, ...size, text: lbl.text, uppercase: lbl.uppercase };
+  return { x: room.x + dx, y: room.y, ...size, text: lbl.text, uppercase: lbl.uppercase, mono: lbl.mono };
 };
 
 interface SideParts {
@@ -282,6 +283,9 @@ const movedParts = ({ nodes, edges, clusters }: SideParts, by: Point): SideParts
   };
 };
 
+const rectsMeet = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
 /**
  * A group without the room it keeps for what only the other side has, along the axis the sides
  * don't line up on.
@@ -291,6 +295,26 @@ const fitted = (c: PositionedFlowCluster, { nodes, edges }: Pick<SideParts, "nod
   const ids = new Set(members.map((n) => n.node.id));
   const own = boundsOf({ nodes: members, edges: edges.filter((e) => ids.has(e.edge.from) && ids.has(e.edge.to)), clusters: [] });
   if (axis === "y") return { ...c, height: Math.min(c.y + c.height, own.y + own.height + CLUSTER_PAD) - c.y };
+  // Try trimming to this side's own members and placing the title on this side's own edges,
+  // so one side doesn't inherit extra title room that only the other side's edges needed.
+  const minW = c.titleBox.width + 2 * TITLE_INSET;
+  const trimLeft = Math.max(c.x, own.x - CLUSTER_PAD);
+  const trimRight = Math.min(c.x + c.width, Math.max(own.x + own.width + CLUSTER_PAD, trimLeft + minW));
+  const trimmed: PositionedFlowCluster = {
+    ...c,
+    x: trimLeft,
+    width: trimRight - trimLeft,
+    titleBox: { ...c.titleBox, x: trimLeft + TITLE_INSET },
+  };
+  const placed = placeTitles([trimmed], edges);
+  const candidate = placed.titled[0]!;
+  if (
+    placed.crowded.size === 0 &&
+    candidate.titleBox.x + candidate.titleBox.width + TITLE_INSET <= candidate.x + candidate.width &&
+    !edges.some((e) => e.label !== undefined && rectsMeet(candidate.titleBox, e.label))
+  ) {
+    return candidate;
+  }
   const left = Math.max(c.x, Math.min(own.x - CLUSTER_PAD, c.titleBox.x - TITLE_INSET));
   const right = Math.min(c.x + c.width, Math.max(own.x + own.width + CLUSTER_PAD, c.titleBox.x + c.titleBox.width + TITLE_INSET));
   return { ...c, x: left, width: right - left };
@@ -383,17 +407,30 @@ export const layoutComparison = (
       const beside = model.direction === "TB" || model.direction === "BT" ? arranged(false) : undefined;
       const drawn = beside !== undefined && rightOf(beside) + SIDE_MARGIN <= PAGE_WIDTH ? beside : arranged(true);
 
-      const nodes = new Map(drawn.flatMap((d) => d.parts.nodes.map((n) => [n.node.id, n])));
-      const edges = new Map(drawn.flatMap((d) => d.parts.edges.map((e) => [e.edge.index, e])));
-      const ordered = model.edges.map((e) => edges.get(e.index)!);
       const right = rightOf(drawn);
       const bottom = Math.max(...drawn.map((d) => d.frame.y + d.frame.height));
+      const drawnWidth = snap4(right + SIDE_MARGIN);
+      const { width, height, legend } = withLegend(model, model.edges.map((e) => drawn.flatMap((d) => d.parts.edges).find((p) => p.edge.index === e.index)!), drawnWidth, snap4(bottom + LEGEND_GAP), options, SIDE_MARGIN);
+      const centerX = width > drawnWidth ? Math.floor((width - drawnWidth) / 8) * 4 : 0;
+      const centered = centerX > 0
+        ? drawn.map((d) => ({
+            ...d,
+            cluster: { ...d.cluster, x: d.cluster.x + centerX, titleBox: { ...d.cluster.titleBox, x: d.cluster.titleBox.x + centerX } },
+            parts: movedParts(d.parts, { x: centerX, y: 0 }),
+          }))
+        : drawn;
+
+      const nodes = new Map(centered.flatMap((d) => d.parts.nodes.map((n) => [n.node.id, n])));
+      const edges = new Map(centered.flatMap((d) => d.parts.edges.map((e) => [e.edge.index, e])));
+      const ordered = model.edges.map((e) => edges.get(e.index)!);
       return {
-        ...withLegend(model, ordered, snap4(right + SIDE_MARGIN), snap4(bottom + LEGEND_GAP), options, SIDE_MARGIN),
+        width,
+        height,
+        legend,
         nodes: model.nodes.map((n) => nodes.get(n.id)!),
         edges: ordered,
         // Parents before children
-        clusters: [...drawn.map((d) => d.cluster), ...drawn.flatMap((d) => d.parts.clusters)],
+        clusters: [...centered.map((d) => d.cluster), ...centered.flatMap((d) => d.parts.clusters)],
       };
     }),
   );

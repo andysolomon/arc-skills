@@ -129,7 +129,7 @@ export const buildErMxFile = (model: ErModel, layout: ErLayout, theme: ResolvedT
       (r.relationship.identifying ? "" : `dashed=1;dashPattern=${NON_IDENTIFYING_DASH.replaceAll(",", " ")};`) +
       `strokeColor=${color};strokeWidth=${relationshipWidth(r.relationship)};fontColor=${color};` +
       `fontSize=${label?.uppercase === false ? EDGE_LABEL.sizeNonLatin : EDGE_LABEL.size};` +
-      `fontFamily=${label?.uppercase === false ? SANS : MONO};labelBackgroundColor=none;`;
+      `fontFamily=${label?.mono === false ? SANS : MONO};labelBackgroundColor=none;`;
     const bends = r.points.slice(1, -1);
     const mid = midpoint(r.points);
     return (

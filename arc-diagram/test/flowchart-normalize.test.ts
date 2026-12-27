@@ -147,7 +147,7 @@ describe("flowchart normalizer", () => {
     assert.equal(node(model, "C").cluster, "outer");
   });
 
-  it("applies node hints and caps focal nodes and edges at four", async () => {
+  it("applies node hints and caps focal nodes at two and focal edges at four", async () => {
     const model = await normalize(`flowchart TD
       %% @arc node A role=input tag=app sub="Web client"
       %% @arc node B role=focal
@@ -163,16 +163,17 @@ describe("flowchart normalizer", () => {
     assert.equal(node(model, "A").sublabel, "Web client");
     assert.deepEqual(
       model.nodes.filter((n) => n.role === "focal").map((n) => n.id),
-      ["B", "C", "D", "E"],
+      ["B", "C"],
     );
-    assert.equal(node(model, "F").role, "backend");
-    assert.equal(node(model, "E").role, "focal");
+    assert.equal(node(model, "D").role, "backend");
+    assert.equal(node(model, "E").role, "store");
     assert.equal(node(model, "E").tag, "DB");
+    assert.equal(node(model, "F").role, "backend");
     assert.deepEqual(
       model.edges.filter((e) => e.focal).map((e) => `${e.from}->${e.to}`),
       ["A->B", "B->C", "C->D", "D->E"],
     );
-    assert.equal(model.warnings.length, 2);
+    assert.equal(model.warnings.length, 4);
   });
 
   it("keeps click links and tooltips, and takes the title from accTitle", async () => {
