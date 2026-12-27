@@ -1,9 +1,9 @@
 /** The charts as a browser lays them out: real lengths, real keys, real accessibility tree. */
 import { Config, Effect, Option } from "effect";
 import { equals, includes, isTrue, match } from "effect/testing/Assert";
-import { parseChart, renderPage, type XySpec } from "../src/index.ts";
+import { parseChart, renderPage, type QuadrantSpec, type RadarSpec, type XySpec } from "../src/index.ts";
 import { findBrowser, openTab } from "./browser.ts";
-import { it, pie, run, xy } from "./helpers.ts";
+import { it, pie, quadrant, radar, run, xy } from "./helpers.ts";
 
 const chrome = await run(findBrowser);
 if (chrome === "" && Option.isSome(await run(Config.option(Config.String("CI"))))) throw new Error("no Chromium or Chrome in CI");
@@ -26,6 +26,16 @@ const PLOTS: ReadonlyArray<string> = [
   xy({ title: "Months", names: months, plots: [{ kind: "bar", values: [5000, 6000, 7500, 8200, 9500, 10_500, 11_000, 10_200, 9200, 8500, 7000, 6000] }] }),
   xy({ title: "Change", names: months.slice(0, 6), plots: [{ kind: "bar", values: [4, -2.5, 6, 3, -8, 0] }], hints: ["unit: %", "focal: may"] }),
   xy({ title: "Mixed", y: `"${"Revenue ".repeat(12)}" 0 --> 50`, names: ["Q1", "Q2", "Q3"], plots: [{ kind: "bar", name: long, values: [20, 30, 25] }, { kind: "bar", name: "cost", values: [15, 25, 20] }, { kind: "line", name: "plan", values: [10, 20, 30], words: ["", "launch", ""] }, { kind: "line", name: "last year", values: [5, 15, 25] }] }),
+];
+
+const RADARS: ReadonlyArray<string> = [
+  radar({ title: "Grades", axes: ["Math", "Science", "English", "History", "Geography", "Art"], curves: [{ name: "Alice", values: [85, 90, 80, 70, 75, 90] }, { name: "Bob", values: [70, 75, 85, 80, 90, 85] }], options: ["max 100"], hints: ["focal: Bob"] }),
+  radar({ title: "Three", axes: [long, "Communication skills", "データベースの設定"], curves: [{ name: long, values: [1, 0, 1_284_000] }], options: ["graticule polygon"], hints: ["unit: ms"] }),
+  radar({ title: "Twelve", axes: Array.from({ length: 12 }, (_, i) => (i % 3 === 0 ? "Confidentiality and safety settings" : `Service ${i}`)), curves: Array.from({ length: 6 }, (_, n) => ({ name: `team ${n}`, values: Array.from({ length: 12 }, (_, i) => 1000 + ((i * 37 + n * 911) % 9000)) })) }),
+];
+const QUADRANTS: ReadonlyArray<string> = [
+  quadrant([["Saved searches", 0.22, 0.86], ["Bulk edit", 0.35, 0.68], ["Offline mode", 0.88, 0.78], ["Emoji", 0.3, 0.14]], { title: "Next", hints: ["focal: Saved searches"], more: ["x-axis Low effort --> High effort", "y-axis Low value --> High value", "quadrant-1 Plan it", "quadrant-2 Do it now", "quadrant-3 Maybe later", "quadrant-4 Leave it"] }),
+  quadrant([[long, 1, 1], [`${long} 2`, 0, 0], ["edge", 0, 1], ["corner", 1, 0], ...Array.from({ length: 16 }, (_, i) => [`p${i}`, 0.4 + ((i * 37) % 19) / 95, 0.42 + ((i * 53) % 23) / 115] as const)], { title: "Crowd", more: [`x-axis "Confidentiality and safety settings" --> "${"many words ".repeat(9)}"`, `y-axis "Confidentiality and safety settings" --> "Notifications and safety"`, ...[1, 2, 3, 4].map((n) => `quadrant-${n} "Confidentiality and safety settings"`)] }),
 ];
 
 const measureBars = `[...document.querySelectorAll(".ac-bar")].map((bar) => { const t = bar.querySelector(".ac-track").getBoundingClientRect(), f = bar.querySelector(".ac-fill").getBoundingClientRect(), value = bar.querySelector(".ac-value"); return { left: t.left, width: t.width, drawn: f.right - t.left, said: value.childElementCount === 0 ? [value.textContent] : [...value.children].filter((v) => getComputedStyle(v).visibility === "visible").map((v) => v.textContent) } })`;
@@ -72,7 +82,7 @@ it("bars are as long as their numbers on a phone and a desktop, before and after
 it("no text lies on another, on a phone or a desktop", () =>
   Effect.gen(function* () {
     const tab = yield* openTab(chrome);
-    for (const source of PLOTS) {
+    for (const source of [...PLOTS, ...RADARS, ...QUADRANTS]) {
       for (const width of [320, 390, 728]) {
         yield* tab.show(yield* renderPage(source, auto), width, "light");
         equals([width, yield* tab.read(collisions)], [width, []]);
@@ -114,6 +124,41 @@ it("read-outs sit on their marks and answer to a mouse and to the keyboard", () 
     }
   }), skip);
 
+it("a radar and a quadrant chart read out where the pointer is, and by the keyboard", () =>
+  Effect.gen(function* () {
+    const tab = yield* openTab(chrome);
+    const centres = (selector: string) => tab.read(`[...document.querySelectorAll("${selector}")].map((mark) => { const b = mark.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })`) as Effect.Effect<ReadonlyArray<{ x: number; y: number }>>;
+    for (const source of [...RADARS, ...QUADRANTS]) {
+      const spec = (yield* parseChart(source)) as RadarSpec | QuadrantSpec;
+      const names = spec.kind === "radar" ? spec.axes : spec.spots.map(({ name }) => name);
+      for (const width of [320, 390, 728]) {
+        const where = `${spec.title}, ${width}px`;
+        yield* tab.show(yield* renderPage(source, auto), width, "dark");
+        isTrue(yield* tab.read(fits), `${where}: scrolls sideways`);
+        const [pins, marks] = [yield* centres(".ac-pin"), yield* centres(".ac-corner,.ac-spot")];
+        equals(pins.length, marks.length);
+        for (const { x, y } of marks) isTrue(pins.some((pin) => Math.hypot(pin.x - x, pin.y - y) < 0.7), `${where}: no pin at ${x}, ${y}`);
+        equals(yield* tab.read(reads), []);
+        // Each spoke answers near its end, and each point on the point.
+        const targets = spec.kind === "quadrant" ? marks : (yield* tab.read(`[...document.querySelectorAll(".ac-grid")].map((line) => { const m = line.getScreenCTM(), p = new DOMPoint(line.x1.baseVal.value * 0.1 + line.x2.baseVal.value * 0.9, line.y1.baseVal.value * 0.1 + line.y2.baseVal.value * 0.9).matrixTransform(m); return { x: p.x, y: p.y } })`)) as typeof marks;
+        equals(targets.length, names.length);
+        for (const [i, { x, y }] of targets.entries()) {
+          yield* tab.point(x, y);
+          const shown = yield* tab.read(reads);
+          equals([where, shown.length, shown[0]?.i, shown[0]?.inside], [where, 1, i, true]);
+          includes(shown[0].text, names[i]!);
+        }
+        yield* tab.point(1, 1);
+        yield* tab.press("Tab");
+        yield* tab.press("ArrowRight");
+        const shown = yield* tab.read(reads);
+        equals([where, shown.length, shown[0]?.i, shown[0]?.inside], [where, 1, 1, true]);
+        yield* tab.press("Tab");
+        equals(yield* tab.read(`document.activeElement.tagName`), "SUMMARY");
+      }
+    }
+  }), skip);
+
 it("a screen reader gets one named picture and every number", () =>
   Effect.gen(function* () {
     const tab = yield* openTab(chrome);
@@ -139,4 +184,12 @@ it("a screen reader gets one named picture and every number", () =>
     const units = yield* heard(pie([["failed", 5], ["passed", 55]], { title: "Runs", hints: ["units"] }));
     equals(named(units, "image"), ["Runs: failed 5; passed 55"]);
     includes(named(yield* heard(moves), "checkbox")[0]!, long);
+    const grades = yield* heard(RADARS[0]!);
+    equals(named(grades, "image"), ["Grades: Alice: Math 85, Science 90, English 80, History 70, Geography 75, Art 90; Bob: Math 70, Science 75, English 85, History 80, Geography 90, Art 85"]);
+    equals(named(grades, "radiogroup"), ["Grades, axis by axis"]);
+    match(named(grades, "radio")[1]!, /^Science Alice 90 Bob 75$/);
+    const next = yield* heard(QUADRANTS[0]!);
+    equals(named(next, "image").length, 1);
+    match(named(next, "radio")[0]!, /^Saved searches 0.22 across, 0.86 up Do it now$/);
+    equals(named(next, "columnheader"), ["name", "Low effort to High effort", "Low value to High value", "quadrant"]);
   }), skip);

@@ -91,7 +91,7 @@ const embed = Command.make(
     }),
 ).pipe(Command.withDescription("Put charts into a page, or replace the ones it holds"));
 
-const root = Command.make("arc-chart").pipe(Command.withDescription("Draws Mermaid's xychart and pie"), Command.withSubcommands([render, embed]));
+const root = Command.make("arc-chart").pipe(Command.withDescription("Draws Mermaid's xychart, pie, radar and quadrantChart"), Command.withSubcommands([render, embed]));
 
 const refuse = ({ message }: { readonly message: string }) =>
   Effect.andThen(Console.error(`arc-chart: ${message}`), Effect.sync(() => void (process.exitCode = 2)));

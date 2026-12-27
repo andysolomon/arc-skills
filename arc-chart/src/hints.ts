@@ -3,8 +3,8 @@ import { Effect } from "effect";
 import { ChartSourceError } from "./spec.ts";
 import { clean } from "./text.ts";
 
-const FOR_BOTH = ["focal", "unit", "prefix", "decimals"] as const;
-export const HINTS = { xychart: [...FOR_BOTH, "note", "switch", "sort", "gap"], pie: [...FOR_BOTH, "units", "per-row", "tone"] } as const;
+const NUMBERS = ["focal", "unit", "prefix", "decimals"] as const;
+export const HINTS = { xychart: [...NUMBERS, "note", "switch", "sort", "gap"], pie: [...NUMBERS, "units", "per-row", "tone"], radar: NUMBERS, quadrantChart: ["focal"] } as const;
 export type ChartType = keyof typeof HINTS;
 
 export interface Hints {

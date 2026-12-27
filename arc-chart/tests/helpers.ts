@@ -41,6 +41,20 @@ export const xy = ({ names, plots, horizontal = false, title = "Chart", hints = 
 export const pie = (slices: ReadonlyArray<readonly [string, number]>, { title = "Pie", hints = [], showData = false }: { readonly title?: string; readonly hints?: ReadonlyArray<string>; readonly showData?: boolean } = {}): string =>
   [`pie${showData ? " showData" : ""}`, ...hints.map((hint) => `  %% @arc ${hint}`), `  title ${title}`, ...slices.map(([name, value]) => `  "${written(name)}" : ${digits(value)}`)].join("\n");
 
+export interface Radar {
+  readonly axes: ReadonlyArray<string>;
+  readonly curves: ReadonlyArray<{ readonly name: string; readonly values: ReadonlyArray<number> }>;
+  readonly title?: string;
+  readonly hints?: ReadonlyArray<string>;
+  /** `max 5`, `graticule polygon` and the like. */
+  readonly options?: ReadonlyArray<string>;
+}
+export const radar = ({ axes, curves, title = "Radar", hints = [], options = [] }: Radar): string =>
+  ["radar-beta", ...hints.map((hint) => `  %% @arc ${hint}`), `  title ${title}`, `  axis ${axes.map((name, i) => `a${i}["${written(name)}"]`).join(", ")}`, ...curves.map(({ name, values }, i) => `  curve c${i}["${written(name)}"]{${values.map(digits).join(", ")}}`), ...options.map((option) => `  ${option}`)].join("\n");
+export type Spot = readonly [name: string, x: number, y: number];
+export const quadrant = (spots: ReadonlyArray<Spot>, { title = "Quadrants", hints = [], more = [] }: { readonly title?: string; readonly hints?: ReadonlyArray<string>; readonly more?: ReadonlyArray<string> } = {}): string =>
+  ["quadrantChart", ...hints.map((hint) => `  %% @arc ${hint}`), `  title ${title}`, ...more.map((line) => `  ${line}`), ...spots.map(([name, x, y]) => `  "${written(name)}": [${digits(x)}, ${digits(y)}]`)].join("\n");
+
 const text = fc
   .oneof(fc.string({ minLength: 1, maxLength: 24, unit: "grapheme" }), fc.string({ minLength: 1, maxLength: 3, unit: fc.constantFrom(..."abcXYZ0189") }), fc.constantFrom("$&", "<b>&amp;", "constructor", "نور الهدى", "データベース", 'a "quote"', "a, b", "100%"))
   .map((s) => s.replace(/\s+/g, " ").trim())
@@ -65,6 +79,12 @@ export const plotChart = fc
   .chain(([list, bars, lines, look]) => plotsOf([...Array(bars).fill("bar"), ...Array(lines).fill("line")], list.length, any).map((plots) => ({ names: list, plots, look })));
 export const slices = fc.uniqueArray(fc.tuple(text, amount), { minLength: 1, maxLength: 6, selector: ([name]) => name }).filter((list) => list.some(([, value]) => value > 0));
 export const counts = fc.uniqueArray(fc.tuple(text, fc.nat(16)), { minLength: 1, maxLength: 6, selector: ([name]) => name }).filter((list) => list.some(([, value]) => value > 0));
+
+export const radarChart = fc
+  .tuple(fc.array(text, { minLength: 3, maxLength: 12 }), fc.integer({ min: 1, max: 6 }), style, fc.constantFrom([], ["graticule polygon"], ["max 2000000000", "ticks 4"], ["min 0.0005"]))
+  .chain(([axes, count, look, options]) => plotsOf(Array(count).fill("line"), axes.length, amount).map((plots) => ({ axes, curves: plots.map(({ name, values }) => ({ name: name!, values })), look, options })));
+const share = fc.oneof(fc.integer({ min: 0, max: 100 }).map((n) => n / 100), fc.constantFrom(0, 0.5, 1));
+export const quadrantChart = fc.array(fc.tuple(text, share, share), { minLength: 1, maxLength: 20 });
 
 /** The text a reader sees for some markup. */
 export const plain = (html: string) => html.replace(/<[^>]*>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");

@@ -1,12 +1,12 @@
 /** Mermaid source in, a chart's numbers out. Mermaid's own parser reads it, without a browser. */
 import { Effect } from "effect";
 import { createMermaid } from "mermaid";
-import { FRAME, layoutPlot } from "./geometry.ts";
+import { FRAME, layoutPlot, layoutQuadrant, SQUARE } from "./geometry.ts";
 import { readHints, type ChartType, type Hints } from "./hints.ts";
-import { allValues, ChartSourceError, isNumber, MOST_SERIES, range, seriesTone, type ChartSpec, type PieSpec, type Series, type Slice, type Tone, type XySpec } from "./spec.ts";
+import { allValues, ChartSourceError, isNumber, MOST_SERIES, range, seriesTone, type ChartSpec, type PieSpec, type QuadrantSpec, type RadarSpec, type Series, type Slice, type Tone, type XySpec } from "./spec.ts";
 import { clean } from "./text.ts";
 
-/** The parts of Mermaid's models that a chart needs (`@mermaid-js/diagram-xychart` and `-pie`, `dist/model.d.ts`). */
+/** The parts of Mermaid's models that a chart needs (`@mermaid-js/diagram-*`, `dist/model.d.ts`). */
 interface Said {
   readonly title?: string;
   readonly accTitle: string;
@@ -22,6 +22,21 @@ interface PieModel extends Said {
   readonly showData: boolean;
   readonly sections: ReadonlyArray<{ readonly label: string; readonly value: number }>;
 }
+interface RadarModel extends Said {
+  readonly axes: ReadonlyArray<{ readonly label: string }>;
+  readonly curves: ReadonlyArray<{ readonly label: string; readonly entries: ReadonlyArray<{ readonly value: number }> }>;
+  readonly options: { readonly showLegend: boolean; readonly ticks: number; readonly max: number | null; readonly min: number; readonly graticule: "circle" | "polygon" };
+}
+interface Text {
+  readonly text: string;
+  readonly trailingArrow?: true;
+}
+interface QuadrantModel extends Said {
+  readonly quadrants: ReadonlyArray<Text | null | undefined>;
+  readonly points: ReadonlyArray<{ readonly label: Text; readonly x: string; readonly y: string; readonly className?: string; readonly styles: object }>;
+  readonly xAxis?: { readonly start?: Text; readonly end?: Text };
+  readonly yAxis?: { readonly start?: Text; readonly end?: Text };
+}
 interface Read {
   readonly diagramType: string;
   readonly model: unknown;
@@ -36,7 +51,7 @@ const given = (text: string | undefined): string | undefined => {
   return seen === "" ? undefined : seen;
 };
 
-const NOT_A_CHART = "the source is not a Mermaid chart. Start it with xychart or pie";
+const NOT_A_CHART = "the source is not a Mermaid chart. Start it with xychart, pie, radar-beta or quadrantChart";
 const read = (source: string): Effect.Effect<Read, ChartSourceError> =>
   Effect.tryPromise({
     try: async () => {
@@ -103,6 +118,74 @@ const pie = Effect.fnUntraced(function* (source: string, { model: raw, config, w
     showData: model.showData,
     warnings,
   } satisfies PieSpec;
+});
+
+const MOST_AXES = 12;
+const radar = Effect.fnUntraced(function* (source: string, { model: raw, warnings: said }: Read, hints: Hints) {
+  const { axes: spokes, curves, options, ...model } = raw as RadarModel;
+  const axes = spokes.map(({ label }) => clean(label));
+  if (axes.length < 3 || axes.length > MOST_AXES) return yield* fail(`a radar has 3 to ${MOST_AXES} axes, not ${axes.length}. Draw xychart horizontal, with one bar for each`);
+  if (curves.length === 0) return yield* fail("the radar has no curve");
+  if (curves.length > MOST_SERIES) return yield* fail(`${curves.length} curves are too many to tell apart; ${MOST_SERIES} is the most. Split the chart`);
+  const names = curves.map(({ label }) => clean(label));
+  for (const [i, { entries }] of curves.entries()) if (entries.length !== axes.length) return yield* fail(`${names[i]} has ${entries.length} values for ${axes.length} axes. Give it one for each`);
+  const focal = hints.get("focal");
+  const about = focal === undefined ? -1 : names.indexOf(yield* find(names, focal, "focal"));
+  const { min, ticks } = options;
+  const max = options.max ?? undefined;
+  if (max !== undefined && max <= min) return yield* fail(`max is ${max}, and has to be above min, which is ${min}`);
+  const { low, high } = range(curves.flatMap(({ entries }) => entries.map(({ value }) => value)));
+  const warnings = [...said];
+  if (max !== undefined && max < high) warnings.push(`max is ${max}, and ${high} is past it, so the rings go on`);
+  if (min > low) warnings.push(`min is ${min}, and ${low} is below it, so the middle is lower`);
+  let next = about < 0 ? 0 : 1;
+  return {
+    kind: "radar",
+    ...(yield* common(source, model, hints)),
+    axes,
+    curves: curves.map(({ entries }, i) => ({ name: names[i]!, values: entries.map(({ value }) => value), tone: i === about ? "s1" : seriesTone(next++), isFilled: about < 0 ? curves.length <= 2 : i === about })),
+    min,
+    max,
+    rings: Math.min(10, Math.max(1, Math.round(ticks))),
+    graticule: options.graticule,
+    showLegend: options.showLegend,
+    warnings,
+  } satisfies RadarSpec;
+});
+
+const quadrant = Effect.fnUntraced(function* (source: string, { model: raw, warnings: said }: Read, hints: Hints) {
+  const model = raw as QuadrantModel;
+  // Mermaid ends "Low -->" with an arrow of its own.
+  const written = (text: Text | null | undefined) => given(text?.trailingArrow === true ? text.text.replace(/\s*⟶\s*$/, "") : text?.text);
+  const names = model.points.map(({ label }) => clean(label.text));
+  const focal = hints.get("focal");
+  if (focal !== undefined) yield* find(names, focal, "focal");
+  const spots: Array<QuadrantSpec["spots"][number]> = [];
+  for (const [i, point] of model.points.entries()) {
+    // The parser lets 0x5 through.
+    const [x, y] = [point.x, point.y].map((text) => (/^[\d.]+$/.test(text) ? Number(text) : Number.NaN)) as [number, number];
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return yield* fail(`${names[i]} is at [${point.x}, ${point.y}]. Both numbers go from 0 to 1`);
+    spots.push({ name: names[i]!, x, y, quadrant: y >= 0.5 ? (x >= 0.5 ? 0 : 1) : x < 0.5 ? 2 : 3, isKey: names[i] === focal });
+  }
+  const spec: QuadrantSpec = {
+    kind: "quadrant",
+    ...(yield* common(source, model, hints)),
+    x: { start: written(model.xAxis?.start), end: written(model.xAxis?.end) },
+    y: { start: written(model.yAxis?.start), end: written(model.yAxis?.end) },
+    quadrants: [0, 1, 2, 3].map((i) => written(model.quadrants[i])),
+    spots,
+    warnings: said,
+  };
+  const styled = model.points.some(({ className, styles }) => className !== undefined || Object.keys(styles).length > 0);
+  const unnamed = layoutQuadrant(spec, SQUARE).spots.flatMap(({ said }, i) => (said === undefined ? [names[i]!] : []));
+  return {
+    ...spec,
+    warnings: [
+      ...said,
+      ...(styled ? ["the points' own sizes and colours are left out. %% @arc focal: a name picks one out"] : []),
+      ...(unnamed.length === 0 ? [] : [`there is no room beside the point for ${unnamed.join(", ")}. The read-outs and the table have every name`]),
+    ],
+  };
 });
 
 /** The names along the x axis. A range has none of its own, so its ends are shared out. */
@@ -190,15 +273,16 @@ const sorted = (spec: XySpec): XySpec => {
   return { ...spec, names: pick(spec.names), series: spec.series.map((s) => ({ ...s, values: pick(s.values), words: pick(s.words) })) };
 };
 
-const TYPES: Readonly<Record<string, ChartType>> = { xychart: "xychart", pie: "pie" };
+const TYPES: Readonly<Record<string, ChartType>> = { xychart: "xychart", pie: "pie", radar: "radar", quadrantChart: "quadrantChart" };
 
 export const parseChart = Effect.fn("parseChart")(function* (source: string) {
   const text = source.trim();
   if (text === "") return yield* fail(NOT_A_CHART);
   const made = yield* read(text);
   const type = Object.hasOwn(TYPES, made.diagramType) ? TYPES[made.diagramType]! : undefined;
-  if (type === undefined) return yield* fail(`arc-chart draws xychart and pie. arc-diagram draws ${made.diagramType}`);
+  if (type === undefined) return yield* fail(`arc-chart draws xychart, pie, radar and quadrantChart. arc-diagram draws ${made.diagramType}`);
   const hints = yield* readHints(text, type);
-  const spec: ChartSpec = type === "pie" ? yield* pie(text, made, hints) : yield* xychart(text, made, hints);
+  const readers = { xychart, pie, radar, quadrantChart: quadrant };
+  const spec: ChartSpec = yield* readers[type](text, made, hints);
   return spec;
 });

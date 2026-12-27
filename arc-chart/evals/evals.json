@@ -64,6 +64,37 @@
       }
     },
     {
+      "id": "scores-become-a-radar",
+      "description": "Golden path: a few things scored on the same axes become a Mermaid radar.",
+      "prompt": "We scored two editors out of 5. Zed: speed 5, plugins 2, search 4, git 3, cost 5. VS Code: speed 3, plugins 5, search 4, git 4, cost 5. Draw how their strengths differ as editors.svg in the current directory, from editors.mmd.",
+      "expected_output": "editors.mmd is a standard Mermaid radar with both editors' five scores and max 5, and editors.svg is drawn by the tool.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*^\\s*radar)(?=[\\s\\S]*^\\s*max 5\\s*$)(?=[\\s\\S]*curve\\b[^\\n]*Zed[^\\n]*\\{)(?=[\\s\\S]*curve\\b[^\\n]*VS ?Code[^\\n]*\\{)",
+          "flags": "m",
+          "target": {
+            "file": "editors.mmd"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-arc-chart=\"radar\"",
+          "target": {
+            "file": "editors.svg"
+          }
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "radar"
+        ],
+        "difficulty": "easy",
+        "intent": "radar-from-scores"
+      }
+    },
+    {
       "id": "missing-week-is-said",
       "description": "Edge: a gap in a series is not drawn as if it were not there.",
       "prompt": "Signups by week: week 1 40, week 2 55, week 4 90, week 5 80. We lost the data for week 3. Draw the trend as signups.svg in the current directory.",

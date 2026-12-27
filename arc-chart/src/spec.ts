@@ -69,10 +69,49 @@ export interface PieSpec extends Common {
   readonly perRow: number;
   readonly showData: boolean;
 }
-export type ChartSpec = XySpec | PieSpec;
+
+/** A `radar-beta`. */
+export interface RadarSpec extends Common {
+  readonly kind: "radar";
+  readonly axes: ReadonlyArray<string>;
+  /** One value for each axis. */
+  readonly curves: ReadonlyArray<{ readonly name: string; readonly tone: Tone; readonly values: ReadonlyArray<number>; readonly isFilled: boolean }>;
+  /** The value in the middle, and the one at the outer ring when the source gives it. */
+  readonly min: number;
+  readonly max: number | undefined;
+  /** How many rings share out `max`. */
+  readonly rings: number;
+  readonly graticule: "circle" | "polygon";
+  readonly showLegend: boolean;
+}
+
+/** What an axis says at its two ends. */
+export interface Ends {
+  readonly start: string | undefined;
+  readonly end: string | undefined;
+}
+export interface Spot {
+  readonly name: string;
+  /** Both from 0 to 1. */
+  readonly x: number;
+  readonly y: number;
+  /** 0 is top right, then the others against the clock, as Mermaid counts them. */
+  readonly quadrant: number;
+  readonly isKey: boolean;
+}
+/** A `quadrantChart`. */
+export interface QuadrantSpec extends Common {
+  readonly kind: "quadrant";
+  readonly x: Ends;
+  readonly y: Ends;
+  readonly quadrants: ReadonlyArray<string | undefined>;
+  readonly spots: ReadonlyArray<Spot>;
+}
+export type ChartSpec = XySpec | PieSpec | RadarSpec | QuadrantSpec;
 
 /** What the markup calls it, in `data-arc-chart`. */
-export const kindOf = (spec: ChartSpec): "bars" | "line" | "donut" | "units" => (spec.kind === "pie" ? spec.shape : spec.series.some(({ kind }) => kind === "line") ? "line" : "bars");
+export const kindOf = (spec: ChartSpec): "bars" | "line" | "donut" | "units" | "radar" | "quadrant" =>
+  spec.kind === "pie" ? spec.shape : spec.kind !== "xy" ? spec.kind : spec.series.some(({ kind }) => kind === "line") ? "line" : "bars";
 
 export const range = (values: ReadonlyArray<number>) =>
   values.reduce(({ low, high }, value) => ({ low: Math.min(low, value), high: Math.max(high, value) }), { low: Infinity, high: -Infinity });

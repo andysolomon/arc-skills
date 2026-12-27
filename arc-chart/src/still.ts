@@ -1,9 +1,9 @@
 /** The charts as one still SVG, for places that can't show HTML: a README, a pull request, a slide. */
 import type { View } from "effect/ui";
-import { layoutPlot, layoutRing, layoutRows, round } from "./geometry.ts";
-import { plotMarks, ringMarks, toned, type H, type Marks } from "./marks.ts";
+import { layoutPlot, layoutQuadrant, layoutRadar, layoutRing, layoutRows, round, SQUARE } from "./geometry.ts";
+import { plotMarks, quadrantMarks, radarMarks, ringMarks, toned, type H, type Marks } from "./marks.ts";
 import { label, percent, widthOf } from "./numbers.ts";
-import { kindOf, type ChartSpec, type PieSpec, type Tone, type XySpec } from "./spec.ts";
+import { kindOf, type ChartSpec, type PieSpec, type QuadrantSpec, type RadarSpec, type Tone, type XySpec } from "./spec.ts";
 import { MONO, SANS, type Palette } from "./themes.ts";
 import { cellTones, summary } from "./view.ts";
 
@@ -131,26 +131,50 @@ const units = (h: H, spec: PieSpec, area: Area): Drawn => {
   return { marks: [...cells, ...key.marks], bottom: key.bottom };
 };
 
+/** In the middle, no wider than its words need. */
+const centred = (h: H, { left, right, top }: Area, draw: (width: number) => { readonly height: number; readonly marks: Marks }): Drawn => {
+  const width = Math.min(right - left, SQUARE + 40);
+  const { height, marks } = draw(width);
+  return { marks: [h.g.attrs({ transform: `translate(${round((left + right - width) / 2)} ${top})` }).children(marks)], bottom: top + height };
+};
+const radar = (h: H, spec: RadarSpec, area: Area): Drawn => {
+  const key = spec.showLegend ? legend(h, spec.curves.map(({ name, tone }) => ({ name, tone, isLine: true })), area) : { marks: [], bottom: area.top - 12 };
+  const { marks, bottom } = centred(h, { ...area, top: key.bottom + 12 }, (width) => { const drawn = layoutRadar(spec, width); return { height: drawn.height, marks: radarMarks(h, drawn, spec.graticule === "circle", "acs") }; });
+  return { marks: [...key.marks, ...marks], bottom };
+};
+const quadrant = (h: H, spec: QuadrantSpec, area: Area): Drawn => centred(h, area, (width) => { const drawn = layoutQuadrant(spec, width); return { height: drawn.height, marks: quadrantMarks(h, drawn, "acs") }; });
+
+const body = (h: H, spec: ChartSpec, area: Area): Drawn => {
+  switch (spec.kind) {
+    case "pie": return (spec.shape === "donut" ? donut : units)(h, spec, area);
+    case "xy": return (spec.shape === "rows" ? rows : plot)(h, spec, area);
+    case "radar": return radar(h, spec, area);
+    case "quadrant": return quadrant(h, spec, area);
+  }
+};
+
 const TONES: ReadonlyArray<readonly [Tone, keyof Palette]> = [["s1", "accent"], ["s2", "s2"], ["s3", "s3"], ["s4", "s4"], ["s5", "s5"], ["s6", "s6"], ["dim", "dim"], ["bad", "bad"], ["ok", "ok"], ["warn", "warn"]];
 const paint = (c: Palette): string =>
   [
-    ...TONES.map(([tone, name]) => `.acs-t-${tone}{fill:${c[name]}}.acs-series.acs-t-${tone},.acs-part.acs-t-${tone}{fill:none;stroke:${c[name]}}`),
+    ...TONES.map(([tone, name]) => `.acs-t-${tone}{fill:${c[name]}}.acs-series.acs-t-${tone},.acs-part.acs-t-${tone},.acs-loop.acs-t-${tone}{fill:none;stroke:${c[name]}}.acs-loop.acs-filled.acs-t-${tone}{fill:${c[name]}}`),
     `.acs-t-rest{fill:${c.ink};fill-opacity:.28}`,
     `.acs-paper{fill:${c.paper}}`,
-    `.acs-title,.acs-name,.acs-value,.acs-value-on,.acs-big,.acs-end,.acs-word{fill:${c.ink}}`,
-    `.acs-dim,.acs-axis{fill:${c.dim}}`,
+    `.acs-title,.acs-name,.acs-value,.acs-value-on,.acs-big,.acs-end,.acs-word,.acs-tag{fill:${c.ink}}`,
+    `.acs-dim,.acs-axis,.acs-ring-at,.acs-quiet{fill:${c.dim}}`,
     `.acs-note{fill:${c.accent}}`,
     `.acs-track{fill:${c.line};fill-opacity:.55}`,
-    `.acs-grid,.acs-ring{stroke:${c.line}}`,
-    `.acs-base{stroke:${c.dim}}`,
-    `.acs-end,.acs-word,.acs-dot,.acs-seam{stroke:${c.paper}}`,
+    `.acs-grid,.acs-ring,.acs-web,.acs-frame,.acs-cross{stroke:${c.line}}.acs-lit{fill:${c.accent}}`,
+    `.acs-base,.acs-leader{stroke:${c.dim}}`,
+    `.acs-end,.acs-word,.acs-dot,.acs-seam,.acs-corner,.acs-spot,.acs-over{stroke:${c.paper}}`,
   ].join("");
 const SHAPE = [
-  `.acs-title,.acs-name,.acs-big{font-family:${SANS}}`,
-  `.acs-value,.acs-value-on,.acs-axis,.acs-end,.acs-word,.acs-note,.acs-small{font-family:${MONO}}`,
+  `.acs-title,.acs-name,.acs-big,.acs-tag{font-family:${SANS}}`,
+  `.acs-value,.acs-value-on,.acs-axis,.acs-end,.acs-word,.acs-note,.acs-small,.acs-ring-at{font-family:${MONO}}`,
   `.acs-title{font-size:16px;font-weight:600}.acs-bold{font-weight:600}.acs-big{font-size:32px;font-weight:600}`,
   `.acs-name{font-size:14px}.acs-value,.acs-small{font-size:13px}.acs-axis,.acs-note,.acs-value-on,.acs-word{font-size:12px}`,
   `.acs-end{font-size:13px;font-weight:600}.acs-end,.acs-word{paint-order:stroke;stroke-width:4px;stroke-linejoin:round}.acs-dot{stroke-width:2}`,
+  `.acs-tag{font-size:13px}.acs-ring-at{font-size:11px}.acs-web,.acs-frame{fill:none}.acs-lit{fill-opacity:.07}.acs-over{paint-order:stroke;stroke-width:3px;stroke-linejoin:round}.acs-strong{font-weight:600}`,
+  `.acs-loop{stroke-width:2;stroke-linejoin:round;fill-opacity:.12}.acs-corner{stroke-width:1}.acs-spot{stroke-width:1.5}`,
   `.acs-series{stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}`,
 ].join("");
 
@@ -168,7 +192,7 @@ export const stillView = (h: H, spec: ChartSpec, width: number) => {
   const sub = spec.kind === "xy" && spec.yTitle !== "" ? wrap(spec.yTitle, 13, room) : [];
   const from = PAD + title.length * 22;
   const area = { left: PAD, right: width - PAD, top: from + sub.length * 18 + (title.length + sub.length === 0 ? 0 : 10) };
-  const { marks, bottom } = spec.kind === "pie" ? (spec.shape === "donut" ? donut : units)(h, spec, area) : (spec.shape === "rows" ? rows : plot)(h, spec, area);
+  const { marks, bottom } = body(h, spec, area);
   const height = Math.ceil(bottom + PAD);
   return h.svg
     .attrs({ xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${width} ${height}`, width: `${width}`, height: `${height}`, role: "img", "aria-label": summary(spec), "data-arc-chart": kindOf(spec) })

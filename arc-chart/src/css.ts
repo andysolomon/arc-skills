@@ -92,6 +92,26 @@ ${TONES}
 .ac-point:has(:focus-visible) .ac-read{outline:2px solid var(--ac-accent)}
 .ac-plot:has(.ac-point:is(:hover,:has(:checked,:focus-visible))) :is(.ac-end,.ac-word){opacity:0}
 
+.ac-square{max-width:440px}
+.ac-square .ac-read{max-width:min(60cqi,264px)}
+.ac-web,.ac-frame{fill:none;stroke:var(--ac-line)}
+.ac-cross{stroke:var(--ac-line)}
+.ac-lit{fill:var(--ac-accent);fill-opacity:.07}
+.arc-chart .ac-ring-at{fill:var(--ac-dim);font:11px var(--ac-mono)}
+.arc-chart .ac-tag{fill:var(--ac-ink);font:13px var(--ac-sans)}
+.arc-chart .ac-quiet{fill:var(--ac-dim)}
+.arc-chart .ac-strong{font-weight:600}
+.ac-over{paint-order:stroke;stroke:var(--ac-paper);stroke-width:3px;stroke-linejoin:round}
+.ac-loop{fill:none;stroke:var(--tone);stroke-width:2;stroke-linejoin:round;stroke-dasharray:1}
+.ac-loop.ac-filled{fill:var(--tone);fill-opacity:.12}
+.ac-corner{fill:var(--tone);stroke:var(--ac-paper)}
+.ac-spot{fill:var(--tone);stroke:var(--ac-paper);stroke-width:1.5}
+.ac-leader{stroke:var(--ac-dim)}
+.ac-point.is-wedge{left:0;width:100%;pointer-events:none}
+.ac-wedge{position:absolute;inset:0;pointer-events:auto}
+.ac-point.is-spot{left:var(--from);top:var(--down);bottom:auto;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);cursor:pointer}
+.ac-point:is(.is-wedge,.is-spot)::before{display:none}
+
 .ac-donut{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
 .ac-donut svg{width:150px;flex:none}
 .ac-ring{stroke:var(--ac-line)}
@@ -127,7 +147,7 @@ ${TONES}
   .ac-track{animation:ac-grow 500ms cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i) * 60ms)}
   .ac-col{animation:ac-rise 500ms cubic-bezier(.2,.7,.2,1) backwards}
   .ac-col.ac-below{animation-name:ac-sink}
-  .ac-series{animation:ac-draw 500ms cubic-bezier(.2,.7,.2,1) backwards}
+  .ac-series,.ac-loop{animation:ac-draw 500ms cubic-bezier(.2,.7,.2,1) backwards}
   .ac-part{animation:ac-fill 500ms cubic-bezier(.2,.7,.2,1) backwards}
   .ac-units .ac-unit{animation:ac-pop 220ms cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--r) * 60ms)}
 }
