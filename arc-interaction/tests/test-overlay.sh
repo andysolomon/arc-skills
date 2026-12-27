@@ -82,26 +82,21 @@ else
   step "$label" node scripts/browser-check.ts "http://127.0.0.1:$webport"
 fi
 
-# An app made from an older template has scripts/check-styles.mjs, the old overlay's .mjs steps and no
-# @effect/platform-node. A stub stands in for npm and logs what it is asked to install.
-old="$WORK/old-app"; mkdir -p "$old/src" "$old/scripts" "$old/test" "$old/node_modules/effect" "$WORK/stub"
+# An app made from an older template has scripts/check-styles.mjs and no @effect/platform-node.
+# A stub stands in for npm and logs what it is asked to install.
+old="$WORK/old-app"; mkdir -p "$old/src" "$old/scripts" "$old/node_modules/effect" "$WORK/stub"
 cp "$TEMPLATE_DIR/src/main.ts" "$old/src/main.ts"; : > "$old/scripts/check-styles.mjs"
 echo '{"version":"4.1.4"}' > "$old/node_modules/effect/package.json"
-echo '// edited in the app' > "$old/scripts/check-interaction.mjs"
 printf '#!/bin/sh\necho "$@" >> "%s/npm.log"\n' "$WORK/stub" > "$WORK/stub/npm"; chmod +x "$WORK/stub/npm"
-printf '%s\n' '{"scripts":{"test":"node test/app.test.ts","lint:styles":"node scripts/check-styles.mjs","lint:interaction":"node scripts/check-interaction.mjs","browser:check":"node scripts/browser-check.mjs","check":"npm run typecheck && npm test && npm run lint:styles && npm run lint:interaction"}}' > "$old/package.json"
-cat > "$WORK/old-app.check.cjs" << 'EOF'
-const s = require(process.argv[2] + "/package.json").scripts
-const once = (text, part) => text.split(part).length === 2
-if (!once(s["lint:styles"], "node scripts/check-styles.mjs src/interaction.css") || s["lint:styles"].includes("check-styles.ts")) throw new Error("lint:styles: " + s["lint:styles"])
-if (s["browser:check"] !== "node scripts/browser-check.ts") throw new Error("browser:check: " + s["browser:check"])
-if (s["lint:interaction"] !== "node scripts/check-interaction.ts") throw new Error("lint:interaction: " + s["lint:interaction"])
-if (!once(s.check, "npm run lint:interaction")) throw new Error("check: " + s.check)
-if (!require("fs").existsSync(process.argv[2] + "/scripts/check-interaction.mjs")) throw new Error("the edited scripts/check-interaction.mjs was removed")
-if (!require("fs").readFileSync(process.argv[3], "utf8").includes("@effect/platform-node@4.1.4")) throw new Error("@effect/platform-node was not installed")
-EOF
-step "an older app: lint stays on its check-styles.mjs, old steps move to .ts, none twice, an edited scripts/check-interaction.mjs stays, platform-node matches effect" \
-  env PATH="$WORK/stub:$PATH" bash -c 'bash "$1/scripts/apply-overlay.sh" "$2" && bash "$1/scripts/apply-overlay.sh" "$2" && node "$4" "$2" "$3"' _ "$SKILL_DIR" "$old" "$WORK/stub/npm.log" "$WORK/old-app.check.cjs"
+printf '%s\n' '{"scripts":{"test":"node test/app.test.ts","lint:styles":"node scripts/check-styles.mjs","check":"npm run typecheck && npm test && npm run lint:styles"}}' > "$old/package.json"
+step "an older app: the lint uses its check-styles.mjs, and platform-node matches its effect" \
+  env PATH="$WORK/stub:$PATH" bash -c 'bash "$1/scripts/apply-overlay.sh" "$2" &&
+    grep -qF "check-styles.mjs && node scripts/check-styles.mjs src/interaction.css" "$2/package.json" &&
+    grep -qF "@effect/platform-node@4.1.4" "$3"' _ "$SKILL_DIR" "$old" "$WORK/stub/npm.log"
+# A second apply must not write: it would undo values the app tuned.
+echo '// tuned in the app' >> "$old/src/interaction/constants.ts"
+step "a second apply is refused and keeps the app's tuned constants" bash -c '
+  ! bash "$1/scripts/apply-overlay.sh" "$2" && tail -1 "$2/src/interaction/constants.ts" | grep -q "tuned in the app"' _ "$SKILL_DIR" "$old"
 
 echo "--- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
