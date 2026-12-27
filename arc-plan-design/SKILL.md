@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Turn a plan into a page the user reads at a glance: where it stands, what is under way, what comes next, and what was left out. Every page has one of three layouts and one of two themes. **The theme is `arc` unless the user asks for another**, whichever host it is published to.
 
-`<skill-dir>` is this skill's folder.
+`<skill-dir>` is this skill's folder. Its scripts are TypeScript on Effect and need Node 24.2 or newer. When the skill's `node_modules` folder is missing, run `npm install` in `<skill-dir>` once.
 
 **Not for:** other write-ups or reports (`arc-html-response`), turning a plan into issues and a schedule (`arc-plan-schedule`), or deciding what the plan should be (`arc-planning-work`).
 
@@ -27,14 +27,14 @@ Turn a plan into a page the user reads at a glance: where it stands, what is und
 
    Completion: the layout is named in one line of the reply, and so is the theme when it isn't `arc`.
 3. **Read [look.md](look.md)** in full before writing. It holds the tokens, the font block, the state vocabulary and the rules. Completion: read.
-4. **Write the page.** Copy the template to the scratchpad (`<scratchpad>/<plan-slug>/plan.html`, or the path the user names) and replace every `{{…}}`. For `paper`, first run `node <skill-dir>/scripts/apply-theme.mjs paper <file.html>`; it also moves a finished page from one theme to the other. Keep the `:root` block, the `theme rules` block and, on `paper`, the font `<link>` block exactly as they are. Delete the optional parts the plan has nothing for (each is marked `<!-- part: … -->`), and never fill a part with invented content. On slides, after deleting slides, renumber the ids (`s1`, `s2`, …), the `0N / total` labels, the foot widths (N / total) and the pager links; one `.box.lift` per slide. Content rules:
+4. **Write the page.** Copy the template to the scratchpad (`<scratchpad>/<plan-slug>/plan.html`, or the path the user names) and replace every `{{…}}`. For `paper`, first run `node <skill-dir>/scripts/apply-theme.ts paper <file.html>`; it also moves a finished page from one theme to the other. Keep the `:root` block, the `theme rules` block and, on `paper`, the font `<link>` block exactly as they are. Delete the optional parts the plan has nothing for (each is marked `<!-- part: … -->`), and never fill a part with invented content. On slides, after deleting slides, renumber the ids (`s1`, `s2`, …), the `0N / total` labels, the foot widths (N / total) and the pager links; one `.box.lift` per slide. Content rules:
    - The headline states where the plan stands, not its topic ("Nine phases, 47 tasks, all checked."), with one `<em>` word in the accent. The `<title>` is a name of two to four words.
    - Phase and task names are in mono and lower case as the plan writes them. Each sub line gives evidence (an issue, a PR, a count, a date) or what the phase needs.
    - Real data only. A value you don't have is written as unknown. Dates are absolute.
    - Plain words, short sentences, no em dashes.
 
    Completion: no `{{` is left, every phase and task shows its state in words, and every number traces to step 1.
-5. **Check it.** Run `node <skill-dir>/scripts/lint.mjs <file.html>` and fix every `FAIL`. Then look at it: screenshot at 1280 in dark and 390 in light (a `paper` sheet or board: both in light), with reduced motion so the entrances are settled (T3 Code: `mcp__t3-code__html_preview` with `appearance`; otherwise headless Chromium with `--force-prefers-reduced-motion`). Fix overflow, clipped text and anything that scrolls sideways. For slides, also look at every slide at 1280×720 in light and in dark: scroll to each with `window.scrollTo({top: i * innerHeight, behavior: "instant"})` in Playwright, since a `#s3` link in a headless screenshot catches it mid-scroll. Completion: the lint exits 0, and every screenshot was read.
+5. **Check it.** Run `node <skill-dir>/scripts/lint.ts <file.html>` and fix every `FAIL`. Then look at it: screenshot at 1280 in dark and 390 in light (a `paper` sheet or board: both in light), with reduced motion so the entrances are settled (T3 Code: `mcp__t3-code__html_preview` with `appearance`; otherwise headless Chromium with `--force-prefers-reduced-motion`). Fix overflow, clipped text and anything that scrolls sideways. For slides, also look at every slide at 1280×720 in light and in dark: scroll to each with `window.scrollTo({top: i * innerHeight, behavior: "instant"})` in Playwright, since a `#s3` link in a headless screenshot catches it mid-scroll. Completion: the lint exits 0, and every screenshot was read.
 6. **Publish.** Check with the target's CLI first; it must print `Ready.`. Run the Postplan CLI from `~`.
    - **Postplan:**
      ```sh
@@ -49,7 +49,7 @@ Turn a plan into a page the user reads at a glance: where it stands, what is und
 
 ## How it differs from arc-html-response
 
-This skill makes plan pages only, with its own layouts and lint. In `arc` its colours and fonts are `arc-design`'s tokens, so a plan and a write-up read as one family. The differences are the layouts, the `light-dark()` form of the tokens, and the slides' scroll-driven motion. So check plan pages with this skill's `lint.mjs`, never with `arc-html-response/scripts/lint.sh` or `check-tokens.mjs`.
+This skill makes plan pages only, with its own layouts and lint. In `arc` its colours and fonts are `arc-design`'s tokens, so a plan and a write-up read as one family. The differences are the layouts, the `light-dark()` form of the tokens, and the slides' scroll-driven motion. So check plan pages with this skill's `lint.ts`, never with `arc-html-response/scripts/lint.sh` or `check-tokens.mjs`.
 
 `paper` is a look exception that `arc-design` lists. It loads three web fonts from Google Fonts through one `<link>` block, which `postplan@0.0.6` and Miniplan accept and serve with `font-src https:`. A write-up that isn't a plan but should match it is an `arc-html-response` page on its own `paper` theme.
 
@@ -59,9 +59,9 @@ This skill makes plan pages only, with its own layouts and lint. In `arc` its co
 - [sheet.html](sheet.html), [board.html](board.html), [slides.html](slides.html): the three templates in `arc`, with every part marked.
 - [themes/arc.css](themes/arc.css), [themes/paper.css](themes/paper.css): each theme's tokens, and Arc's rules. The only place to edit them.
 - [examples/](examples/): four finished pages, which are also the lint's test fixtures. The nine-phase sheet, the board and the slides are in `arc`; `skill-plan-sheet.html` is in `paper`. Copy their form, not their facts: this skill's own plan dates from before `arc` was the default.
-- `scripts/apply-theme.mjs`: puts a theme on a page, in place of the one it has.
-- `scripts/lint.mjs`: the page's theme and the static page rules. `tests/test-lint.sh` tests it.
+- `scripts/apply-theme.ts`: puts a theme on a page, in place of the one it has.
+- `scripts/lint.ts`: the page's theme and the static page rules. `tests/test-lint.sh` tests it.
 
 ## Maintaining this skill
 
-Run `bash <skill-dir>/tests/test-lint.sh` after any change to a template, an example, a theme or the lint. After a change to `themes/arc.css`, run `apply-theme.mjs arc` on the three templates and the three `arc` examples; after one to `themes/paper.css`, run `apply-theme.mjs paper` on `examples/skill-plan-sheet.html`. The tests fail when a template or example is out of step, when Arc's values differ from `arc-design/tokens.css`, and `arc-html-response`'s theme tests fail when the two `paper` themes differ.
+Run `bash <skill-dir>/tests/test-lint.sh` after any change to a template, an example, a theme or the lint. After a change to `themes/arc.css`, run `apply-theme.ts arc` on the three templates and the three `arc` examples; after one to `themes/paper.css`, run `apply-theme.ts paper` on `examples/skill-plan-sheet.html`. The tests fail when a template or example is out of step, when Arc's values differ from `arc-design/tokens.css`, and `arc-html-response`'s theme tests fail when the two `paper` themes differ.

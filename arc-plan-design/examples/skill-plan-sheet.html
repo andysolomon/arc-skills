@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-/* theme: paper. Keep this :root block as it is; lint.mjs compares it. */
+/* theme: paper. Keep this :root block as it is; lint.ts compares it. */
 :root{
   color-scheme:light;
   --paper:#F6F5F0;
@@ -145,7 +145,7 @@ section .cap{margin-top:28px}
     <div class="box fill ph enter"><span class="n">1</span><div><p class="t">extract the look</p><p class="s">724 s film, 60 frames, 6 stills, 2 colours sampled</p></div><span class="kick done st">Done</span></div>
     <div class="box fill ph enter"><span class="n">2</span><div><p class="t">try it on Miniplan and Postplan</p><p class="s">4 variants, 8 uploads, every receipt "ok": true</p></div><span class="kick done st">Done</span></div>
     <div class="box fill ph enter"><span class="n">3</span><div><p class="t">pick a variant</p><p class="s">sheet for the plan, board for status</p></div><span class="kick done st">Done</span></div>
-    <div class="box lift ph enter"><span class="n">4</span><div><p class="t">write the skill</p><p class="s">SKILL.md, look.md, two templates, lint.mjs</p></div><span class="kick now st">Now →</span></div>
+    <div class="box lift ph enter"><span class="n">4</span><div><p class="t">write the skill</p><p class="s">SKILL.md, look.md, two templates, lint.ts</p></div><span class="kick now st">Now →</span></div>
     <div class="box ph enter"><span class="n">5</span><div><p class="t">evals</p><p class="s">evals.json and a fresh-agent run</p></div><span class="kick st">Next</span></div>
     <div class="box ghost ph enter"><span class="n">6</span><div><p class="t">ship</p><p class="s">pull request into main</p></div><span class="kick st">Later</span></div>
   </div>
@@ -157,7 +157,7 @@ section .cap{margin-top:28px}
   <div class="box tasks">
     <div class="task done"><span>look.md: tokens, states, rules</span><span class="kick done">Done</span></div>
     <div class="task done"><span>sheet.html and board.html</span><span class="kick done">Done</span></div>
-    <div class="task"><span>lint.mjs and its tests</span><span class="kick now">Now</span></div>
+    <div class="task"><span>lint.ts and its tests</span><span class="kick now">Now</span></div>
     <div class="task"><span>SKILL.md and the README row</span><span class="kick">Next</span></div>
   </div>
 </section>
@@ -185,7 +185,7 @@ section .cap{margin-top:28px}
 <section>
   <p class="kick"><b>05</b> Run it →</p>
   <h2>Check a page before it goes up.</h2>
-  <div class="term"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">node</span> arc-plan-design/scripts/lint.mjs plan.html<br><span class="k">npx</span> -y postplan@0.0.6 check plan.html <span class="d"># prints Ready.</span></div>
+  <div class="term"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">node</span> arc-plan-design/scripts/lint.ts plan.html<br><span class="k">npx</span> -y postplan@0.0.6 check plan.html <span class="d"># prints Ready.</span></div>
 </section>
 
 <dl class="packet">
