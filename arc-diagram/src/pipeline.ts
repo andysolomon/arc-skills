@@ -11,6 +11,7 @@ import {
 import { buildFallbackMxFile, embedDrawioContent } from "./export/drawio.ts";
 import { embedSvgFonts } from "./export/fonts.ts";
 import type { Charset } from "./text/grid.ts";
+import { renderMermaidTextFallback } from "./text/mermaid.ts";
 import { renderDiagramHtml } from "./export/html.ts";
 import { renderSvgToPng } from "./export/png.ts";
 import { enrichSvgAccessibilityAndSource } from "./export/svg.ts";
@@ -33,12 +34,13 @@ export type OutputFormat = "svg" | "drawio.svg" | "html" | "png" | "ascii" | "an
 export const ALL_FORMATS: ReadonlyArray<OutputFormat> = ["svg", "drawio.svg", "html", "png"];
 /**
  * The diagram in characters: `ascii` is a plain `.txt`, `ansi` an `.ans` in the theme's colors
- * for a terminal. Only the curated renderers draw them, so they are written on request.
+ * for a terminal. Both default to Unicode box-drawing characters (`--charset ascii` uses `+`,
+ * `-` and `|` only), drawn by the curated renderer or Mermaid's text renderer on fallback.
  */
 export const TEXT_FORMATS: ReadonlyArray<OutputFormat> = ["ascii", "ansi"];
 /**
- * The formats written only on request, and only when a curated renderer drew the diagram.
- * `parts.json` lists the drawing's parts for another tool to build on: see `DiagramParts`.
+ * Optional formats written only on request (or with `--formats all`).
+ * `parts.json` lists a curated drawing's parts for another tool to build on: see `DiagramParts`.
  */
 export const CURATED_FORMATS: ReadonlyArray<OutputFormat> = [...TEXT_FORMATS, "parts.json"];
 
@@ -90,7 +92,7 @@ export interface RenderedDiagramArtifacts {
  * 2. Resolve theme & polarity (CLI overrides `%% @arc` annotations, which override defaults).
  * 3. Attempt curated renderer from the registry (unless `engine === "mermaid"`).
  * 4. Automatically fall back to `mermaid.render()` if diagram type is unsupported or curated renderer declines.
- * 5. Emit requested outputs (`svg`, `drawio.svg`, `html`, `png`, and from a curated renderer `ascii`, `ansi` and `parts.json`).
+ * 5. Emit requested outputs (`svg`, `drawio.svg`, `html`, `png`, `ascii`, `ansi`, and from a curated renderer `parts.json`).
  */
 export const renderDiagram = (
   source: string,
@@ -202,11 +204,7 @@ export const renderDiagram = (
           : `no curated renderer yet for diagram type "${prepared.diagramType}"`;
     }
 
-    const skipped = TEXT_FORMATS.filter((f) => formats.has(f) && (f === "ascii" ? ascii : ansi) === undefined);
-    if (skipped.length > 0) {
-      const who = engine === "mermaid-fallback" ? "only a curated renderer draws" : `the ${curatedRenderer?.name} extension doesn't draw`;
-      warnings.push(`No ${skipped.join(" or ")} output: ${who} a diagram in characters.`);
-    }
+    let textFallbackError: string | undefined;
     if (engine === "mermaid-fallback") {
       if (formats.has("parts.json")) warnings.push("No parts.json output: only a curated renderer lists a diagram's parts.");
       const fallback = yield* renderMermaidFallback(prepared.source, theme);
@@ -246,6 +244,33 @@ export const renderDiagram = (
           fallbackSvg: fallback.svg,
         });
       }
+
+      if (formats.has("ascii") || formats.has("ansi")) {
+        const textFallback = yield* renderMermaidTextFallback(prepared.source, theme, {
+          charset,
+          color: formats.has("ansi"),
+          title: options.title ?? ann.title,
+        }).pipe(Effect.result);
+
+        if (textFallback._tag === "Success") {
+          if (formats.has("ascii")) ascii = textFallback.success.text;
+          if (formats.has("ansi")) ansi = textFallback.success.ansi;
+          for (const w of textFallback.success.warnings) {
+            if (!warnings.includes(w)) warnings.push(w);
+          }
+        } else {
+          textFallbackError = textFallback.failure.message;
+        }
+      }
+    }
+
+    const skipped = TEXT_FORMATS.filter((f) => formats.has(f) && (f === "ascii" ? ascii : ansi) === undefined);
+    if (skipped.length > 0) {
+      const reason =
+        engine === "mermaid-fallback"
+          ? `mermaid.js could not draw "${prepared.diagramType}" in characters${textFallbackError !== undefined ? `: ${textFallbackError}` : ""}`
+          : `the ${curatedRenderer?.name} extension doesn't draw a diagram in characters`;
+      warnings.push(`No ${skipped.join(" or ")} output: ${reason}.`);
     }
 
     // The rasterizer reads the bundled font files itself, so it gets the SVG without them.

@@ -163,15 +163,82 @@ describe("arc-diagram CLI", () => {
     }
   });
 
-  it("writes no text for a diagram mermaid.js draws, and says why", () => {
+  it("draws a curated diagram with --formats unicode using box-drawing characters", () => {
     const outDir = mkdtempSync(join(tmpdir(), "arc-diagram-cli-"));
     try {
-      const stdout = execFileSync(process.execPath, [cliPath, "render", "-", "--out-dir", outDir, "--name", "pets", "--formats", "svg,ascii"], {
-        encoding: "utf8",
-        input: 'pie title Pets\n  "Dogs" : 3\n  "Cats" : 2\n',
-      });
-      assert.deepEqual(readdirSync(outDir), ["pets.svg"]);
-      assert.match(stdout, /\[ascii\] not written: only a curated renderer draws a diagram in characters/);
+      const stdout = execFileSync(
+        process.execPath,
+        [cliPath, "render", "-", "--out-dir", outDir, "--name", "deploy", "--formats", "unicode", "--json"],
+        {
+          encoding: "utf8",
+          input: "flowchart TD\n  Push --> Check{Tests pass?}\n  Check -->|Yes| Deploy\n  Check -->|No| Fix\n",
+        },
+      );
+      const summary = JSON.parse(stdout) as {
+        readonly engine: string;
+        readonly warnings: ReadonlyArray<string>;
+        readonly written: ReadonlyArray<{ readonly format: string; readonly path: string }>;
+      };
+      assert.equal(summary.engine, "curated-flowchart");
+      assert.deepEqual(summary.warnings, []);
+      assert.deepEqual(
+        summary.written.map((w) => `${w.format} ${w.path.slice(outDir.length + 1)}`),
+        ["ascii deploy.txt"],
+      );
+      const unicode = readFileSync(join(outDir, "deploy.txt"), "utf8");
+      assert.match(unicode, /[┌─│└◇▼►]/);
+      for (const label of ["Push", "Tests pass?", "Yes", "No", "Deploy", "Fix"]) {
+        assert.ok(unicode.includes(label), label);
+      }
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  it("draws Unicode, ASCII, and themed ANSI text for diagrams mermaid.js draws", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "arc-diagram-cli-"));
+    const pie = 'pie title Pets\n  "Dogs" : 3\n  "Cats" : 2\n';
+    try {
+      const unicodeJson = execFileSync(
+        process.execPath,
+        [cliPath, "render", "-", "--out-dir", outDir, "--name", "pets", "--formats", "svg,unicode,ansi", "--mode", "both", "--json"],
+        { encoding: "utf8", input: pie },
+      );
+      const summary = JSON.parse(unicodeJson) as {
+        readonly engine: string;
+        readonly warnings: ReadonlyArray<string>;
+        readonly written: ReadonlyArray<{ readonly format: string; readonly path: string }>;
+      };
+      assert.equal(summary.engine, "mermaid-fallback");
+      assert.deepEqual(summary.warnings, []);
+      assert.deepEqual(
+        summary.written.map((w) => `${w.format} ${w.path.slice(outDir.length + 1)}`),
+        ["ascii pets.txt", "svg pets-light.svg", "ansi pets-light.ans", "svg pets-dark.svg", "ansi pets-dark.ans"],
+      );
+      const unicode = readFileSync(join(outDir, "pets.txt"), "utf8");
+      assert.ok(unicode.includes("Dogs") && unicode.includes("Cats") && unicode.includes("█"), unicode);
+
+      const [light, dark] = ["light", "dark"].map((mode) => readFileSync(join(outDir, `pets-${mode}.ans`), "utf8"));
+      assert.notEqual(light, dark);
+      const strip = (text: string): string => text.replace(/\u001b\[[0-9;]*m/g, "");
+      assert.equal(strip(light!), strip(dark!));
+
+      execFileSync(
+        process.execPath,
+        [cliPath, "render", "-", "--out-dir", outDir, "--name", "pets-ascii", "--formats", "ascii", "--charset", "ascii"],
+        { encoding: "utf8", input: pie },
+      );
+      const ascii = readFileSync(join(outDir, "pets-ascii.txt"), "utf8");
+      assert.match(ascii, /^[\x20-\x7e\n]+$/);
+      assert.ok(ascii.includes("Dogs") && ascii.includes("#"), ascii);
+
+      const stdout = execFileSync(
+        process.execPath,
+        [cliPath, "render", "-", "--out-dir", outDir, "--name", "pets-parts", "--formats", "svg,unicode,parts.json"],
+        { encoding: "utf8", input: pie },
+      );
+      assert.match(stdout, /\[ascii\] .*pets-parts\.txt/);
+      assert.match(stdout, /\[parts\.json\] not written: only a curated renderer lists a diagram's parts/);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

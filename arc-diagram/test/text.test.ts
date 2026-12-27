@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import { renderDiagram } from "../src/pipeline.ts";
 import { TextGrid, displayWidth } from "../src/text/grid.ts";
+import { ansiFromMermaidStyledRows } from "../src/text/mermaid.ts";
 import { TextScene } from "../src/text/scene.ts";
+import { resolveThemeSync } from "../src/themes.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const example = (name: string): string => readFileSync(join(rootDir, "examples", `${name}.mmd`), "utf8");
@@ -175,12 +177,110 @@ describe("ascii and ansi formats", () => {
     }
   });
 
-  it("leaves a diagram that mermaid.js draws without text, and says so", async () => {
-    const out = await Effect.runPromise(renderDiagram("pie title Pets\n  \"Dogs\" : 3\n  \"Cats\" : 2", { formats: ["svg", "ascii", "ansi"] }));
+  it("draws Unicode, pure ASCII, and themed ANSI text for diagrams mermaid.js draws", async () => {
+    const pie = 'pie title Pets\n  "Dogs" : 3\n  "Cats" : 2\n';
+    const unicode = await Effect.runPromise(
+      renderDiagram(pie, { theme: "arc", mode: "dark", formats: ["svg", "ascii", "ansi"] }),
+    );
+    assert.equal(unicode.engine, "mermaid-fallback");
+    assert.deepEqual(unicode.warnings, []);
+    assert.ok(unicode.ascii !== undefined && unicode.ansi !== undefined);
+    assert.doesNotMatch(unicode.ascii, /\u001b/);
+    assert.ok(unicode.ascii.endsWith("\n"));
+    assert.ok(unicode.ascii.includes("Pets") && unicode.ascii.includes("Dogs") && unicode.ascii.includes("█"), unicode.ascii);
+
+    const { paper } = unicode.theme.tokens;
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(paper.slice(i, i + 2), 16));
+    const colored = unicode.ansi.trimEnd().split("\n");
+    for (const row of colored) {
+      assert.ok(row.endsWith("\u001b[0m"), row);
+      assert.ok(row.includes(`48;2;${r};${g};${b}m`), row);
+    }
+    const drawing = unicode.ascii.trimEnd().split("\n");
+    assert.deepEqual(
+      colored.slice(1, -1).map((row) => plain(row).slice(2).trimEnd()),
+      drawing,
+    );
+
+    const ascii = await Effect.runPromise(
+      renderDiagram(pie, { theme: "arc", mode: "light", formats: ["ascii", "ansi"], charset: "ascii" }),
+    );
+    assert.equal(ascii.engine, "mermaid-fallback");
+    assert.deepEqual(ascii.warnings, []);
+    assert.ok(ascii.ascii !== undefined && ascii.ansi !== undefined);
+    assert.match(ascii.ascii, /^[\x20-\x7e\n]+$/);
+    assert.ok(ascii.ascii.includes("Dogs") && ascii.ascii.includes("#"), ascii.ascii);
+    assert.notEqual(ascii.ansi, unicode.ansi);
+  });
+
+  it("draws Mermaid text fallback across fallback diagram types and --engine mermaid", async () => {
+    const cases: ReadonlyArray<readonly [string, string, RegExp]> = [
+      ["mindmap", "mindmap\n  root((Root))\n    Alpha\n    Beta\n", /[├└]/],
+      ["timeline", "timeline\n  title History\n  2024 : Launch\n  2025 : Scale\n", /└─/],
+      ["gitGraph", "gitGraph\n  commit\n  branch dev\n  commit\n  checkout main\n  merge dev\n", /[●┌┐│─]/],
+      ["quadrantChart", "quadrantChart\n  title Reach\n  x-axis Low --> High\n  y-axis Low --> High\n  A: [0.3, 0.6]\n", /[┌┬┐├┼┤└┴┘]/],
+      ["journey", "journey\n  title Day\n  section Work\n    Code: 5: Me\n", /●/],
+    ];
+    for (const [name, source, unicodePattern] of cases) {
+      const uni = await Effect.runPromise(renderDiagram(source, { formats: ["ascii"] }));
+      assert.equal(uni.engine, "mermaid-fallback", name);
+      assert.ok(uni.ascii !== undefined && unicodePattern.test(uni.ascii), `${name}: ${uni.ascii}`);
+      const asc = await Effect.runPromise(renderDiagram(source, { formats: ["ascii"], charset: "ascii" }));
+      assert.ok(asc.ascii !== undefined && /^[\x20-\x7e\n]+$/.test(asc.ascii), `${name} ascii: ${asc.ascii}`);
+    }
+
+    const deploy = "flowchart TD\n  Push --> Check{Tests pass?}\n  Check -->|Yes| Deploy\n  Check -->|No| Fix\n";
+    const uniFlow = await Effect.runPromise(
+      renderDiagram(deploy, { engine: "mermaid", formats: ["ascii"], title: "Deploy flow" }),
+    );
+    assert.equal(uniFlow.engine, "mermaid-fallback");
+    assert.match(uniFlow.ascii!, /^Deploy flow\n\n/);
+    assert.match(uniFlow.ascii!, /[┌─│└◇▼]/);
+    const ascFlow = await Effect.runPromise(
+      renderDiagram(deploy, { engine: "mermaid", formats: ["ascii"], charset: "ascii" }),
+    );
+    assert.match(ascFlow.ascii!, /^[\x20-\x7e\n]+$/);
+    assert.ok(ascFlow.ascii!.includes("+------+") || ascFlow.ascii!.includes("| Push |"), ascFlow.ascii);
+
+    // Explicit Mermaid classDef colors carry through into ANSI fallback output.
+    const styled = [
+      "flowchart TD",
+      "  A[Build] --> B[Page on-call]",
+      "  classDef incident fill:#c00,color:#fff",
+      "  class B incident",
+    ].join("\n");
+    const out = await Effect.runPromise(renderDiagram(styled, { formats: ["ascii", "ansi"], theme: "arc", mode: "dark" }));
     assert.equal(out.engine, "mermaid-fallback");
-    assert.equal(out.ascii, undefined);
-    assert.equal(out.ansi, undefined);
-    assert.ok(out.warnings.some((w) => /^No ascii or ansi output/.test(w)), out.warnings.join("\n"));
+    assert.ok(out.ascii !== undefined && out.ascii.includes("Page on-call"));
+    assert.ok(out.ansi !== undefined && out.ansi.includes("48;2;204;0;0") && out.ansi.includes("38;2;255;255;255"));
+
+    // Matching explicit title is not duplicated on top of Mermaid's own title line.
+    const titledPie = await Effect.runPromise(
+      renderDiagram('pie title Pets\n  "Dogs" : 3\n  "Cats" : 2\n', { formats: ["ascii"], title: "Pets" }),
+    );
+    assert.equal(titledPie.ascii!.match(/\bPets\b/g)?.length, 1);
+  });
+
+  it("renders Mermaid styled rows with named/hsl colors, bold/italic, and wide characters", () => {
+    const theme = resolveThemeSync("arc", "dark");
+    const ansi = ansiFromMermaidStyledRows(
+      [
+        [
+          { text: "日本", role: "label", style: { foreground: "white", background: "red", bold: true } },
+          { text: " ", role: "fill", style: { background: "hsl(120 100% 25%)" } },
+          { text: "ok", role: "connector", style: { italic: true, foreground: "not-a-color" } },
+        ],
+      ],
+      theme,
+      "Heading",
+    );
+    const rows = ansi.trimEnd().split("\n");
+    assert.equal(rows.length, 5);
+    assert.equal(plain(rows[1]!).trim(), "Heading");
+    assert.ok(rows[3]!.includes("38;2;255;255;255") && rows[3]!.includes("48;2;255;0;0"));
+    assert.ok(rows[3]!.includes("48;2;0;128;0"));
+    assert.ok(rows[3]!.includes(";3;") || rows[3]!.includes("[3;"));
+    assert.equal(displayWidth(plain(rows[0]!)), displayWidth(plain(rows[3]!)));
   });
 
   it("is not written unless asked for", async () => {

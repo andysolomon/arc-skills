@@ -26,7 +26,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
 
    Optional flags:
 
-   - `--formats ascii,ansi` draws a curated diagram in characters: a `.txt` file, and an `.ans` file in the theme's colors. `--charset ascii` uses `+`, `-` and `|` alone.
+   - `--formats unicode,ansi` (or `ascii,ansi`) draws any diagram in characters (curated or Mermaid fallback): a `.txt` file, and an `.ans` file in the theme's colors. `--charset unicode` (default) uses box-drawing characters; `--charset ascii` uses 7-bit `+`, `-` and `|` only.
    - `--formats parts.json` lists a curated drawing's nodes and lines, with their boxes and CSS selectors, for a tool that builds on the SVG.
    - `--dots` adds a dot pattern to the paper.
    - `--framed` puts a border around the diagram in the HTML.
@@ -37,7 +37,7 @@ Write every diagram in valid Mermaid syntax. Render it through the command line 
    - `--json` prints the engine, size, warnings and written paths.
 
    Completion: the command exits 0 and every requested file exists.
-5. **Check the output.** Read the PNG, not the SVG or HTML (15 times the tokens or more), to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing, return the valid fenced `mermaid` code block and state the exact blocker.
+5. **Check the output.** Read the PNG (or `.txt` for text output), not the SVG or HTML (15 times the tokens or more), to confirm arrows point to the right targets, text does not overlap lifelines or boxes, and contrast holds. If Node 24 or dependencies are missing, return the valid fenced `mermaid` code block and state the exact blocker.
 
 ## Review and share
 

@@ -18,7 +18,14 @@ import { linkCmd, reviewCmd } from "./remote/commands.ts";
 import { THEME_NAMES, type FontSource, type ModeOption } from "./themes.ts";
 
 const VALID_FORMATS = new Set<string>([...ALL_FORMATS, ...CURATED_FORMATS]);
-const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = { drawio: "drawio.svg", txt: "ascii", text: "ascii", ans: "ansi", parts: "parts.json" };
+const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = {
+  drawio: "drawio.svg",
+  txt: "ascii",
+  text: "ascii",
+  unicode: "ascii",
+  ans: "ansi",
+  parts: "parts.json",
+};
 
 const parseFormats = (raw: string): ReadonlyArray<OutputFormat> => {
   const parts = raw
@@ -52,11 +59,15 @@ const readStdin = (): Effect.Effect<string> =>
       }),
   );
 
-/** Says which formats were asked for and not written, which happens when Mermaid drew the diagram. */
+/** Says which formats were asked for and not written. */
 const reportSkipped = (asked: ReadonlyArray<OutputFormat>, written: ReadonlyArray<{ readonly format: OutputFormat }>, byMermaid: boolean) => {
   const skipped = TEXT_FORMATS.filter((f) => asked.includes(f) && !written.some((w) => w.format === f));
   return Effect.gen(function* () {
-    if (skipped.length > 0) yield* Console.log(`  [${skipped.join(", ")}] not written: ${byMermaid ? "only a curated renderer draws" : "this extension doesn't draw"} a diagram in characters`);
+    if (skipped.length > 0) {
+      yield* Console.log(
+        `  [${skipped.join(", ")}] not written: ${byMermaid ? "mermaid.js could not draw this diagram in characters" : "this extension doesn't draw a diagram in characters"}`,
+      );
+    }
     if (asked.includes("parts.json") && !written.some((w) => w.format === "parts.json")) {
       yield* Console.log("  [parts.json] not written: only a curated renderer lists a diagram's parts");
     }
@@ -116,11 +127,11 @@ const renderCmd = Command.make(
     formats: Flag.String("formats").pipe(
       Flag.withAlias("f"),
       Flag.withDefault("svg,drawio.svg,html,png"),
-      Flag.withDescription("Comma-separated output formats: svg,drawio.svg,html,png, plus ascii (.txt), ansi (.ans, colored for a terminal) and parts.json (where each node and line is, for other tools), or all"),
+      Flag.withDescription("Comma-separated output formats: svg,drawio.svg,html,png, plus unicode/ascii (.txt), ansi (.ans, colored for a terminal) and parts.json (where each node and line is, for other tools), or all"),
     ),
     charset: Flag.Literals("charset", ["unicode", "ascii"] as const).pipe(
       Flag.withDefault("unicode" as const),
-      Flag.withDescription("What ascii and ansi draw with: unicode (box-drawing characters) or ascii (+, - and | only)"),
+      Flag.withDescription("Character set for text and ansi output: unicode (default, box-drawing characters) or ascii (7-bit +, - and | only)"),
     ),
     title: Flag.String("title").pipe(
       Flag.optional,
