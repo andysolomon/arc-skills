@@ -7,12 +7,14 @@
 #
 # The template tests use mktemp, so set TMPDIR to a disk with a few GB free when /tmp is small.
 # Not run here or in CI: the eval cases themselves and evals/text-ablation. Both need a model.
+# The checks in scripts/ are TypeScript on Effect. This installs their packages (scripts/package.json)
+# once, when scripts/node_modules/effect is missing. Without the network it skips them, except in CI.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 what="${1:-all}"
-pass=0; fail=0
+pass=0; fail=0; skip=0
 step() { # step <label> <command...>
   local label="$1"; shift
   local log; log="$(mktemp)"
@@ -23,15 +25,16 @@ step() { # step <label> <command...>
 
 CHECKS=(
   "skills install as open agent skills|bash scripts/check-skills.sh"
-  "repo text: links, pins, repeats, budget|node scripts/check-text.mjs"
+  "repo text: links, pins, repeats, budget|node scripts/check-text.ts"
   "machine sync|bash scripts/test-sync.sh"
-  "CI job selector|node scripts/test-ci-jobs.mjs"
+  "CI job selector|node scripts/test-ci-jobs.ts"
+  "scripts typecheck|npm --prefix scripts run --silent typecheck"
   "token copies match arc-design|node arc-design/scripts/check-tokens.mjs"
   "component kit tokens match arc-design|node arc-design/scripts/check-tokens.mjs arc-html-response/components.html"
   "Salesforce token module matches arc-design|node arc-salesforce-engineering/template/scripts/sync-tokens.mjs arc-design/tokens.css --check"
-  "skills are manual-only and follow the rules|node scripts/check-skill-rules.mjs"
-  "evals files are well formed|node scripts/check-evals.mjs"
-  "arc-sf limits tables agree|node scripts/check-sf-limits.mjs"
+  "skills are manual-only and follow the rules|node scripts/check-skill-rules.ts"
+  "evals files are well formed|node scripts/check-evals.ts"
+  "arc-sf limits tables agree|node scripts/check-sf-limits.ts"
   "page lint tests|bash arc-html-response/tests/test-lint.sh"
   "page layout tests|bash arc-html-response/tests/test-layout.sh"
   "page figure tests|bash arc-html-response/tests/test-figure.sh"
@@ -65,13 +68,39 @@ TEMPLATES=(
   "arc-diagram-content example film, built|bash arc-diagram-content/tests/test-film.sh"
   "arc-interaction and arc-3d together|bash arc-3d/tests/test-combine.sh"
 )
-run() { local entry; for entry in "$@"; do step "${entry%%|*}" bash -c "${entry#*|}"; done; }
 
+# Installs the packages that the TypeScript checks in scripts/ need. Sets NEEDS_PACKAGES when it can't.
+NEEDS_PACKAGES=""
+install_packages() {
+  [ -d scripts/node_modules/effect ] && return 0
+  local log; log="$(mktemp)"
+  if (cd scripts && npm ci --no-audit --no-fund) > "$log" 2>&1; then rm -f "$log"; return 0; fi
+  if [ -n "${CI:-}" ]; then
+    echo "FAIL cannot install the packages of scripts/ (npm ci in scripts/), so no TypeScript check can run"
+    tail -15 "$log" | sed 's/^/  /'; rm -f "$log"; exit 1
+  fi
+  rm -f "$log"; NEEDS_PACKAGES=1
+  echo "note: the packages of scripts/ are not installed and npm ci failed (no network?): the checks that run scripts/ are skipped"
+}
+run() {
+  local entry command
+  for entry in "$@"; do
+    command="${entry#*|}"
+    if [ -n "$NEEDS_PACKAGES" ] && [[ "$command" == "node scripts/"* || "$command" == "npm --prefix scripts "* ]]; then
+      echo "SKIP ${entry%%|*} (packages of scripts/ not installed)"; skip=$((skip + 1)); continue
+    fi
+    step "${entry%%|*}" bash -c "$command"
+  done
+}
+
+case "$what" in
+  checks|all) install_packages ;;
+esac
 case "$what" in
   checks) run "${CHECKS[@]}" ;;
   templates) run "${TEMPLATES[@]}" ;;
   all) run "${CHECKS[@]}"; run "${TEMPLATES[@]}" ;;
   *) echo "usage: bash scripts/ci.sh [checks|templates]"; exit 2 ;;
 esac
-echo "--- $pass passed, $fail failed"
+echo "--- $pass passed, $fail failed$([ "$skip" -gt 0 ] && echo ", $skip skipped")"
 [ "$fail" -eq 0 ]

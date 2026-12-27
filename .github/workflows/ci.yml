@@ -1,6 +1,6 @@
 # Checks every skill on main and once a week (pinned packages and the skills installer can still
 # change under us). Pull requests run the fast checks plus only the template/overlay jobs whose
-# skill or dependency paths changed (scripts/select-ci-jobs.mjs).
+# skill or dependency paths changed (scripts/select-ci-jobs.ts).
 # scripts/ci.sh runs the same steps locally.
 # Not run here: the eval cases and the text ablation, which need a model.
 name: ci
@@ -32,18 +32,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The selector is TypeScript on Effect: it needs the packages of scripts/. If they can't be
+      # installed, or the selector can't run, this job fails and so does the run.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: scripts
       - id: select
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            node scripts/select-ci-jobs.mjs --base "$BASE_SHA"
+            node scripts/select-ci-jobs.ts --base "$BASE_SHA"
           else
-            node scripts/select-ci-jobs.mjs --all
+            node scripts/select-ci-jobs.ts --all
           fi
 
   checks:

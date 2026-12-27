@@ -15,7 +15,7 @@ Create or revise a skill so it predictably changes agent behavior without carryi
 3. **Disclose reference.** Keep only always-needed steps in `SKILL.md`; move branch-specific templates, rubrics, examples, command recipes, and long checklists to linked sibling markdown files. Completion: `SKILL.md` is short enough to scan and every pointer says when to read its target.
 4. **Prune for predictability.** Apply [`GREAT_SKILL_PRINCIPLES.md`](GREAT_SKILL_PRINCIPLES.md): remove duplication, sediment, no-ops, vague encouragement, and weak trigger prose. Prefer one strong leading word over repeated explanation. Completion: every remaining line changes invocation or execution behavior.
 5. **Add eval hooks.** If the repo uses `arc-skill-eval`, add or update `evals/evals.json` with at least one positive path and one adjacent negative. Completion: the skill has runnable coverage or an explicit reason coverage is deferred.
-6. **Check it.** Run the repo's skill checks. In arc-skills that is `node scripts/check-skill-rules.mjs` and `npx -y arc-skill-eval audit <skill>`. Completion: both pass, or the reply names what failed.
+6. **Check it.** Run the repo's skill checks. In arc-skills that is `node scripts/check-skill-rules.ts` and `npx -y arc-skill-eval audit <skill>`. Completion: both pass, or the reply names what failed.
 7. **Report the contract.** Summarize created/changed files, invocation mode, disclosed references, eval coverage, and any assumptions the user should verify. Completion: the user can run or install the skill from the paths you provide.
 
 ## Output contract
