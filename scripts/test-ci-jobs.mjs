@@ -36,7 +36,7 @@ assert.deepEqual(
 
 // 3. Single-skill changes select only their own jobs.
 assert.deepEqual(namesOf(['arc-diagram/src/diagrams/flowchart/layout.ts']), ['arc-diagram renderer', 'arc-diagram-content example film, built']);
-assert.deepEqual(namesOf(['arc-diagram-content/scripts/lib/scenes.mjs']), ['arc-diagram-content example film, built']);
+assert.deepEqual(namesOf(['arc-diagram-content/scripts/lib/scenes.ts']), ['arc-diagram-content example film, built']);
 assert.deepEqual(namesOf(['.agents/skills/formal-arc-diagram/claims/nothing-off-canvas/sync.json']), ['arc-diagram renderer']);
 assert.deepEqual(namesOf(['arc-salesforce-engineering/SKILL.md']), ['arc-salesforce-engineering template']);
 assert.deepEqual(namesOf(['arc-formal-verification/assets/formal.mjs']), ['arc-formal-verification example, checked']);
