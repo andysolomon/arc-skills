@@ -10,6 +10,10 @@
 # The overlay replaces nine template files. If the app has changed any of them, this stops
 # before it writes anything and lists them: merge those by hand instead. Every addition in
 # an overlay file is marked with a comment that starts "arc-interaction".
+#
+# The checks are TypeScript on Effect, which runs on @effect/platform-node. An app made from an
+# older template lacks it: this installs the release that matches the app's effect, and lints with
+# the scripts/check-styles.mjs the app has.
 set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +23,8 @@ HAIRLINE=0.5.1
 
 [ -f "$APP/package.json" ] && [ -f "$APP/src/main.ts" ] || { echo "$APP is not an app made from arc-web-production's template"; exit 1; }
 
-# Refuse to overwrite a template file the app has changed.
+# Refuse to overwrite a template file the app has changed. That includes an app that already has
+# this overlay: applying it again would undo values tuned in src/interaction/constants.ts.
 changed=()
 while read -r sum file; do
   [ -f "$APP/$file" ] || continue
@@ -36,6 +41,13 @@ fi
 cp -R "$SKILL_DIR/overlay/." "$APP/"
 cd "$APP"
 npm install --save-exact --no-audit --no-fund "motion@$MOTION" "@lucasmarkes/hairline@$HAIRLINE"
+# The TypeScript checks run on Effect's Node platform, which an app made from an older template
+# lacks. Add the release that matches the app's effect.
+if ! node -e 'const p = require("./package.json"); process.exit((p.devDependencies || {})["@effect/platform-node"] || (p.dependencies || {})["@effect/platform-node"] ? 0 : 1)'; then
+  effect="$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/effect/package.json", "utf8")).version' 2>/dev/null || true)"
+  if [ -n "$effect" ]; then npm install --save-dev --save-prefix='~' --no-audit --no-fund "@effect/platform-node@$effect"
+  else echo "effect is not installed in $APP: add @effect/platform-node yourself, at the version of its effect" >&2; fi
+fi
 # Add to the scripts instead of replacing them, so another level's checks stay.
 node -e '
   const fs = require("node:fs")
@@ -46,13 +58,15 @@ node -e '
     if (current.includes(step)) return
     pkg.scripts[name] = current === "" ? step : current + " && " + step
   }
+  // An app made from an older template has scripts/check-styles.mjs, not .ts: lint with the one it has.
+  const styles = fs.existsSync("scripts/check-styles.ts") ? "ts" : "mjs"
   add("test", "node test/interaction.test.ts")
-  add("lint:styles", "node scripts/check-styles.mjs src/interaction.css")
-  if (!pkg.scripts["lint:interaction"]) pkg.scripts["lint:interaction"] = "node scripts/check-interaction.mjs"
+  add("lint:styles", "node scripts/check-styles." + styles + " src/interaction.css")
+  if (!pkg.scripts["lint:interaction"]) pkg.scripts["lint:interaction"] = "node scripts/check-interaction.ts"
   if (!pkg.scripts.check) pkg.scripts.check = "npm run typecheck && npm test && npm run lint:styles"
   add("check", "npm run lint:interaction")
   if (!pkg.scripts.preview) pkg.scripts.preview = "vite preview"
-  if (!pkg.scripts["browser:check"]) pkg.scripts["browser:check"] = "node scripts/browser-check.mjs"
+  if (!pkg.scripts["browser:check"]) pkg.scripts["browser:check"] = "node scripts/browser-check.ts"
   fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")
 '
 echo "arc-interaction overlay applied to $APP. Next: npm run check"

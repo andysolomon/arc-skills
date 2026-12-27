@@ -11,8 +11,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p cloudflare",
     "test": "node test/app.test.ts && node test/commands.test.ts && node test/api.test.ts",
-    "lint:styles": "node scripts/check-styles.mjs",
-    "lint:program": "node scripts/check-program.mjs",
+    "lint:styles": "node scripts/check-styles.ts",
+    "lint:program": "node scripts/check-program.ts",
     "check": "npm run typecheck && npm test && npm run lint:styles && npm run lint:program",
     "api:check": "node scripts/api-check.ts",
     "static": "node scripts/render-static.ts",
@@ -27,6 +27,7 @@
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
     "@cloudflare/workers-types": "^5.20261123.1",
+    "@effect/platform-node": "~4.1.4",
     "@foldkit/vite-plugin": "0.29.1",
     "@types/node": "^26.6.6",
     "alchemy": "2.0.0-beta.87",

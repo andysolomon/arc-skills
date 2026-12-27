@@ -79,8 +79,24 @@ else
   web=$!
   wait_for "http://127.0.0.1:$webport/" || true
   export CHROME_PATH="$browser"
-  step "$label" node scripts/browser-check.mjs "http://127.0.0.1:$webport"
+  step "$label" node scripts/browser-check.ts "http://127.0.0.1:$webport"
 fi
+
+# An app made from an older template has scripts/check-styles.mjs and no @effect/platform-node.
+# A stub stands in for npm and logs what it is asked to install.
+old="$WORK/old-app"; mkdir -p "$old/src" "$old/scripts" "$old/node_modules/effect" "$WORK/stub"
+cp "$TEMPLATE_DIR/src/main.ts" "$old/src/main.ts"; : > "$old/scripts/check-styles.mjs"
+echo '{"version":"4.1.4"}' > "$old/node_modules/effect/package.json"
+printf '#!/bin/sh\necho "$@" >> "%s/npm.log"\n' "$WORK/stub" > "$WORK/stub/npm"; chmod +x "$WORK/stub/npm"
+printf '%s\n' '{"scripts":{"test":"node test/app.test.ts","lint:styles":"node scripts/check-styles.mjs","check":"npm run typecheck && npm test && npm run lint:styles"}}' > "$old/package.json"
+step "an older app: the lint uses its check-styles.mjs, and platform-node matches its effect" \
+  env PATH="$WORK/stub:$PATH" bash -c 'bash "$1/scripts/apply-overlay.sh" "$2" &&
+    grep -qF "check-styles.mjs && node scripts/check-styles.mjs src/interaction.css" "$2/package.json" &&
+    grep -qF "@effect/platform-node@4.1.4" "$3"' _ "$SKILL_DIR" "$old" "$WORK/stub/npm.log"
+# A second apply must not write: it would undo values the app tuned.
+echo '// tuned in the app' >> "$old/src/interaction/constants.ts"
+step "a second apply is refused and keeps the app's tuned constants" bash -c '
+  ! bash "$1/scripts/apply-overlay.sh" "$2" && tail -1 "$2/src/interaction/constants.ts" | grep -q "tuned in the app"' _ "$SKILL_DIR" "$old"
 
 echo "--- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

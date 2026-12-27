@@ -36,8 +36,8 @@ The overlay adds these files to the template's split. Keep the split.
 | `src/interaction/figure.ts` | The empty-state figure. |
 | `src/mounts.ts` | Every Mount. The only file that joins DOM code to Messages. |
 | `src/interaction.css` | The swipe row, the list, the figure's token mapping. Loaded from `entry.ts`. |
-| `scripts/check-interaction.mjs` | `npm run lint:interaction`. Fails on a rule below that a style lint can't see. |
-| `scripts/browser-check.mjs` | `npm run browser:check`. The real-browser proof. |
+| `scripts/check-interaction.ts` | `npm run lint:interaction`. Fails on a rule below that a style lint can't see. |
+| `scripts/browser-check.ts` | `npm run browser:check`. The real-browser proof. |
 | `test/interaction.test.ts` | Story, Scene and pure-function tests. |
 
 The files in `src/interaction/` import no Foldkit and no Effect. That keeps the Mounts thin, and it lets `velocityOf` and `decideRelease` run in a Node test. Every file except `entry.ts` still imports cleanly in Node: `motion` 14.14.0 and `@lucasmarkes/hairline` 0.5.1 were both imported in Node 26 with no error.
@@ -63,7 +63,7 @@ The files in `src/interaction/` import no Foldkit and no Effect. That keeps the 
 
 ## Motion in a Foldkit Mount
 
-Motion's plain `animate()` (the `motion` package, never `motion/react`) works inside a Mount. Proven on `motion` 14.14.0, `foldkit` 0.171.0 and Chromium 152. `scripts/browser-check.mjs` shows a spring started in a Mount running frame by frame, and the end of an exit reaching the Model as a Message and the API as one `DELETE`. A one-off probe, not kept in the overlay, showed the `acquireRelease` release running when the element left the DOM.
+Motion's plain `animate()` (the `motion` package, never `motion/react`) works inside a Mount. Proven on `motion` 14.14.0, `foldkit` 0.171.0 and Chromium 152. `scripts/browser-check.ts` shows a spring started in a Mount running frame by frame, and the end of an exit reaching the Model as a Message and the API as one `DELETE`. A one-off probe, not kept in the overlay, showed the `acquireRelease` release running when the element left the DOM.
 
 What the tests found. Each of these cost time and none is in Motion's type files:
 
@@ -95,7 +95,7 @@ They can't be CSS tokens. A spring has no duration to name. Its length comes fro
 | `EXIT_MARGIN_PX` | 24 | How far past its own width a dismissed row stops. |
 | `LAYOUT_MIN_MOVE_PX` | 0.5 | A row that moved less is not animated. |
 
-These are taste values, tuned by hand on a 358 px row. Change them in the one file. `scripts/browser-check.mjs` reads the same module, so its drags stay on the right side of each threshold.
+These are taste values, tuned by hand on a 358 px row. Change them in the one file. `scripts/browser-check.ts` reads the same module, so its drags stay on the right side of each threshold.
 
 ## The swipe (`src/interaction/swipe.ts`)
 

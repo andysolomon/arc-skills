@@ -1,5 +1,5 @@
 /* arc-interaction styles: the swipe row, the list that moves its rows, the empty-state figure.
-   Loaded from entry.ts. Linted like styles.css: node scripts/check-styles.mjs src/interaction.css
+   Loaded from entry.ts. Linted like styles.css: node scripts/check-styles.ts src/interaction.css
    Nothing here animates. The spring and the layout move run in script (src/interaction/), and
    their numbers live in src/interaction/constants.ts, because a spring has no duration to tokenise. */
 

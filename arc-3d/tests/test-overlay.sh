@@ -47,7 +47,7 @@ step "scene lint (no colour literal, three.js only in scene.ts, exact pins)" npm
 step "the scene lint can fail (a hex colour in scene code)" bash -c '
   cp src/scene/scene.ts .scene.ts.bak; trap "mv .scene.ts.bak src/scene/scene.ts" EXIT
   echo "const stray = \"#ff0000\"" >> src/scene/scene.ts
-  ! node scripts/check-scene.mjs'
+  ! node scripts/check-scene.ts'
 step "a Scene test can fail (a wrong screen text)" bash -c '
   cp test/scene.test.ts .scene.test.ts.bak; trap "mv .scene.test.ts.bak test/scene.test.ts" EXIT
   sed -i.bak "s/Loading the chart…\")/Loading the graph…\")/" test/scene.test.ts; rm -f test/scene.test.ts.bak
@@ -81,13 +81,13 @@ else
   web=$!
   for _ in $(seq 1 50); do curl -sf "http://127.0.0.1:$web_port/api/notes" > /dev/null 2>&1 && break; sleep 0.3; done
   before=$pass
-  step "$label" env CHROME_PATH="$browser" node test/scene.browser.mjs "http://127.0.0.1:$web_port"
+  step "$label" env CHROME_PATH="$browser" node test/scene.browser.ts "http://127.0.0.1:$web_port"
   if [ "$pass" -gt "$before" ]; then grep -E '^(ok|SKIP|---) ' "$WORK/.step.log" | sed 's/^/  /'; fi
   # The browser test can fail too: point it at a page where the bar colour is wrong.
   step "the browser test can fail (a wrong --c1 in the test's copy of the tokens)" bash -c '
     cp src/tokens.css .tokens.css.bak; trap "mv .tokens.css.bak src/tokens.css" EXIT
     perl -0pi -e "s/--c1:#ff2e93/--c1:#00ff00/" src/tokens.css
-    ! env CHROME_PATH="$1" node test/scene.browser.mjs "$2"' _ "$browser" "http://127.0.0.1:$web_port"
+    ! env CHROME_PATH="$1" node test/scene.browser.ts "$2"' _ "$browser" "http://127.0.0.1:$web_port"
 fi
 
 echo "--- $pass passed, $fail failed"

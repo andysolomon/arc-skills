@@ -9,7 +9,7 @@ Read this when you write the tests for a Mount. A gesture needs three kinds of t
 | Scene | Node | The Mount is in the view, and its Message changes the Model and the screen. | The Mount's body. A Scene has no DOM, so no pointer event and no animation ever runs. |
 | Browser check | Chromium | The row moves, the spring runs, the neighbours travel, reduced motion, the figure. | Nothing about other browsers. |
 
-All but the last are in `test/interaction.test.ts`. The last is `scripts/browser-check.mjs`.
+All but the last are in `test/interaction.test.ts`. The last is `scripts/browser-check.ts`.
 
 ## Story: the Message is a fact, `update` decides
 
