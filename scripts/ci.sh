@@ -48,6 +48,7 @@ CHECKS=(
   "arc-3d entry guard|bash arc-3d/tests/test-entry-guard.sh"
   "diagram film storyboard, timing and camera|node --test arc-diagram-content/tests/film.test.mjs"
   "eval runner and tally|bash arc-eval/tests/test-eval.sh"
+  "Salesforce JWT exchange|bash arc-sf-jwt-bearer/tests/test-jwt.sh"
 )
 TEMPLATES=(
   "arc-web-production template|bash arc-web-production/tests/test-template.sh"
