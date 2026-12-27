@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { equals, includes, isTrue, match, notMatch } from "effect/testing/Assert";
 import { embedCharts } from "../src/embed.ts";
-import { layoutPlot, niceTicks } from "../src/geometry.ts";
+import { FRAME, layoutPlot, niceTicks } from "../src/geometry.ts";
 import { chartCss, ChartSourceError, parseChart, renderFragment, renderPage, renderSvg, type XySpec } from "../src/index.ts";
 import { cell, label, percent, tickLabels } from "../src/numbers.ts";
 import { all, counts, holds, it, pie, plain, plotChart, rowsChart, slices, xy } from "./helpers.ts";
@@ -229,6 +229,20 @@ it("bad sources are refused with the reason", () =>
       isTrue(error instanceof ChartSourceError);
       includes(error.message, reason);
     }
+  }));
+
+it("a y-axis that goes past the longest bar gives rows room", () =>
+  Effect.gen(function* () {
+    const html = yield* renderFragment(xy({ names: ["a", "b"], horizontal: true, y: "0 --> 200", plots: [{ kind: "bar", values: [50, 100] }] }));
+    equals(all(/--v:([\d.]+)/g, html).map(([, v]) => Number(v)), [25, 50]);
+  }));
+
+it("words beside points that are close together don't sit on each other", () =>
+  Effect.gen(function* () {
+    const made = yield* spec(xy({ names: ["a", "b", "c"], y: "0 --> 100", plots: [50, 52, 55].map((at, i) => ({ kind: "line" as const, name: `s${i}`, values: [10, at, 90], words: ["", `word ${i}`, ""] })) }));
+    const bases = layoutPlot(made, FRAME).said.filter(({ role }) => role === "word").map(({ y }) => y).toSorted((a, b) => a - b);
+    isTrue(bases.length >= 2, `${bases.length} words`);
+    bases.slice(1).forEach((base, i) => isTrue(base - bases[i]! > 15, `words at ${bases.join(", ")}`));
   }));
 
 it("text from the source can't become markup", () =>
