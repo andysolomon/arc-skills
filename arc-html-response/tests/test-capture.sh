@@ -24,14 +24,14 @@ code() { # code <name> <want> <cmd...>
 }
 
 # frames.mjs: one frame per --at time plus the poster, each a srcdoc copy of the page.
-node "$frames" "$skill/components.html" --at 0,250 --select .bars --out "$work/kit.frames.html" 2>/dev/null
+node "$frames" "$skill/components.html" --at 0,250 --select .stacked --out "$work/kit.frames.html" 2>/dev/null
 sheet=$(cat "$work/kit.frames.html")
 n=$(grep -o '<iframe ' <<<"$sheet" | wc -l | tr -d ' ')
 [ "$n" -eq 3 ] && ok "two times plus the poster make three frames" || bad "frame count is $n, want 3"
 has "frames are labelled in ms" '<b>250 ms</b>' "$sheet"
 has "the last frame is the poster" '<b>poster (all settled)</b>' "$sheet"
 has "the poster finishes every finite animation" 'finite ? timing.endTime : 0' "$sheet"
-has "frames scroll to --select" '&quot;.bars&quot;' "$sheet"
+has "frames scroll to --select" '&quot;.stacked&quot;' "$sheet"
 has "the page is escaped into srcdoc" 'srcdoc="&lt;!doctype html&gt;' "$sheet"
 has "the sheet says it is preview only" 'for preview only' "$sheet"
 node "$frames" "$skill/components.html" --at 0 --states 'input[name=read-step][value="2"];.toggle .switch input' --out "$work/states.frames.html" 2>/dev/null

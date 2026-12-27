@@ -19,7 +19,7 @@ fi
 if (cd "$skill" && npm run typecheck --silent > "$work/typecheck.log" 2>&1); then ok "page tools typecheck"; else no "page tools typecheck" "$(cat "$work/typecheck.log")"; fi
 
 out="$(node "$skill/scripts/component.ts" steps 2>&1)"
-if grep -q "component: steps" <<<"$out" && grep -q "steps-bar" <<<"$out" && ! grep -q "component: bars" <<<"$out"; then ok "component.ts prints one block"; else no "component.ts prints one block" "$out"; fi
+if grep -q "component: steps" <<<"$out" && grep -q "steps-bar" <<<"$out" && ! grep -q "component: stats" <<<"$out"; then ok "component.ts prints one block"; else no "component.ts prints one block" "$out"; fi
 if node "$skill/scripts/component.ts" nope > /dev/null 2>&1; then no "component.ts rejects an unknown name" "exit 0"; else ok "component.ts rejects an unknown name"; fi
 if node "$skill/scripts/component.ts" > /dev/null 2>&1; then no "component.ts prints usage on no arguments" "exit 0"; else ok "component.ts prints usage on no arguments"; fi
 

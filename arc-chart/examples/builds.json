@@ -1,0 +1,9 @@
+{
+  "kind": "bars",
+  "title": "Cold build time by bundler",
+  "unit": " s",
+  "key": "webpack",
+  "notes": { "webpack": "the long pole" },
+  "columns": ["bundler", "build time"],
+  "data": [["esbuild", 1.2], ["Vite", 2.9], ["webpack", 9.8]]
+}

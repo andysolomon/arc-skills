@@ -1,0 +1,10 @@
+{
+  "kind": "bars",
+  "title": "Cold start p95 by region",
+  "unit": " ms",
+  "key": "ap-south",
+  "notes": { "ap-south": "worst before, still worst after" },
+  "switch": "Show with the keep-warm alarm",
+  "columns": ["region", "before", "after"],
+  "data": [["ap-south", 1240, 210], ["us-east", 820, 140], ["eu-west", 760, 150]]
+}

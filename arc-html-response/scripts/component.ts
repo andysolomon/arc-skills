@@ -37,7 +37,7 @@ const printBlocks = (args: { readonly names: ReadonlyArray<string>; readonly lis
         (line) => line.startsWith(`/* component: ${name} `) || line.startsWith(`/* component: ${name} */`),
       );
       if (start < 0) {
-        yield* Console.error(`no component "${name}"; it has: ${names.join(", ")}`);
+        yield* Console.error(`no component "${name}"; it has: ${names.join(", ")}. Charts come from the arc-chart skill`);
         failed = true;
         continue;
       }
