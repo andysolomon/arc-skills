@@ -170,5 +170,31 @@ expect before-themes 0 PASS "$(broken before-themes 's|/\* theme: paper\.[^*]*\*
 
 # Arc's values are arc-design's: tests/plan.test.ts
 
+# Layout: the arc templates and examples fit 320, 390 and 728 px without overflowing a card or
+# viewport, even with long filenames, long right-side labels and a wider fallback font.
+HTML_DIR="$DIR/../arc-html-response"
+LAYOUT="$HTML_DIR/scripts/check-layout.ts"
+if [ -f "$LAYOUT" ]; then
+  . "$HTML_DIR/tests/packages.sh"; need_packages "$HTML_DIR" "plan layout checks"
+  layout_ok() {
+    local label="$1" file="$2" out code
+    out="$(node "$LAYOUT" "$file" 2>&1)"; code=$?
+    if [ "$code" -eq 3 ]; then
+      if [ -n "${CI:-}" ]; then no "$label" "$out"; else echo "SKIP $label ($out)"; fi
+    elif [ "$code" -eq 0 ]; then ok "$label"
+    else no "$label" "$out"; fi
+  }
+  for f in "$DIR/examples/miniplan-v1-sheet.html" "$DIR/examples/skill-plan-board.html" "$DIR/examples/skill-plan-slides.html"; do
+    layout_ok "layout $(basename "$f")" "$f"
+  done
+  # Worst-case stress copies of all three templates: long unbroken identifiers and file-list kickers.
+  for t in sheet board slides; do
+    perl -0pe 's/\{\{task\}\}/arc-system-architecture: long_unbroken_identifier.ts/g; s/<span class="kick">Next<\/span>/<span class="kick">layout.ts, legend.ts, normalize.ts<\/span>/g; s/\{\{dropped item\}\}/evals\/text-ablation\/old-experiment-files/g; s/\{\{dropped\}\}/evals\/text-ablation\/old-experiment-files/g; s/\{\{the plan file, issue or PRD\}\}/branch t3\/find-diagram-design-skill-mentions/g' "$DIR/$t.html" > "$TMP/stress-$t.html"
+    layout_ok "layout worst-case $t" "$TMP/stress-$t.html"
+    sed 's#</style>#body{letter-spacing:.2em}</style>#' "$TMP/stress-$t.html" > "$TMP/wide-$t.html"
+    layout_ok "layout worst-case $t in a wider font" "$TMP/wide-$t.html"
+  done
+fi
+
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

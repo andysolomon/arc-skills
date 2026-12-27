@@ -150,4 +150,4 @@ Other marks:
 - **Mono for what a machine names**, such as phases, values, numbers and commands. Sans for sentences.
 - **Headlines** are sized as a heading on the sheet and as the one big word on the board. On paper they are Inter Tight 900 with tight tracking (−0.05em).
 - **Motion:** on the sheet and board, entrances only (`.enter`, staggered) and the progress bar growing. On slides, the scroll-driven parts and the switch above. All of it sits inside `prefers-reduced-motion: no-preference`. A screenshot shows the settled page, so the resting frame must carry the whole plan.
-- **Phone:** one column under 720px, a 16px gutter, no sideways scroll. Phase rows put their state under the title. Slides grow taller than the screen when they need to, and the rail and pager hide.
+- **Phone:** one column under 720px, a 16px gutter, no sideways scroll. Phase and task rows put their state under the title. Slides grow taller than the screen when they need to, and the rail and pager hide.

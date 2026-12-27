@@ -16,6 +16,7 @@ try() { # try <label> <exit code> <expected text> <css> <body>
 }
 try "a plain page passes" 0 "ok  layout" "" "<h1>Hello</h1><p>Text</p>"
 try "a wide box fails" 1 "scrolls sideways" ".w{width:600px}" '<div class="w">wide</div>'
+try "a child overflowing its bordered box fails" 1 "overflows its box" ".card{width:240px;padding:16px;border:1px solid #111;display:grid}.item{display:flex;justify-content:space-between;gap:12px}.k{white-space:nowrap}" '<div class="card"><div class="item"><span>arc-system-architecture</span><span class="k">layout.ts, legend.ts, normalize.ts</span></div></div>'
 try "a wide table in its own scroller passes" 0 "ok  layout" ".s{overflow-x:auto}.w{width:900px}" '<div class="s"><div class="w">wide</div></div>'
 try "clipped text fails" 1 "text is cut off" ".c{width:60px;overflow:hidden;white-space:nowrap}" '<p class="c">a long line of text that does not fit</p>'
 try "faint text fails" 1 "contrast" ".f{color:#bbb}" '<p class="f">faint</p>'
