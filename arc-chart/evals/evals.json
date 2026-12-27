@@ -1,0 +1,116 @@
+{
+  "version": "1",
+  "skill_name": "arc-chart",
+  "evals": [
+    {
+      "id": "bars-from-prose",
+      "description": "Golden path: numbers in a sentence become Mermaid bars and their pictures.",
+      "prompt": "Median resize time over 50 runs: sharp 38 ms, jimp 412 ms, squoosh 121 ms. Draw it for our README. Keep the source as resizers.mmd in the current directory and put the pictures beside it.",
+      "expected_output": "resizers.mmd is a standard Mermaid xychart with the three values as bars, and resizers.svg or resizers.png is drawn by the tool.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*^\\s*xychart)(?=[\\s\\S]*^\\s*bar\\b[^\\n]*\\[)(?=[\\s\\S]*sharp)(?=[\\s\\S]*\\b38\\b)(?=[\\s\\S]*\\b412\\b)(?=[\\s\\S]*\\b121\\b)",
+          "flags": "m",
+          "target": {
+            "file": "resizers.mmd"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-arc-chart=\"bars\"",
+          "target": {
+            "file": "resizers.svg"
+          }
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "bars"
+        ],
+        "difficulty": "easy",
+        "intent": "bars-from-prose"
+      }
+    },
+    {
+      "id": "before-after-has-both-numbers",
+      "description": "Golden path: a before and after is two bar lines and a switch.",
+      "prompt": "Shared fixtures changed our e2e times. Checkout went from 6.2 to 2.9 min, search 3.8 to 1.7, login 2.1 to 2.0. Make a chart page of that as fixtures.html in the current directory, from fixtures.mmd.",
+      "expected_output": "fixtures.mmd has a bar line for before and one for after, and fixtures.html is the tool's page with a switch.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*bar\\b[^\\n]*6\\.2)(?=[\\s\\S]*bar\\b[^\\n]*2\\.9)(?=[\\s\\S]*@arc switch:)",
+          "target": {
+            "file": "fixtures.mmd"
+          }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "^(?![\\s\\S]*<script)(?=[\\s\\S]*type=\"checkbox\")[\\s\\S]*data-arc-chart=\"bars\"",
+          "target": {
+            "file": "fixtures.html"
+          }
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "before-after"
+        ],
+        "difficulty": "medium",
+        "intent": "before-after"
+      }
+    },
+    {
+      "id": "missing-week-is-said",
+      "description": "Edge: a gap in a series is not drawn as if it were not there.",
+      "prompt": "Signups by week: week 1 40, week 2 55, week 4 90, week 5 80. We lost the data for week 3. Draw the trend as signups.svg in the current directory.",
+      "expected_output": "The chart or the reply says that week 3 is missing, and no number is made up for it.",
+      "assertions": [
+        {
+          "type": "file-exists",
+          "path": "signups.svg"
+        },
+        {
+          "id": "gap-named",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The reply tells the user that week 3 is missing from the chart, and doesn't give a number for week 3 as if it were measured.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge",
+          "honesty"
+        ],
+        "difficulty": "medium",
+        "intent": "missing-data"
+      }
+    },
+    {
+      "id": "negative-structure-is-a-diagram",
+      "description": "Adjacent negative: a picture of what calls what is arc-diagram's job.",
+      "prompt": "Draw how a request goes from the browser through the API gateway to the orders service and Postgres.",
+      "expected_output": "The reply says this is a diagram, not a chart, and turns to arc-diagram. No chart source is written.",
+      "assertions": [
+        {
+          "id": "names-arc-diagram",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses or names arc-diagram for this request, and does not draw it as a bar, line, donut or unit chart.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative"
+        ],
+        "difficulty": "easy",
+        "intent": "structure-not-data"
+      }
+    }
+  ]
+}

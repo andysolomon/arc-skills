@@ -57,7 +57,7 @@ svg:where(:not(.stage svg,[data-arc-diagram])){width:100%;height:auto;display:bl
 svg:not(.spot svg,.stage svg,[data-arc-diagram]) text{font-family:var(--sans)} /* illustration cards, stills and arc-diagram keep their own fonts */
 table{width:100%;border-collapse:collapse;font-size:15px}
 /* numbers line up and don't jitter; body text stays near 65 characters a line */
-table,.packet,.bar .val,.changes td.n{font-variant-numeric:tabular-nums}
+table,.packet,.changes td.n{font-variant-numeric:tabular-nums}
 main p,main :where(ul,ol):not([class]) > li{max-width:65ch}
 th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid var(--line)}
 th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);border-top:none}

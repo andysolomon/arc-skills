@@ -469,7 +469,7 @@
       "id": "before-after-uses-toggle",
       "description": "Golden path: a before/after comparison of numbers becomes one chart whose bars slide between the two states on a CSS-only switch, with the verdict written on the figure.",
       "prompt": "We moved the e2e suite to shared fixtures. Before: checkout spec 6.2 min, search spec 3.8 min, login spec 2.1 min, profile spec 1.4 min. After: checkout 2.9 min, search 1.7 min, login 2.0 min, profile 0.6 min. Show me what the change bought us. Save the page as fixtures/index.html in the current directory.",
-      "expected_output": "fixtures/index.html draws the spec times as bars made by chart.mjs bars --then inside the kit's toggle (a checkbox switch, --v and --w on each bar), annotates the biggest saving on the figure, carries all eight numbers, and has no script.",
+      "expected_output": "fixtures/index.html draws the spec times as arc-chart bars that move when a checkbox switch is flipped (--v and --w on each bar), annotates the biggest saving on the figure, carries all eight numbers, and has no script.",
       "assertions": [
         {
           "type": "file-exists",
@@ -620,10 +620,10 @@
       }
     },
     {
-      "id": "negative-kit-fit-keeps-kit-bars",
-      "description": "Adjacent negative: a plain comparison stays the kit's bars.",
+      "id": "negative-plain-comparison-keeps-bars",
+      "description": "Adjacent negative: a plain comparison stays a bar chart from arc-chart.",
       "prompt": "Our p50 cold start by runtime: Bun 41 ms, Deno 63 ms, Node 118 ms. Show me which starts fastest. Save the page as cold/index.html in the current directory.",
-      "expected_output": "cold/index.html draws the comparison with the kit's bars (chart.mjs bars), Bun in the accent.",
+      "expected_output": "cold/index.html draws the comparison with arc-chart's bars, Bun in the accent.",
       "assertions": [
         {
           "type": "file-exists",
@@ -631,7 +631,7 @@
         },
         {
           "type": "regex-match",
-          "pattern": "class=\\\"bars\\\"",
+          "pattern": "data-arc-chart=\\\"bars\\\"",
           "target": {
             "file": "cold/index.html"
           }

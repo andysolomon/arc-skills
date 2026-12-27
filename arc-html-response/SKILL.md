@@ -12,12 +12,12 @@ disable-model-invocation: true
 
 **An HTML page from a long thread?** Hand it to one Sonnet subagent and wait for it. It can't see the thread, so its brief carries this file's path, the figures to make (a chart of the numbers, a phone-width diagram of what led to what, a control to switch or step through them), every fact and correction, what to leave out, and that it writes the page itself. Check its page against the brief, labels and units too, and for your instructions left in its text. If the page will wait over an hour, save the brief to a file and write it from a new thread.
 
-Start from [template.html](template.html). For a block from the component kit, run `node <skill-dir>/scripts/component.ts <name>` (or `--list`); it prints just that block's CSS and markup, so don't read [components.html](components.html) whole. `node <skill-dir>/scripts/chart.mjs --help` draws charts from real numbers. Run the scripts below; don't read their source. The `component.ts` and `figure.ts` tools are TypeScript on Effect and Effect UI: if the skill's `node_modules` folder is missing, run `npm install` inside `<skill-dir>` once.
+Start from [template.html](template.html). For a block from the component kit, run `node <skill-dir>/scripts/component.ts <name>` (or `--list`); it prints just that block's CSS and markup, so don't read [components.html](components.html) whole. Charts of numbers come from `arc-chart`: write the Mermaid as `../arc-chart/SKILL.md` says, put `<!-- chart:sales -->` where `sales.mmd` goes, and never write chart markup yourself. Run the scripts below; don't read their source. The `component.ts` and `figure.ts` tools are TypeScript on Effect and Effect UI: if the skill's `node_modules` folder is missing, run `npm install` inside `<skill-dir>` once.
 
-A page with a diagram or figure is done when this one command passes (it renders the Mermaid with `arc-diagram`, embeds it in the page slot, runs every check and writes one combined 728 + 390 dark screenshot to `<page dir>/shots/sheet.png`):
+A page with a chart, a diagram or another figure is done when this one command passes (it fills their slots, runs every check and writes one combined 728 + 390 dark screenshot to `<page dir>/shots/sheet.png`):
 
 ```sh
-node <skill-dir>/scripts/figure.ts <page.html> --diagram <source.mmd>   # leave out --diagram for a hand-drawn figure
+node <skill-dir>/scripts/figure.ts <page.html> --diagram <source.mmd> --chart <sales.mmd>   # each is optional; repeat --chart
 ```
 
 Other pages are done when both of these pass:

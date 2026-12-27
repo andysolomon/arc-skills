@@ -8,10 +8,9 @@
 //
 // It builds its <style> from template.html plus the kit's component blocks, so it tests
 // the kit as it is now. tests/test-layout.sh opens the result: nothing may push the page
-// sideways or get cut off.
+// sideways or get cut off. Charts have their own worst case, in tests/test-chart.sh.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -25,7 +24,6 @@ const kit = fs.readFileSync(path.join(skill, 'components.html'), 'utf8');
 const tplCss = tpl.slice(tpl.indexOf('<style>') + 7, tpl.indexOf('</style>'));
 const kitCss = kit.slice(kit.indexOf('/* component: '), kit.indexOf('</style>'));
 const style = `<style>\n${tplCss}\n${kitCss}</style>`;
-const chart = (...args) => execFileSync(process.execPath, [path.join(skill, 'scripts', 'chart.mjs'), ...args], { encoding: 'utf8' });
 
 const LONG_PATH = 'packages/notifications/src/preferences/Benachrichtigungseinstellungen/useNotificationPreferencesSubscription.test.ts';
 const LONG_URL = 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved';
@@ -43,35 +41,6 @@ const body = `
       <div class="stat"><b>0<small> / 40</small></b><span>runs</span></div>
       <div class="stat"><b>1<small> run</small></b><span>NOT_RUN on CI</span></div>
     </div>
-  </section>
-
-  <section>
-    <h2>bars: long labels, a zero, a giant</h2>
-${chart('bars', '--title', 'Events by region', '--labels', 'Paramètres de confidentialité et de sécurité;Benachrichtigungseinstellungen;Jo;نور الهدى عبد الرحمن;zero', '--sep', ';', '--values', '1284000;56;1;12;0', '--unit', ' event| events', '--cols', 'region,events')}
-  </section>
-
-  <section>
-    <h2>line: one point far above the rest</h2>
-${chart('line', '--slug', 'wc-line', '--title', 'Queue depth', '--labels', 'Mon,Tue,Wed,Thu,Fri,Sat,Sun', '--values', '3,2,4,1284000,5,0,1', '--unit', ' job| jobs')}
-  </section>
-
-  <section>
-    <h2>donut: nothing yet</h2>
-    <div class="donut-row">
-${chart('donut', '--slug', 'wc-donut', '--title', 'Coverage', '--part', '0', '--whole', '1284', '--noun', 'files')}
-      <p class="sub" style="margin:0">Zero of 1,284 files.</p>
-    </div>
-  </section>
-
-  <section>
-    <h2>units: a hundred cells, then exactly one</h2>
-${chart('units', '--title', 'Subscribers migrated', '--part', '99', '--whole', '100', '--hit', 'Benachrichtigungseinstellungen übernommen', '--miss', 'نور الهدى عبد الرحمن', '--tone', 'warn')}
-${chart('units', '--part', '1', '--whole', '1', '--hit', 'J')}
-  </section>
-
-  <section>
-    <h2>toggle: a giant shrinks, a zero grows</h2>
-${chart('bars', '--labels', 'Paramètres de confidentialité et de sécurité;Jo;zero', '--sep', ';', '--values', '1284000;1;0', '--then', '12;1284000;5', '--unit', ' event| events', '--switch', `Show after the ${'Benachrichtigungseinstellungen'} migration for ${EMAIL}`)}
   </section>
 
   <section>

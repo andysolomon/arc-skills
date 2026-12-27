@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
  * One command for a page with a figure: renders a Mermaid source with arc-diagram (arc theme,
- * auto light/dark, system fonts), puts the SVG into the page's diagram slot, runs lint.sh,
+ * auto light/dark, system fonts), puts the SVG into the page's diagram slot, puts charts drawn
+ * by arc-chart into theirs, runs lint.sh,
  * check-layout.mjs and check-tokens.mjs, and writes one combined screenshot to look at.
  * The combined screenshot page is built with Effect UI.
  *
  *   node figure.ts <page.html> --diagram <source.mmd> [--slot main]
+ *   node figure.ts <page.html> --chart <sales.mmd> [--chart <trend.mmd>]
  *   node figure.ts <page.html>                      (hand-drawn figure: check it only)
  *
  * Options:
  *   --diagram <file.mmd>   render and embed with arc-diagram
+ *   --chart <file.mmd>     draw with arc-chart; sales.mmd goes where <!-- chart:sales --> is
  *   --slot <name>          which [data-diagram] slot (default main; else first .dd-wrap)
  *   --arc-diagram <dir>    arc-diagram skill folder (default ../arc-diagram)
  *   --shots <dir>          screenshots folder (default <page dir>/shots)
@@ -214,6 +217,10 @@ const figureCommand = Command.make(
       Flag.optional,
       Flag.withDescription("Mermaid source to render and embed with arc-diagram"),
     ),
+    chart: Flag.String("chart").pipe(
+      Flag.atLeast(0),
+      Flag.withDescription("Mermaid chart to draw with arc-chart where <!-- chart:its-name --> is. Repeat it for more"),
+    ),
     slot: Flag.String("slot").pipe(
       Flag.withDefault("main"),
       Flag.withDescription("Which data-diagram slot to fill"),
@@ -238,7 +245,7 @@ const figureCommand = Command.make(
       const skillDir = yield* skillDirectory;
       const page = path.resolve(args.page);
       if (!(yield* fs.exists(page))) {
-        yield* reportFailure("usage: figure.ts <page.html> [--diagram <source.mmd>] [--slot <name>] [--shots <dir>]", 2);
+        yield* reportFailure("usage: figure.ts <page.html> [--diagram <source.mmd>] [--chart <source.mmd>] [--slot <name>] [--shots <dir>]", 2);
         return;
       }
       const shots = Option.isSome(args.shots) ? path.resolve(args.shots.value) : path.join(path.dirname(page), "shots");
@@ -304,6 +311,19 @@ const figureCommand = Command.make(
           }),
         );
         if (Option.isNone(embedded)) return;
+      }
+      if (args.chart.length > 0) {
+        const chartDir = path.resolve(skillDir, "..", "arc-chart");
+        if (!(yield* fs.exists(path.join(chartDir, "node_modules")))) {
+          yield* reportFailure(`arc-chart draws the charts, and its packages are missing: cd ${chartDir} && npm install`);
+          return;
+        }
+        const drawn = yield* runCommand(process.execPath, [path.join(chartDir, "src", "cli.ts"), "embed", page, ...args.chart.map((file) => path.resolve(file))]);
+        if (drawn.code !== 0) {
+          yield* reportFailure(`${drawn.stdout}${drawn.stderr}`.trim(), drawn.code);
+          return;
+        }
+        yield* Console.log(`charts: ${args.chart.map((file) => path.basename(file, ".mmd")).join(", ")}`);
       }
       let failures = yield* runChecks(skillDir, page, shots, args.scripted);
       const desktopFile = path.join(shots, "728-dark.png");
