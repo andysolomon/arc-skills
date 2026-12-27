@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { equals, includes, isTrue, match, notMatch } from "effect/testing/Assert";
 import { embedCharts } from "../src/embed.ts";
-import { FRAME, layoutPlot, layoutQuadrant, layoutRadar, niceTicks, SQUARE } from "../src/geometry.ts";
+import { FRAME, layoutPlot, layoutQuadrant, layoutRadar, niceTicks, SQUARE, type Tag } from "../src/geometry.ts";
 import { chartCss, ChartSourceError, parseChart, renderFragment, renderPage, renderSvg, type QuadrantSpec, type RadarSpec, type XySpec } from "../src/index.ts";
 import { cell, label, percent, tickLabels, widthOf } from "../src/numbers.ts";
 import { all, counts, holds, it, pie, plain, plotChart, quadrant, quadrantChart, radar, radarChart, rowsChart, slices, xy } from "./helpers.ts";
@@ -191,12 +191,32 @@ it("a radar keeps the source's own scale, and says when it can't", () =>
     notMatch(yield* renderFragment(radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], options: ["showLegend false"] })), /class="ac-key"/);
   }));
 
-const boxes = (made: QuadrantSpec, width: number) => {
-  const plot = layoutQuadrant(made, width);
-  const wide = (lines: ReadonlyArray<string>) => Math.max(...lines.map((line) => widthOf(line, 1) / 0.62)) * 7.9;
-  const tags = [...plot.names.filter((name) => name !== undefined), ...plot.spots.flatMap(({ said }) => (said === undefined ? [] : [said]))];
-  return { plot, tags: tags.map(({ x, y, lines, anchor }) => { const w = wide(lines); const left = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2; return { text: lines[0]!, left, right: left + w, top: y - 11, bottom: y + 4 + 15 * (lines.length - 1) }; }) };
+/** The room a name takes, on the wide side. */
+const boxOf = ({ x, y, lines, anchor }: Tag) => {
+  const wide = Math.max(...lines.map((line) => widthOf(line, 1) / 0.62)) * 7.9;
+  const left = anchor === "start" ? x : anchor === "end" ? x - wide : x - wide / 2;
+  return { text: lines[0]!, left, right: left + wide, top: y - 11, bottom: y + 4 + 15 * (lines.length - 1) };
 };
+type Box = ReturnType<typeof boxOf>;
+const noneOnAnother = (tags: ReadonlyArray<Box>) =>
+  tags.forEach((a, i) => { for (const b of tags.slice(i + 1)) isTrue(a.left >= b.right - 0.1 || b.left >= a.right - 0.1 || a.top >= b.bottom - 0.1 || b.top >= a.bottom - 0.1, `${a.text} on ${b.text}`); });
+
+it("the names around a radar stay apart, inside the picture and outside the rings", () =>
+  holds(radarChart, (chart) =>
+    Effect.gen(function* () {
+      const made = (yield* parseChart(radar(chart))) as RadarSpec;
+      for (const width of [SQUARE, 240]) {
+        const { spokes, height, middle, radius } = layoutRadar(made, width);
+        const tags = spokes.map(({ name }) => boxOf(name));
+        noneOnAnother(tags);
+        for (const { text, left, right, top, bottom } of tags) {
+          isTrue(left >= -0.1 && right <= width + 0.1 && top >= -0.1 && bottom <= height + 0.1, `${text} is inside, ${width} wide`);
+          const [x, y] = [Math.min(Math.max(middle.x, left), right), Math.min(Math.max(middle.y, top), bottom)];
+          isTrue(Math.hypot(x - middle.x, y - middle.y) >= radius, `${text} is on the rings`);
+        }
+      }
+    }),
+  ));
 
 it("every point of a quadrant chart stands where its numbers say, and no name lies on a name or a point", () =>
   holds(quadrantChart, (spots) =>
@@ -219,11 +239,12 @@ it("every point of a quadrant chart stands where its numbers say, and no name li
       equals(reads(html), spots.map((spot) => `${spot[0]}${cell(spot[1], {})} across, ${cell(spot[2], {})} up${where(spot) ?? ""}`));
       const made = (yield* parseChart(source)) as QuadrantSpec;
       for (const width of [SQUARE, 240]) {
-        const { plot, tags } = boxes(made, width);
+        const plot = layoutQuadrant(made, width);
+        const tags = [...plot.names.filter((name) => name !== undefined), ...plot.spots.flatMap(({ said }) => (said === undefined ? [] : [said]))].map(boxOf);
+        noneOnAnother(tags);
         const titles = plot.names.filter((name) => name !== undefined).length;
         tags.forEach((a, i) => {
           isTrue(a.left >= plot.left && a.right <= plot.right && a.top >= plot.top && a.bottom <= plot.bottom + 1, `${a.text} is inside`);
-          for (const b of tags.slice(i + 1)) isTrue(a.left >= b.right - 0.1 || b.left >= a.right - 0.1 || a.top >= b.bottom - 0.1 || b.top >= a.bottom - 0.1, `${a.text} on ${b.text}`);
           if (i >= titles) for (const { x, y } of plot.spots) isTrue(a.left >= x + 5 || a.right <= x - 5 || a.top >= y + 5 || a.bottom <= y - 5, `${a.text} on a point`);
         });
       }
