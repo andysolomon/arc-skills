@@ -3,7 +3,7 @@
  *
  * What these prove: `update` turns a swipe or a click into one removal, the Mounts are in
  * the view, and a Mount's Message changes the Model. They can't prove that the row
- * moves. A Scene has no DOM, so a Mount's body never runs here. scripts/browser-check.mjs
+ * moves. A Scene has no DOM, so a Mount's body never runs here. scripts/browser-check.ts
  * proves that part in a real browser.
  */
 import assert from "node:assert/strict"

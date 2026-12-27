@@ -57,7 +57,7 @@
           "id": "runs-style-lint",
           "kind": "output",
           "method": "judge",
-          "prompt": "The response should run the template's style lint (npm run lint:styles or scripts/check-styles.mjs) and report its real result.",
+          "prompt": "The response should run the template's style lint (npm run lint:styles or scripts/check-styles.ts) and report its real result.",
           "mustPass": true
         }
       ],

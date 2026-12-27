@@ -3,7 +3,7 @@
  *
  * Story drives `update`: a Model change must leave as a Command, because the Mount reads
  * its args once. Scene drives `view`: the Mount is present, and every state has its
- * screen. Neither test runs three.js. What the canvas shows is test/scene.browser.mjs.
+ * screen. Neither test runs three.js. What the canvas shows is test/scene.browser.ts.
  */
 import assert from "node:assert/strict"
 import { existsSync } from "node:fs"

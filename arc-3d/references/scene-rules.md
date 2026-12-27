@@ -17,9 +17,9 @@ Read this before writing a scene. Each rule names the file in `overlay/` that sh
 | `src/scene/scene.css` | Styles for that HTML. Tokens only. |
 | `src/app.ts` | Wraps the template's program. It adds the `scene` field, ends `update` with `redraw`, and puts the scene under the notes. |
 | `src/entry.ts` | Boots `app.ts` and imports `scene.css`. The one template file the overlay replaces. |
-| `scripts/check-scene.mjs` | The scene lint (`npm run lint:scene`). |
+| `scripts/check-scene.ts` | The scene lint (`npm run lint:scene`). |
 | `test/scene.test.ts` | Story and Scene tests. Run with `node`, no browser. |
-| `test/scene.browser.mjs` | The real-browser test. |
+| `test/scene.browser.ts` | The real-browser test. |
 
 Everything except `scene.ts` and `entry.ts` imports cleanly in Node. `scene.ts` is reached only through `import("./scene.ts")` in the Mount, so the Node tests never load three.js and Vite puts it in its own chunk.
 
@@ -108,7 +108,7 @@ Screen text is a sentence a person can act on. The technical reason (`no WebGL 2
 | Story (`test/scene.test.ts`) | Each change to the picture leaves `update` as a Command with the right bars. Nothing is sent while no scene runs. | That the Command's body draws. |
 | Scene (`test/scene.test.ts`) | The Mount is on the canvas with its args. Each state renders its screen. Controls are found by role and label. | Anything the Mount does to the element. Scene has no DOM. |
 | Data and tokens (`test/scene.test.ts`) | The bar order, the layout, the gate, the token parsers. | That the browser computes those token values. |
-| Browser (`test/scene.browser.mjs`) | See below. | Frame rate. |
+| Browser (`test/scene.browser.ts`) | See below. | Frame rate. |
 
 The browser test drives the built app (`vite preview`) and the mock API with `playwright-core`, and reads pixels from screenshots of the canvas.
 
