@@ -168,12 +168,12 @@ const paint = (c: Palette): string =>
     `.acs-end,.acs-word,.acs-dot,.acs-seam,.acs-corner,.acs-spot,.acs-over{stroke:${c.paper}}`,
   ].join("");
 const SHAPE = [
-  `.acs-title,.acs-name,.acs-big{font-family:${SANS}}`,
-  `.acs-value,.acs-value-on,.acs-axis,.acs-end,.acs-word,.acs-note,.acs-small{font-family:${MONO}}`,
+  `.acs-title,.acs-name,.acs-big,.acs-tag{font-family:${SANS}}`,
+  `.acs-value,.acs-value-on,.acs-axis,.acs-end,.acs-word,.acs-note,.acs-small,.acs-ring-at{font-family:${MONO}}`,
   `.acs-title{font-size:16px;font-weight:600}.acs-bold{font-weight:600}.acs-big{font-size:32px;font-weight:600}`,
   `.acs-name{font-size:14px}.acs-value,.acs-small{font-size:13px}.acs-axis,.acs-note,.acs-value-on,.acs-word{font-size:12px}`,
   `.acs-end{font-size:13px;font-weight:600}.acs-end,.acs-word{paint-order:stroke;stroke-width:4px;stroke-linejoin:round}.acs-dot{stroke-width:2}`,
-  `.acs-tag{font:13px ${SANS}}.acs-ring-at{font:11px ${MONO}}.acs-web,.acs-frame{fill:none}.acs-lit{fill-opacity:.07}.acs-over{paint-order:stroke;stroke-width:3px;stroke-linejoin:round}.acs-strong{font-weight:600}`,
+  `.acs-tag{font-size:13px}.acs-ring-at{font-size:11px}.acs-web,.acs-frame{fill:none}.acs-lit{fill-opacity:.07}.acs-over{paint-order:stroke;stroke-width:3px;stroke-linejoin:round}.acs-strong{font-weight:600}`,
   `.acs-loop{stroke-width:2;stroke-linejoin:round;fill-opacity:.12}.acs-corner{stroke-width:1}.acs-spot{stroke-width:1.5}`,
   `.acs-series{stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}`,
 ].join("");

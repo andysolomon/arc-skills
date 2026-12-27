@@ -170,10 +170,19 @@ it("a radar keeps the source's own scale, and says when it can't", () =>
     const kept = yield* three([1, 3, 4], "max 5");
     equals([kept.rings.map(({ value }) => value), kept.rings.map(({ label: text }) => text), kept.warnings], [[0, 1, 2, 3, 4, 5], ["", "1", "2", "3", "4", "5"], []]);
     equals((yield* three([10, 30, 40], "max 50", "min 10", "ticks 2")).rings.map(({ value, label: text }) => [value, text]), [[10, "10"], [30, "30"], [50, "50"]]);
+    // A scale that starts at 10 has 10 in the middle.
+    const from = layoutRadar((yield* parseChart(radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [10, 30, 50] }], options: ["max 50", "min 10", "ticks 2"] }))) as RadarSpec, SQUARE);
+    equals(from.rings.map(({ radius }) => radius), [0, from.radius / 2, from.radius]);
+    const far = from.curves[0]!.points.map(({ x, y }) => Math.hypot(x - from.middle.x, y - from.middle.y));
+    [0, from.radius / 2, from.radius].forEach((wanted, i) => near(far[i]!, wanted, 0.02, `corner ${i}`));
     const past = yield* three([1, 3, 9], "max 5");
     isTrue(past.rings.at(-1)!.value >= 9);
     includes(past.warnings[0]!, "9 is past it");
-    includes((yield* three([1, 3, 9], "min 2")).warnings[0]!, "1 is below it");
+    for (const options of [["min 6"], ["min 6", "max 9"]]) {
+      const under = yield* three([1, 3, 9], ...options);
+      isTrue(under.rings[0]!.value <= 1, `the middle is ${under.rings[0]!.value}`);
+      includes(under.warnings[0]!, "1 is below it");
+    }
     equals((yield* three([0, 0, 0])).rings[0]!.value, 0);
     const lit = yield* renderFragment(radar({ axes: ["a", "b", "c"], curves: ["x", "y", "z"].map((name, i) => ({ name, values: [i, i, i] })), hints: ["focal: y"] }));
     // The accent comes last, on top, and is the only one filled.
@@ -329,6 +338,12 @@ it("a screen reader hears the title, the description and the numbers", () =>
     equals(said(yield* svg(xy({ title: "Runs", names: ["Q1", "Q2"], plots: [{ kind: "bar", name: "unit", values: [3, 4] }, { kind: "bar", name: "e2e", values: [1, 0] }] }))), "Runs: Q1 unit 3, e2e 1; Q2 unit 4, e2e 0");
     equals(said(yield* svg(pie([["failed", 2], ["passed", 7]], { title: "Runs", hints: ["units"] }))), "Runs: failed 2; passed 7");
     equals(said(yield* svg(pie([["covered", 1], ["not", 3]], { title: "Files" }))), "Files: covered 25%, 1; not 75%, 3");
+  }));
+
+it("a still picture names its fonts in full", () =>
+  Effect.gen(function* () {
+    // resvg falls back to the wrong family from the short form, when the first font is missing.
+    for (const source of [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }] }), quadrant([["a", 0.5, 0.5]])]) notMatch(yield* svg(source), /[{;]font:/);
   }));
 
 it("bad sources are refused with the reason", () =>
