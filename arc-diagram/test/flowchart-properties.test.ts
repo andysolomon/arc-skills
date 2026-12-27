@@ -214,6 +214,18 @@ describe("flowchart layout properties (fast-check)", () => {
     );
   });
 
+  // A narrow vertical chart is widened by its legend only when two items sit on a row past the
+  // boxes, which the generated diagrams' wider nodes hide at the tighter legend row floor.
+  it("draws nothing off the canvas: a narrow chart widened by its legend", async () => {
+    const prepared = await Effect.runPromise(prepareMermaid("flowchart TB\n  A([Start]) --> B[(DB)]"));
+    const model = await Effect.runPromise(normalizeFlowchartModel(prepared.model, prepared.annotations));
+    const l = await Effect.runPromise(layoutFlowchart(model));
+    const off = drawn(l)
+      .filter(({ r }) => r.x < 0 || r.y < 0 || r.x + r.width > l.width || r.y + r.height > l.height)
+      .map(({ what, r }) => `${what} spans ${describeRect(r)} on a ${l.width}x${l.height} canvas`);
+    assert.deepEqual(off, []);
+  });
+
   it("keeps nodes, edge labels and subgraph titles from overlapping", async () => {
     await fc.assert(
       fc.asyncProperty(diagram, async (d) => {

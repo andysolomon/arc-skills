@@ -176,8 +176,11 @@ export interface FlowchartModel {
   readonly warnings: ReadonlyArray<string>;
 }
 
-/** Most focal nodes and focal edges one flowchart may highlight, enough for a whole main path. */
+/** Most focal edges one flowchart (or focal entities one ER diagram) may highlight, enough for a whole main path. */
 export const MAX_FOCAL = 4;
+
+/** Most focal nodes one flowchart may highlight, so the accent stays selective rather than colouring whole diagrams. */
+export const MAX_FOCAL_NODES = 2;
 
 /** Above this many nodes (or states) a chart falls back to Mermaid: split it instead. */
 export const MAX_CURATED_NODES = 40;

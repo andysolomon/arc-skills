@@ -1,11 +1,14 @@
 import { Effect } from "effect";
 import {
   ENTITY_HEADER_TINT,
+  EXTERNAL_STROKE_ALPHA,
   GANTT_ACTIVE_TINT,
   GANTT_DONE_TINT,
   GANTT_SECTION_TINT,
+  OPTIONAL_STROKE_ALPHA,
   TERMINAL_TINT,
   THEMES,
+  rgba,
   type ColorMode,
   type PaletteTokens,
   type ThemeDefinition,
@@ -188,6 +191,16 @@ export const checkPaletteContrast = (
   for (const [token, foreground, background] of ganttPairs) {
     const ratio = contrastRatio(foreground, background);
     checks.push({ theme, mode, token, foreground, background, ratio, minimum: 4.5, pass: ratio >= 4.5 });
+  }
+
+  // Quiet node borders (optional dashed and external solid) stay >= 3:1 against paper.
+  const borderPairs: ReadonlyArray<readonly [string, string]> = [
+    ["optional-border", rgba(tokens.inkRgb, OPTIONAL_STROKE_ALPHA)],
+    ["external-border", rgba(tokens.inkRgb, EXTERNAL_STROKE_ALPHA)],
+  ];
+  for (const [token, foreground] of borderPairs) {
+    const ratio = contrastRatio(foreground, tokens.paper);
+    checks.push({ theme, mode, token, foreground, background: tokens.paper, ratio, minimum: 3, pass: ratio >= 3 });
   }
 
   return checks;

@@ -289,4 +289,26 @@ describe("small text", () => {
     assert.match(compare.svg, /arc-node-box-changed[^>]*fill="#ffffff"[^>]*stroke-dasharray="5,3"|arc-node-box-changed[^>]*stroke-dasharray="5,3"/);
     assert.match(compare.svg, /arc-node-box-added/);
   });
+
+  it("preserves case in edge labels with paths, domains, ports or code identifiers, while uppercasing plain labels", async () => {
+    const { svg } = await render(`flowchart TB
+      A[Client] -->|HTTPS :443 POST /internal/prices| B[API]
+      B -->|HTTPS :port · *.ts.net| C[Proxy]
+      C -.->|pg_dump / tar · unknown| D[(Backup)]
+      B -->|DO binding| D`);
+    assert.ok(svg.includes(">HTTPS :443 POST /internal/prices<"), "URL path uppercased");
+    assert.ok(svg.includes(">HTTPS :port · *.ts.net<"), "domain/port uppercased");
+    assert.ok(svg.includes(">pg_dump / tar · unknown<"), "snake_case uppercased");
+    assert.ok(svg.includes(">DO BINDING<"), "plain label not uppercased");
+  });
+
+  it("keeps changed synchronous edges solid so they stay distinct from async dotted edges", async () => {
+    const { svg } = await render(UPLOADS());
+    // Edge 4 is AApi -->|original| AR2 (changed sync); edge 5 is AApi -.->|job| AQueue (added async).
+    const changedSync = /<path[^>]*data-edge-index="4"[^>]*>/.exec(svg)?.[0] ?? "";
+    const addedAsync = /<path[^>]*data-edge-index="5"[^>]*>/.exec(svg)?.[0] ?? "";
+    assert.ok(changedSync.includes('class="arc-edge-accent"'), changedSync);
+    assert.ok(!changedSync.includes("stroke-dasharray"), `changed sync edge should be solid: ${changedSync}`);
+    assert.ok(addedAsync.includes('stroke-dasharray="4,4"'), `async edge should be dashed: ${addedAsync}`);
+  });
 });
