@@ -1,6 +1,6 @@
 /** Where each mark goes. Everything drawn comes from here, so a test can read a number back from its mark. */
 import { label, percent, tickLabels, widthOf } from "./numbers.ts";
-import { allValues, isNumber, range, type PieSpec, type Slice, type Tone, type XySpec } from "./spec.ts";
+import { allValues, isNumber, range, type Ends, type PieSpec, type QuadrantSpec, type RadarSpec, type Slice, type Tone, type XySpec } from "./spec.ts";
 
 export const round = (n: number, places = 2): number => Math.round(n * 10 ** places) / 10 ** places || 0;
 
@@ -204,4 +204,196 @@ export const layoutRing = ({ slices, total }: PieSpec): ReadonlyArray<Arc> => {
 export const seams = (arcs: ReadonlyArray<Arc>): ReadonlyArray<number> => {
   const drawn = arcs.filter(({ share }) => share > 0);
   return drawn.length < 3 ? [] : drawn.flatMap((arc, i) => (arc.share < 2 || drawn.at(i - 1)!.share < 2 ? [] : [round(arc.from * 3.6)]));
+};
+
+/** How wide a radar and a quadrant chart are laid out. A phone shows them at about this size. */
+export const SQUARE = 380;
+/** Width of one character of the words around them, and the height of a line. */
+const TAG = { char: 7.9, line: 15 };
+const tagSize = (text: string) => (widthOf(text, 1) / 0.62) * TAG.char;
+
+/** One line, or two of about the same length when it is longer than `room`. What still does not fit is cut. */
+const fold = (text: string, room: number, short = room): ReadonlyArray<string> => {
+  const parts = text.split(/\s+/);
+  if (tagSize(text) <= short || parts.length === 1) return [cut(text, room, TAG.char)];
+  const pairs = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(" "), parts.slice(i + 1).join(" ")] as const);
+  const wide = (pair: readonly [string, string]) => Math.max(...pair.map(tagSize));
+  return pairs.reduce((best, pair) => (wide(pair) < wide(best) ? pair : best)).map((line) => cut(line, room, TAG.char));
+};
+
+export interface Tag {
+  readonly x: number;
+  /** The baseline of its first line. */
+  readonly y: number;
+  readonly lines: ReadonlyArray<string>;
+  readonly anchor: Word["anchor"];
+}
+export interface Radar {
+  readonly height: number;
+  readonly middle: Point;
+  readonly radius: number;
+  /** From the middle out. The label is empty where it would lie on another. */
+  readonly rings: ReadonlyArray<{ readonly value: number; readonly radius: number; readonly label: string }>;
+  /** One for each axis: which way it goes, its outer end and its name. */
+  readonly spokes: ReadonlyArray<{ readonly angle: number; readonly end: Point; readonly name: Tag }>;
+  readonly curves: ReadonlyArray<{ readonly tone: Tone; readonly isFilled: boolean; readonly points: ReadonlyArray<Point> }>;
+}
+
+const ringValues = ({ curves, min, max, rings }: RadarSpec): ReadonlyArray<number> => {
+  const { low, high } = range(curves.flatMap(({ values }) => values));
+  // The source's own scale, when it holds every value. A score out of 5 ends at 5.
+  if (max !== undefined && max >= high && min <= low) return Array.from({ length: rings + 1 }, (_, i) => Number((min + ((max - min) * i) / rings).toPrecision(12)));
+  const from = Math.min(min, low);
+  const to = Math.max(high, max ?? high);
+  return niceTicks(from, to === from ? from + 1 : to);
+};
+
+export const layoutRadar = (spec: RadarSpec, width: number): Radar => {
+  const count = spec.axes.length;
+  const ways = spec.axes.map((_, i) => ({ angle: (2 * Math.PI * i) / count - Math.PI / 2 })).map(({ angle }) => ({ angle, cos: round(Math.cos(angle), 9), sin: round(Math.sin(angle), 9) }));
+  const most = width * 0.29;
+  const names = spec.axes.map((name) => fold(name, most, 80));
+  const wide = names.map((lines) => Math.max(...lines.map(tagSize)));
+  // The names take what they need on each side, and the rings get the rest.
+  const reach = (radius: number, side: 1 | -1) => Math.max(radius, ...ways.map(({ cos }, i) => (cos === 0 ? wide[i]! / 2 : cos * side > 0 ? (radius + 10) * Math.abs(cos) + wide[i]! : 0)));
+  let radius = Math.floor(width * 0.34);
+  while (radius > 40 && reach(radius, 1) + reach(radius, -1) > width) radius--;
+  const x = round(reach(radius, -1) + (width - reach(radius, -1) - reach(radius, 1)) / 2);
+
+  const blocks = ways.map(({ cos, sin }, i) => {
+    // Straight up or down, a name shares its line with the two beside it.
+    const lines = cos === 0 ? names[i]!.map((line) => cut(line, 2 * (radius + 10) * Math.sin((2 * Math.PI) / count) - 8, TAG.char)) : names[i]!;
+    const tall = lines.length * TAG.line;
+    const top = cos === 0 ? (sin < 0 ? -radius - 7 - tall : radius + 5) : (radius + 10) * sin - tall / 2;
+    return { lines, top, bottom: top + tall };
+  });
+  const above = Math.max(radius + 1, ...blocks.map(({ top }) => -top));
+  const y = round(above + 1);
+  const values = ringValues(spec);
+  const [first, last] = [values[0]!, values.at(-1)!];
+  const at = (value: number) => ((value - first) / (last - first)) * radius;
+  const texts = tickLabels(values);
+  const every = Math.ceil(13 / at(values[1]!));
+  return {
+    height: Math.ceil(y + Math.max(radius + 1, ...blocks.map(({ bottom }) => bottom))),
+    middle: { x, y },
+    radius,
+    rings: values.map((value, i) => ({ value, radius: round(at(value)), label: (values.length - 1 - i) % every === 0 && (i > 0 || first !== 0) ? texts[i]! : "" })),
+    spokes: ways.map(({ angle, cos, sin }, i) => ({
+      angle,
+      end: { x: round(x + radius * cos), y: round(y + radius * sin) },
+      name: { x: round(cos === 0 ? x : x + (radius + 10) * cos), y: round(y + blocks[i]!.top + 11), lines: blocks[i]!.lines, anchor: cos === 0 ? "middle" : cos > 0 ? "start" : "end" },
+    })),
+    curves: spec.curves.map(({ tone, isFilled, values: own }) => ({ tone, isFilled, points: own.map((value, i) => ({ x: round(x + at(value) * ways[i]!.cos), y: round(y + at(value) * ways[i]!.sin) })) })),
+  };
+};
+
+export interface Quadrants {
+  readonly height: number;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  /** What the four quadrants are called, top right first. */
+  readonly names: ReadonlyArray<Tag | undefined>;
+  /** `isUp` runs from the bottom to the top. */
+  readonly ends: ReadonlyArray<Tag & { readonly isUp: boolean }>;
+  /** `leader` is where a line from the point meets its name, and `isOver` a name on one of the lines. */
+  readonly spots: ReadonlyArray<Point & { readonly isKey: boolean; readonly said: (Tag & { readonly leader: Point | undefined; readonly isOver: boolean }) | undefined }>;
+}
+interface Box {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+const DOT = 5;
+const apart = (a: Box, b: Box) => a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom;
+const boxOf = ({ x, y, lines, anchor }: Tag): Box => {
+  const wide = Math.max(...lines.map(tagSize));
+  const left = anchor === "start" ? x : anchor === "end" ? x - wide : x - wide / 2;
+  return { left, right: left + wide, top: y - 11, bottom: y - 11 + lines.length * TAG.line };
+};
+
+export const layoutQuadrant = (spec: QuadrantSpec, width: number): Quadrants => {
+  const lone = ({ start, end }: Ends) => start === undefined || end === undefined;
+  const ends = (axis: Ends, long: number) => [axis.start, axis.end].map((text) => (text === undefined ? [] : fold(text, long / (lone(axis) ? 1 : 2) - 6)));
+  const tall = Math.round(width * 0.82);
+  const up = ends(spec.y, tall);
+  const [left, right, top] = [Math.max(...up.map((lines) => lines.length)) * TAG.line + (up.every((lines) => lines.length === 0) ? DOT + 1 : 8), width - DOT - 1, DOT + 1];
+  const bottom = top + tall;
+  const along = ends(spec.x, right - left);
+  const [x, y] = [(value: number) => round(left + value * (right - left)), (value: number) => round(bottom - value * (bottom - top))];
+  const [acrossAt, upAt] = [x(0.5), y(0.5)];
+
+  const dots = spec.spots.map((spot) => ({ x: x(spot.x), y: y(spot.y) }));
+  const around = ({ x: at, y: down }: Point, size: number): Box => ({ left: at - size, right: at + size, top: down - size, bottom: down + size });
+  const taken: Array<Box> = dots.map((dot) => around(dot, DOT + 2));
+  const isFree = (box: Box) => taken.every((other) => apart(box, other));
+
+  // A quadrant's name stands in its outer corner, or in the next one that no point is in.
+  const names = spec.quadrants.map((name, i): Tag | undefined => {
+    if (name === undefined) return undefined;
+    const [isRight, isUpper] = [i === 0 || i === 3, i < 2];
+    const [from, to] = isRight ? [acrossAt, right] : [left, acrossAt];
+    const lines = fold(name, to - from - 16);
+    const rows = (isUpper ? [top, upAt] : [upAt, bottom]).map((edge, nth) => (nth === 0 ? edge + 18 : edge - 9 - (lines.length - 1) * TAG.line));
+    const sides = [{ x: from + 8, anchor: "start" }, { x: to - 8, anchor: "end" }, { x: (from + to) / 2, anchor: "middle" }] as const;
+    const places = (isUpper ? rows : rows.toReversed()).flatMap((base) => (isRight ? [sides[1], sides[0], sides[2]] : sides).map((side): Tag => ({ ...side, y: round(base), lines })));
+    const place = spec.spots.length === 0 ? { x: (from + to) / 2, y: round((isUpper ? top + upAt : upAt + bottom) / 2 + 4 - ((lines.length - 1) * TAG.line) / 2), lines, anchor: "middle" as const } : (places.find((tag) => dots.every((dot) => apart(boxOf(tag), around(dot, 14)))) ?? places.find((tag) => isFree(boxOf(tag))) ?? places[0]!);
+    taken.push(boxOf(place));
+    return place;
+  });
+
+  const said = new Map<number, Quadrants["spots"][number]["said"]>();
+  const order = [...spec.spots.keys()].toSorted((a, b) => Number(spec.spots[b]!.isKey) - Number(spec.spots[a]!.isKey));
+  for (const i of order) {
+    const dot = dots[i]!;
+    const lines = [cut(spec.spots[i]!.name, (right - left) * 0.48, TAG.char)];
+    // Beside the point, then over and under it, then further off with a line to it.
+    const inside = (tag: Tag): Tag => {
+      const box = boxOf(tag);
+      return { ...tag, x: tag.x + Math.max(0, left + 4 - box.left) - Math.max(0, box.right - right + 4), y: tag.y + Math.max(0, top + 3 - box.top) - Math.max(0, box.bottom - bottom + 3) };
+    };
+    const places = [0, 14, 28, 42].flatMap((off): ReadonlyArray<Tag> => {
+      const [near, far] = [DOT + 5 + off * 0.7, DOT + off];
+      return [
+        ...(off === 0 ? [{ x: dot.x + near, y: dot.y + 4, lines, anchor: "start" as const }, { x: dot.x - near, y: dot.y + 4, lines, anchor: "end" as const }] : []),
+        ...([["middle", 0], ["start", off === 0 ? -DOT : near], ["end", off === 0 ? DOT : -near]] as const).flatMap(([anchor, by]) => [{ x: dot.x + by, y: dot.y - far - 6, lines, anchor }, { x: dot.x + by, y: dot.y + far + 14, lines, anchor }]),
+      ].map(inside);
+    });
+    // The line runs to the nearest edge of the name, and over nothing else.
+    const lineTo = (box: Box): ReadonlyArray<Point> => {
+      const end = { x: Math.min(Math.max(dot.x, box.left), box.right), y: Math.min(Math.max(dot.y, box.top + 1), box.bottom - 2) };
+      const long = Math.hypot(end.x - dot.x, end.y - dot.y);
+      if (long <= DOT + 8) return [];
+      const steps = Math.ceil(long / 2);
+      return Array.from({ length: steps }, (_, n) => ({ x: dot.x + ((end.x - dot.x) * (n + 1)) / steps, y: dot.y + ((end.y - dot.y) * (n + 1)) / steps }));
+    };
+    const others = taken.filter((_, n) => n !== i);
+    const isClear = (box: Box) => lineTo(box).every((point) => others.every((other) => apart(around(point, 0.5), other)));
+    const open = places.filter((tag) => { const box = boxOf(tag); return isFree(box) && isClear(box); });
+    const isOver = (tag: Tag) => { const box = boxOf(tag); return (box.left < acrossAt && box.right > acrossAt) || (box.top < upAt && box.bottom > upAt); };
+    const place = open.find((tag) => !isOver(tag)) ?? open[0];
+    if (place === undefined) continue;
+    const box = boxOf(place);
+    const line = lineTo(box);
+    const end = line.at(-1);
+    taken.push(box, ...line.map((point) => around(point, 0.5)));
+    said.set(i, { ...place, x: round(place.x), y: round(place.y), isOver: isOver(place), leader: end === undefined ? undefined : { x: round(end.x), y: round(end.y) } });
+  }
+
+  const axisEnds = (lines: ReadonlyArray<ReadonlyArray<string>>, axis: Ends, isUp: boolean) =>
+    lines.flatMap((own, i) => {
+      if (own.length === 0) return [];
+      const share = lone(axis) ? 0.5 : i === 0 ? 0 : 1;
+      const anchor = lone(axis) ? ("middle" as const) : i === 0 ? ("start" as const) : ("end" as const);
+      return [{ isUp, lines: own, anchor, ...(isUp ? { x: 11, y: y(share) } : { x: x(share), y: bottom + 18 }) }];
+    });
+  return {
+    height: Math.ceil(bottom + (along.every((lines) => lines.length === 0) ? DOT + 1 : 8 + Math.max(...along.map((lines) => lines.length)) * TAG.line)),
+    left, right, top, bottom, names,
+    ends: [...axisEnds(along, spec.x, false), ...axisEnds(up, spec.y, true)],
+    spots: dots.map((dot, i) => ({ ...dot, isKey: spec.spots[i]!.isKey, said: said.get(i) })),
+  };
 };

@@ -3,10 +3,10 @@ import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { equals, includes, isTrue, match, notMatch } from "effect/testing/Assert";
 import { embedCharts } from "../src/embed.ts";
-import { FRAME, layoutPlot, niceTicks } from "../src/geometry.ts";
-import { chartCss, ChartSourceError, parseChart, renderFragment, renderPage, renderSvg, type XySpec } from "../src/index.ts";
-import { cell, label, percent, tickLabels } from "../src/numbers.ts";
-import { all, counts, holds, it, pie, plain, plotChart, rowsChart, slices, xy } from "./helpers.ts";
+import { FRAME, layoutPlot, layoutQuadrant, layoutRadar, niceTicks, SQUARE } from "../src/geometry.ts";
+import { chartCss, ChartSourceError, parseChart, renderFragment, renderPage, renderSvg, type QuadrantSpec, type RadarSpec, type XySpec } from "../src/index.ts";
+import { cell, label, percent, tickLabels, widthOf } from "../src/numbers.ts";
+import { all, counts, holds, it, pie, plain, plotChart, quadrant, quadrantChart, radar, radarChart, rowsChart, slices, xy } from "./helpers.ts";
 
 const near = (actual: number, wanted: number, slack: number, what: string) => isTrue(Math.abs(actual - wanted) <= slack, `${what}: drawn ${actual}, wanted ${wanted}`);
 const svg = (source: string) => renderSvg(source, { theme: "arc", mode: "light" });
@@ -122,6 +122,126 @@ it("a unit grid has one cell for each thing, in order", () =>
     }),
   ));
 
+const pairsOf = (points: string) => points.split(" ").map((pair) => pair.split(",").map(Number) as [number, number]);
+
+it("every corner of a radar stands on its own spoke, as far out as its number", () =>
+  holds(radarChart, ({ look: { hints, style }, options, ...chart }) =>
+    Effect.gen(function* () {
+      const { axes, curves } = chart;
+      const source = radar({ ...chart, hints, options });
+      const made = (yield* parseChart(source)) as RadarSpec;
+      for (const [picture, p] of yield* both(source)) {
+        const spokes = all(new RegExp(`<line class="${p}-grid"([^>]*)>`, "g"), picture).map(([, tag]) => ["x1", "y1", "x2", "y2"].map((name) => numberIn(tag!, name)) as [number, number, number, number]);
+        equals(spokes.length, axes.length);
+        const [cx, cy] = spokes[0]!;
+        const rings = options[0] === "graticule polygon"
+          ? all(new RegExp(`class="${p}-web" points="([^"]*)"`, "g"), picture).map(([, points]) => cy - pairsOf(points!)[0]![1])
+          : all(new RegExp(`<circle class="${p}-web"[^>]*r="([\\d.]+)"`, "g"), picture).map(([, r]) => Number(r));
+        // What the rings are worth comes from the layout; that they are evenly far apart is read from the picture.
+        const values = layoutRadar(made, SQUARE).rings.map(({ value }) => value);
+        const [low, high, size] = [values[0]!, values.at(-1)!, rings.at(-1)!];
+        rings.forEach((r, i) => near(r, (size * (values[i + 1]! - low)) / (high - low), 0.02, `ring ${i}`));
+        isTrue(low <= Math.min(...curves.flatMap((curve) => curve.values)) && high >= Math.max(...curves.flatMap((curve) => curve.values)), "the rings hold every number");
+        const loops = all(new RegExp(`<polygon class="${p}-loop ${p}-t-(\\w+)[^"]*"[^>]*points="([^"]*)"`, "g"), picture).map(([, tone, points]) => ({ tone, points: pairsOf(points!) }));
+        equals(loops.map(({ tone }) => tone).toSorted(), curves.map((_, i) => `s${i + 1}`));
+        curves.forEach(({ values: own }, n) => {
+          const loop = loops.find(({ tone }) => tone === `s${n + 1}`)!.points;
+          equals(loop.length, axes.length);
+          loop.forEach(([x, y], i) => {
+            const [, , ex, ey] = spokes[i]!;
+            const turn = (2 * Math.PI * i) / axes.length - Math.PI / 2;
+            near(ex - cx, size * Math.cos(turn), 0.02, `spoke ${i}`);
+            near(ey - cy, size * Math.sin(turn), 0.02, `spoke ${i}`);
+            const far = (own[i]! - low) / (high - low);
+            near(x - cx, far * (ex - cx), 0.03, `curve ${n}, corner ${i}`);
+            near(y - cy, far * (ey - cy), 0.03, `curve ${n}, corner ${i}`);
+          });
+        });
+      }
+      const html = yield* renderFragment(source);
+      equals(reads(html), axes.map((axis, i) => `${axis}${curves.map(({ name, values }) => ` ${name} ${label(values[i]!, style)}`).join("")}`));
+      equals(tableOf(html), [["name", ...curves.map(({ name }) => name)], ...axes.map((axis, i) => [axis, ...curves.map(({ values }) => cell(values[i]!, style))])]);
+    }),
+  ));
+
+it("a radar keeps the source's own scale, and says when it can't", () =>
+  Effect.gen(function* () {
+    const three = (values: ReadonlyArray<number>, ...options: ReadonlyArray<string>) => Effect.map(parseChart(radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values }], options })), (made) => ({ rings: layoutRadar(made as RadarSpec, SQUARE).rings, warnings: made.warnings }));
+    const kept = yield* three([1, 3, 4], "max 5");
+    equals([kept.rings.map(({ value }) => value), kept.rings.map(({ label: text }) => text), kept.warnings], [[0, 1, 2, 3, 4, 5], ["", "1", "2", "3", "4", "5"], []]);
+    equals((yield* three([10, 30, 40], "max 50", "min 10", "ticks 2")).rings.map(({ value, label: text }) => [value, text]), [[10, "10"], [30, "30"], [50, "50"]]);
+    const past = yield* three([1, 3, 9], "max 5");
+    isTrue(past.rings.at(-1)!.value >= 9);
+    includes(past.warnings[0]!, "9 is past it");
+    includes((yield* three([1, 3, 9], "min 2")).warnings[0]!, "1 is below it");
+    equals((yield* three([0, 0, 0])).rings[0]!.value, 0);
+    const lit = yield* renderFragment(radar({ axes: ["a", "b", "c"], curves: ["x", "y", "z"].map((name, i) => ({ name, values: [i, i, i] })), hints: ["focal: y"] }));
+    // The accent comes last, on top, and is the only one filled.
+    equals(all(/<polygon class="ac-loop ac-t-(\w+)( ac-filled)?"/g, lit).map(([, tone, filled]) => [tone, filled !== undefined]), [["s2", false], ["s3", false], ["s1", true]]);
+    match(lit, /ac-t-s1 is-line"><\/i><span>y</);
+    notMatch(yield* renderFragment(radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], options: ["showLegend false"] })), /class="ac-key"/);
+  }));
+
+const boxes = (made: QuadrantSpec, width: number) => {
+  const plot = layoutQuadrant(made, width);
+  const wide = (lines: ReadonlyArray<string>) => Math.max(...lines.map((line) => widthOf(line, 1) / 0.62)) * 7.9;
+  const tags = [...plot.names.filter((name) => name !== undefined), ...plot.spots.flatMap(({ said }) => (said === undefined ? [] : [said]))];
+  return { plot, tags: tags.map(({ x, y, lines, anchor }) => { const w = wide(lines); const left = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2; return { text: lines[0]!, left, right: left + w, top: y - 11, bottom: y + 4 + 15 * (lines.length - 1) }; }) };
+};
+
+it("every point of a quadrant chart stands where its numbers say, and no name lies on a name or a point", () =>
+  holds(quadrantChart, (spots) =>
+    Effect.gen(function* () {
+      const named = ["quadrant-1 Expand", "quadrant-3 Look again", "x-axis Low --> High", "y-axis Few"];
+      const source = quadrant(spots, { more: named });
+      for (const [picture, p] of yield* both(source)) {
+        const frame = new RegExp(`<rect class="${p}-frame"([^>]*)>`).exec(picture)![1]!;
+        const [left, top, wide, tall] = ["x", "y", "width", "height"].map((name) => numberIn(frame, name)) as [number, number, number, number];
+        const dots = all(new RegExp(`<circle class="${p}-spot[^"]*"([^>]*)>`, "g"), picture).map(([, tag]) => [numberIn(tag!, "cx"), numberIn(tag!, "cy")] as const);
+        equals(dots.length, spots.length);
+        dots.forEach(([x, y], i) => {
+          near((x - left) / wide, spots[i]![1], 0.0002, `point ${i} across`);
+          near(1 - (y - top) / tall, spots[i]![2], 0.0002, `point ${i} up`);
+        });
+      }
+      const where = ([, x, y]: readonly [string, number, number]) => (y >= 0.5 ? (x >= 0.5 ? "Expand" : undefined) : x < 0.5 ? "Look again" : undefined);
+      const html = yield* renderFragment(source);
+      equals(tableOf(html), [["name", "Low to High", "Few", "quadrant"], ...spots.map((spot) => [spot[0], cell(spot[1], {}), cell(spot[2], {}), where(spot) ?? "no name"])]);
+      equals(reads(html), spots.map((spot) => `${spot[0]}${cell(spot[1], {})} across, ${cell(spot[2], {})} up${where(spot) ?? ""}`));
+      const made = (yield* parseChart(source)) as QuadrantSpec;
+      for (const width of [SQUARE, 240]) {
+        const { plot, tags } = boxes(made, width);
+        const titles = plot.names.filter((name) => name !== undefined).length;
+        tags.forEach((a, i) => {
+          isTrue(a.left >= plot.left && a.right <= plot.right && a.top >= plot.top && a.bottom <= plot.bottom + 1, `${a.text} is inside`);
+          for (const b of tags.slice(i + 1)) isTrue(a.left >= b.right - 0.1 || b.left >= a.right - 0.1 || a.top >= b.bottom - 0.1 || b.top >= a.bottom - 0.1, `${a.text} on ${b.text}`);
+          if (i >= titles) for (const { x, y } of plot.spots) isTrue(a.left >= x + 5 || a.right <= x - 5 || a.top >= y + 5 || a.bottom <= y - 5, `${a.text} on a point`);
+        });
+      }
+      // A name that is not in the picture is in the warning.
+      const lost = layoutQuadrant(made, SQUARE).spots.flatMap(({ said }, i) => (said === undefined ? [spots[i]![0]] : []));
+      equals(made.warnings.length, lost.length === 0 ? 0 : 1);
+      for (const name of lost) includes(made.warnings[0]!, name);
+    }),
+  ));
+
+it("a quadrant chart keeps the words of its axes, its quadrants and its focal point", () =>
+  Effect.gen(function* () {
+    const more = ["x-axis Low effort --> High effort", "y-axis Low value -->", "quadrant-1 Plan", "quadrant-2 Do now", "quadrant-3 Later", "quadrant-4 Leave"];
+    const html = yield* renderFragment(quadrant([["Search", 0.2, 0.9], ["Emoji", 0.3, 0.1]], { more, hints: ["focal: Search"], title: "Next" }));
+    equals(said(html), "Next: across is Low effort to High effort, up is Low value. Search 0.2 across, 0.9 up, in Do now; Emoji 0.3 across, 0.1 up, in Later");
+    equals(all(/<circle class="ac-spot ac-t-(\w+)"/g, html).map(([, tone]) => tone), ["s1", "dim"]);
+    // The lit part is the one the focal point is in: top left.
+    const [lit, frame] = ["lit", "frame"].map((name) => new RegExp(`class="ac-${name}"([^>]*)>`).exec(html)![1]!) as [string, string];
+    equals([numberIn(lit, "x"), numberIn(lit, "y")], [numberIn(frame, "x"), numberIn(frame, "y")]);
+    near(numberIn(lit, "width"), numberIn(frame, "width") / 2, 0.02, "half as wide");
+    const styled = yield* parseChart(`${quadrant([["a", 0.5, 0.5]])}\n  b: [0.1, 0.1] radius: 12, color: #ff3300`);
+    includes(styled.warnings[0]!, "sizes and colours are left out");
+    const bare = yield* renderFragment(quadrant([], { more }));
+    equals(said(bare), "Quadrants: across is Low effort to High effort, up is Low value. top right Plan; top left Do now; bottom left Later; bottom right Leave");
+    notMatch(bare, /<table|type="radio"/);
+  }));
+
 it("numbers read as they are", () =>
   Effect.sync(() => {
     equals([0.00123, 0.1 + 0.2, 1234.567, -4, -0, 98_765].map((n) => label(n, {})), ["0.00123", "0.3", "1,234.57", "-4", "0", "98,765"]);
@@ -216,13 +336,17 @@ it("bad sources are refused with the reason", () =>
     const bars = (hints: ReadonlyArray<string>, plots = 1) => xy({ names: ["a", "b"], plots: Array.from({ length: plots }, () => ({ kind: "bar", values: [1, 2] }) as const), hints });
     const seven = Array.from({ length: 7 }, (_, i) => [`s${i}`, 1] as const);
     const cases: ReadonlyArray<readonly [string, string]> = [
-      ["", "Start it with xychart or pie"], ["hello", "Start it with xychart or pie"], ['{"kind":"bars"}', "Start it with xychart or pie"], ["flowchart LR\n A-->B", "arc-diagram draws flowchart"], ["quadrantChart\n A: [0.3, 0.6]", "arc-diagram draws quadrantChart"],
+      ["", "Start it with xychart, pie, radar-beta or quadrantChart"], ["hello", "Start it with xychart, pie, radar-beta or quadrantChart"], ['{"kind":"bars"}', "Start it with xychart, pie, radar-beta or quadrantChart"], ["flowchart LR\n A-->B", "arc-diagram draws flowchart"], ["sankey-beta\n\na,b,1", "arc-diagram draws sankey"],
       ["xychart\n bar [1, null]", "Expected a number"], ["xychart\n title x", "No Plot to render"], ["pie", "no slice above zero"], ['pie\n "a": 0', "no slice above zero"], ['pie\n "a": -3', "Negative values"], [pie(seven), "7 slices"], [bars([], 7), "7 series"],
       ["xychart\n x-axis [a]\n bar [1, 2]", "2 values for 1 names"], [bars(["colour: red"]), "not a hint for xychart"], [pie([["a", 1]], { hints: ["sort: desc"] }), "not a hint for pie"],
       [bars(["focal: c"]), 'no "c" in the chart. It has "a", "b"'], [bars(["note c: x"]), 'no "c"'], [bars(["gap: c"]), 'no "c"'], [bars(["gap: a, b"]), "no value left"], [bars(["note: x"]), 'note "a name"'], [bars(["focal"]), "focal: ..."],
       [bars(["decimals: 9"]), "0 to 6"], [bars(["sort: up"]), "asc or desc"], [bars(["switch: Show"]), "two of them"], [pie([["a", 1.5]], { hints: ["units"] }), "whole numbers"], [pie([["a", 101]], { hints: ["units"] }), "100 in all"],
       [pie([["a", 1]], { hints: ["units", "tone: pink"] }), "bad or ok or warn"], [pie([["a", 1]], { hints: ["per-row: 5"] }), "goes with"],
       [xy({ names: ["a", "b"], plots: [{ kind: "bar", values: [1, -2] }], hints: ["note a: x"] }), "below zero"], [xy({ names: ["a", "b"], plots: [{ kind: "line", values: [1, 2] }], hints: ["note a: x"] }), "without a line"],
+      [radar({ axes: ["a", "b"], curves: [{ name: "x", values: [1, 2] }] }), "3 to 12 axes, not 2"], [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2] }] }), "x has 2 values for 3 axes"], [radar({ axes: ["a", "b", "c"], curves: [] }), "no curve"],
+      [radar({ axes: ["a", "b", "c"], curves: Array.from({ length: 7 }, (_, i) => ({ name: `c${i}`, values: [1, 2, 3] })) }), "7 curves"], [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], options: ["min 5", "max 5"] }), "above min"],
+      [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], hints: ["focal: a"] }), 'no "a" in the chart. It has "x"'], [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], hints: ["sort: asc"] }), "not a hint for radar"],
+      [quadrant([["a", 0.5, 0.5]], { hints: ["unit: ms"] }), "not a hint for quadrantChart"], [quadrant([["a", 0.5, 0.5]], { hints: ["focal: b"] }), 'no "b"'], ["quadrantChart\n a: [0x5, 0.1]", "from 0 to 1"], ["quadrantChart\n a: [1.5, 0.1]", "0"],
     ];
     for (const [source, reason] of cases) {
       const error = yield* Effect.flip(parseChart(source));
@@ -301,7 +425,7 @@ it("the command line writes each file, and says what is wrong and where", () =>
       equals([...png.slice(1, 4)], [80, 78, 71]);
       equals(new DataView(png.buffer, png.byteOffset).getUint32(16), 1280);
       match(yield* fs.readFileString(path.join(out, `${name}.html`)), /^<!doctype html>/);
-      match(yield* fs.readFileString(path.join(out, `${name}.svg`)), /^<svg [^>]*><style>.*<metadata>(xychart|pie).*<\/metadata><\/svg>\n$/s);
+      match(yield* fs.readFileString(path.join(out, `${name}.svg`)), /^<svg [^>]*><style>.*<metadata>(xychart|pie|radar-beta|quadrantChart).*<\/metadata><\/svg>\n$/s);
       match(yield* fs.readFileString(path.join(out, `${name}.fragment.html`)), /^<style>.*<\/figure>\n$/s);
     }), { concurrency: 4 });
     yield* fs.writeFileString(path.join(out, "bad.mmd"), "xychart\n  bar [1, none]");

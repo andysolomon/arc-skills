@@ -1,10 +1,13 @@
 /** The charts as HTML, with no script: the read-outs are radio buttons and the before/after switch is a checkbox. */
-import { FRAME, layoutPlot, layoutRing, layoutRows, round } from "./geometry.ts";
-import { plotMarks, ringMarks, toned, viewBox, type H, type Marks } from "./marks.ts";
+import { FRAME, layoutPlot, layoutQuadrant, layoutRadar, layoutRing, layoutRows, round, SQUARE } from "./geometry.ts";
+import { plotMarks, quadrantMarks, radarMarks, ringMarks, toned, viewBox, type H, type Marks } from "./marks.ts";
 import { cell, label, percent } from "./numbers.ts";
-import { isNumber, kindOf, range, type ChartSpec, type PieSpec, type Series, type Tone, type XySpec } from "./spec.ts";
+import { isNumber, kindOf, range, type ChartSpec, type Ends, type PieSpec, type QuadrantSpec, type RadarSpec, type Series, type Spot, type Tone, type XySpec } from "./spec.ts";
 
 const at = (n: number, of: number) => `${round((n / of) * 100, 3)}%`;
+
+const span = ({ start, end }: Ends, bare: string) => (start === undefined || end === undefined ? (start ?? end ?? bare) : `${start} to ${end}`);
+const place = ({ x, y }: Spot) => `${cell(x, {})} across, ${cell(y, {})} up`;
 
 /** What a screen reader says for the picture. */
 export const summary = (spec: ChartSpec): string => {
@@ -18,6 +21,13 @@ export const summary = (spec: ChartSpec): string => {
   const say = (): string => {
     if (spec.kind === "pie") {
       return spec.slices.map(({ name, value }) => `${name} ${spec.shape === "units" ? label(value, spec) : `${percent(value, spec.total)}, ${label(value, spec)}`}`).join("; ");
+    }
+    if (spec.kind === "radar") return spec.curves.map(({ name, values }) => `${name}: ${spec.axes.map((axis, i) => `${axis} ${label(values[i]!, spec)}`).join(", ")}`).join("; ");
+    if (spec.kind === "quadrant") {
+      const axes = [spec.x, spec.y].map((axis, i) => span(axis, "") && `${["across", "up"][i]} is ${span(axis, "")}`).filter((text) => text !== "");
+      const spots = spec.spots.map((spot) => `${spot.name} ${place(spot)}${spec.quadrants[spot.quadrant] === undefined ? "" : `, in ${spec.quadrants[spot.quadrant]}`}`);
+      const parts = spec.quadrants.flatMap((name, i) => (name === undefined ? [] : [`${["top right", "top left", "bottom left", "bottom right"][i]} ${name}`]));
+      return [axes.join(", "), (spots.length > 0 ? spots : parts).join("; ")].filter((text) => text !== "").join(". ");
     }
     if (spec.series.some(({ kind }) => kind === "line")) {
       const gaps = spec.names.filter((_, i) => spec.series.every(({ values }) => values[i] === null));
@@ -48,9 +58,10 @@ const withWord = (text: string, word: string | undefined) => (word === undefined
 const xyTable = (h: H, spec: XySpec) => table(h, [spec.xTitle || "name", ...seriesHeads(spec)], spec.names.map((name, i) => [name, ...spec.series.map(({ values, words }) => withWord(cell(values[i]!, spec), words[i]))]));
 
 const swatch = (h: H, tone: Tone, isLine = false) => h.i.class(`${toned("ac", "swatch", tone)}${isLine ? " is-line" : ""}`);
+const key = (h: H, items: ReadonlyArray<{ readonly name: string; readonly tone: Tone; readonly isLine: boolean }>) =>
+  h.p.class("ac-key").attrs({ "aria-hidden": "true" }).children(items.map(({ name, tone, isLine }) => h.span(swatch(h, tone, isLine), h.span(name))));
 /** Several series need their names. One needs only the title. */
-const legend = (h: H, spec: XySpec): Marks =>
-  spec.series.length < 2 || !spec.named ? [] : [h.p.class("ac-key").attrs({ "aria-hidden": "true" }).children(spec.series.map(({ name, tone, kind }) => h.span(swatch(h, tone, kind === "line"), h.span(name))))];
+const legend = (h: H, spec: XySpec): Marks => (spec.series.length < 2 || !spec.named ? [] : [key(h, spec.series.map(({ name, tone, kind }) => ({ name, tone, isLine: kind === "line" })))]);
 const axisTitle = (h: H, spec: XySpec): Marks => (spec.yTitle === "" ? [] : [h.p.class("ac-sub").children(spec.yTitle)]);
 
 const zeros = (...values: ReadonlyArray<number | null | undefined>) => values.map((value, i) => (value === 0 || value === null) && ["from-zero", "to-zero"][i]);
@@ -163,11 +174,92 @@ const units = (h: H, spec: PieSpec): Marks => [
   pieTable(h, spec),
 ];
 
+/** The drawing with one radio button for each place that can be read out. */
+const readable = (h: H, spec: ChartSpec, { id, about, height, svg }: { readonly id: string; readonly about: string; readonly height: number; readonly svg: Marks }, points: ReadonlyArray<{ readonly at: { readonly x: number; readonly y: number }; readonly lines: number; readonly classes: string; readonly style: string; readonly parts: Marks; readonly read: Marks }>) =>
+  h.div.class("ac-plot ac-square").children(
+    h.div.attrs({ role: "img", "aria-label": summary(spec) }).children(h.svg.attrs({ viewBox: `0 0 ${SQUARE} ${height}`, "aria-hidden": "true" }).children(svg)),
+    ...(points.length === 0
+      ? []
+      : [
+          h.div.class("ac-points").attrs({ role: "radiogroup", "aria-label": `${spec.title ?? "The chart"}, ${about}` }).children(
+            points.map(({ at: { x, y }, lines, classes, style, parts, read }) =>
+              h.label
+                .attrs({ class: ["ac-point", classes, x < SQUARE * 0.3 && "is-first", x > SQUARE * 0.7 && "is-last", y < 24 + 24 * lines && "is-low"].filter(Boolean).join(" "), style })
+                .children(h.input.attrs({ type: "radio", name: `${id}-point` }), ...parts, h.span.class("ac-read").children(...read)),
+            ),
+          ),
+        ]),
+  );
+
+const radar = (h: H, spec: RadarSpec, id: string): Marks => {
+  const drawn = layoutRadar(spec, SQUARE);
+  const { height, middle, spokes, curves } = drawn;
+  const half = Math.PI / spokes.length;
+  const points = spokes.map(({ angle }, i) => {
+    const own = curves.map((curve) => curve.points[i]!);
+    // The outermost of them, so the read-out covers none.
+    const far = own.reduce((a, b) => (Math.hypot(b.x - middle.x, b.y - middle.y) > Math.hypot(a.x - middle.x, a.y - middle.y) ? b : a));
+    // Its share of the circle, out past the edges.
+    const reach = SQUARE * 2;
+    const wedge = [middle, ...[-half, 0, half].map((by) => ({ x: middle.x + reach * Math.cos(angle + by), y: middle.y + reach * Math.sin(angle + by) }))].map(({ x, y }) => `${at(x, SQUARE)} ${at(y, height)}`).join(",");
+    return {
+      at: far,
+      lines: spec.curves.length + 1,
+      classes: "is-wedge",
+      style: `--x:${at(far.x, SQUARE)};--y:${at(far.y, height)}`,
+      parts: [
+        h.i.class("ac-wedge").attrs({ style: `clip-path:polygon(${wedge})` }),
+        ...curves.map(({ tone }, n) => h.i.class(toned("ac", "pin", tone)).attrs({ style: `left:${at(own[n]!.x, SQUARE)};top:${at(own[n]!.y, height)}` })),
+      ],
+      read: [h.b(spec.axes[i]!), ...spec.curves.map(({ name, tone, values }) => h.span.class("ac-line").children(swatch(h, tone, true), ` ${name} ${label(values[i]!, spec)}`))],
+    };
+  });
+  return [
+    ...(spec.showLegend ? [key(h, spec.curves.map(({ name, tone }) => ({ name, tone, isLine: true })))] : []),
+    readable(h, spec, { id, about: "axis by axis", height, svg: radarMarks(h, drawn, spec.graticule === "circle", "ac") }, points),
+    table(h, ["name", ...spec.curves.map(({ name }) => name)], spec.axes.map((axis, i) => [axis, ...spec.curves.map(({ values }) => cell(values[i]!, spec))])),
+  ];
+};
+
+const quadrant = (h: H, spec: QuadrantSpec, id: string): Marks => {
+  const drawn = layoutQuadrant(spec, SQUARE);
+  const { height } = drawn;
+  const isNamed = spec.quadrants.some((name) => name !== undefined);
+  const points = drawn.spots.map((spot, i) => {
+    const own = spec.spots[i]!;
+    const within = spec.quadrants[own.quadrant];
+    // Its hit area ends halfway to the next point, so each of a crowd answers for itself.
+    const next = drawn.spots.map((other) => Math.hypot(other.x - spot.x, other.y - spot.y)).filter((gap) => gap > 0);
+    const size = Math.max(6, Math.min(28, ...next));
+    return {
+      at: spot,
+      lines: 3,
+      classes: "is-spot",
+      style: `--from:${at(spot.x, SQUARE)};--down:${at(spot.y, height)};--wide:${at(size, SQUARE)};--x:50%;--y:50%`,
+      parts: [h.i.class(toned("ac", "pin", own.isKey ? "s1" : "dim")).attrs({ style: "top:50%" })],
+      read: [h.b(own.name), h.span.class("ac-line").children(place(own)), ...(within === undefined ? [] : [h.span.class("ac-line").children(within)])],
+    };
+  });
+  return [
+    readable(h, spec, { id, about: "point by point", height, svg: quadrantMarks(h, drawn, "ac") }, points),
+    ...(spec.spots.length === 0
+      ? []
+      : [table(h, ["name", span(spec.x, "across"), span(spec.y, "up"), ...(isNamed ? ["quadrant"] : [])], spec.spots.map((spot) => [spot.name, cell(spot.x, {}), cell(spot.y, {}), ...(isNamed ? [spec.quadrants[spot.quadrant] ?? "no name"] : [])]))]),
+  ];
+};
+
+const body = (h: H, spec: ChartSpec, id: string): Marks => {
+  switch (spec.kind) {
+    case "pie": return spec.shape === "donut" ? donut(h, spec) : units(h, spec);
+    case "xy": return spec.shape === "rows" ? rows(h, spec) : plot(h, spec, id);
+    case "radar": return radar(h, spec, id);
+    case "quadrant": return quadrant(h, spec, id);
+  }
+};
+
 /** One chart. `id` has to differ between the charts of a page: it names the radio buttons. */
-export const chartView = (h: H, spec: ChartSpec, id: string) => {
-  const body = spec.kind === "pie" ? (spec.shape === "donut" ? donut(h, spec) : units(h, spec)) : spec.shape === "rows" ? rows(h, spec) : plot(h, spec, id);
-  return h.figure
+export const chartView = (h: H, spec: ChartSpec, id: string) =>
+  h.figure
     .class("arc-chart")
     .attrs({ "data-arc-chart": kindOf(spec), "data-mermaid": spec.source })
-    .children(...(spec.title === undefined ? [] : [h.figcaption.class("ac-title").children(spec.title)]), ...body);
-};
+    .children(...(spec.title === undefined ? [] : [h.figcaption.class("ac-title").children(spec.title)]), ...body(h, spec, id));
