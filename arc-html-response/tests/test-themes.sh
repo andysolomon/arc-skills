@@ -67,11 +67,13 @@ ln -s "$skill" "$work/linked"
 run 1 check-through-symlink "rules block" node "$work/linked/scripts/check-theme.mjs" "$work/paper-norules.html"
 
 # Paper is the slide look of arc-plan-design's paper theme, value for value: fail when the two drift.
-plan="$skill/../arc-plan-design/scripts/themes.mjs"
-if [ -f "$plan" ]; then
+plan="$skill/../arc-plan-design/scripts/themes.ts"
+if [ -f "$plan" ] && [ ! -d "$skill/../arc-plan-design/node_modules" ] && ! (cd "$skill/../arc-plan-design" && npm ci --no-audit --no-fund > /dev/null 2>&1); then
+  if [ -n "${CI:-}" ]; then echo "FAIL    paper-matches-plan-look: cannot install arc-plan-design packages"; fail=$((fail + 1)); else echo "skip    paper-matches-plan-look: run npm install in arc-plan-design"; fi
+elif [ -f "$plan" ]; then
   out=$(node --input-type=module -e "
-    import { readTheme, rootTokens } from '$plan';
-    const SLIDE_TOKENS = rootTokens(readTheme('paper').slideTokens);
+    import { readThemeNow, rootTokens } from '$plan';
+    const SLIDE_TOKENS = rootTokens((await readThemeNow('paper')).slideTokens);
     import { themeTokens } from '$check';
     const paper = themeTokens('paper');
     const norm = (v) => (v ?? 'missing').replace(/\s+/g, '').replace(/\x27/g, '\x22');

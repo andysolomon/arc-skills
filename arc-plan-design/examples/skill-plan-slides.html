@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plan Slides</title>
 <style>
-/* theme: arc. Keep this :root block as it is; lint.mjs compares it. */
+/* theme: arc. Keep this :root block as it is; lint.ts compares it. */
 :root{
   color-scheme:dark light;
   --bg:light-dark(#fbfaf7,#000);
@@ -335,7 +335,7 @@ h2,.slide h2{font-weight:650;line-height:1.1;letter-spacing:-.02em}
   <div class="in">
     <p class="kick enter" style="margin-bottom:12px">Run it →</p>
     <h2 class="enter">Lint the deck, then the whole suite.</h2>
-    <div class="term enter"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">node</span> arc-plan-design/scripts/lint.mjs examples/skill-plan-slides.html<br><span class="k">bash</span> arc-plan-design/tests/test-lint.sh <span class="d"># examples, templates, broken copies</span></div>
+    <div class="term enter"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">node</span> arc-plan-design/scripts/lint.ts examples/skill-plan-slides.html<br><span class="k">bash</span> arc-plan-design/tests/test-lint.sh <span class="d"># examples, templates, broken copies</span></div>
   </div>
   <div class="foot"><div class="track"><span style="width:87.5%"></span></div></div>
 </section>
