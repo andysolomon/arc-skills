@@ -22,5 +22,6 @@ export * from "./parser/annotations.ts";
 export * from "./parser/mermaid.ts";
 export * from "./pipeline.ts";
 export * from "./text/grid.ts";
+export * from "./text/mermaid.ts";
 export * from "./text/scene.ts";
 export * from "./themes.ts";

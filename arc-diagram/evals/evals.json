@@ -212,6 +212,33 @@
       }
     },
     {
+      "id": "terminal-unicode-and-ascii",
+      "description": "Renders a Mermaid diagram to Unicode box-drawing and pure 7-bit ASCII text outputs through the arc-diagram CLI.",
+      "prompt": "Render a Mermaid flowchart of Push -> Tests pass? -> Yes: Deploy / No: Fix as both Unicode box-drawing text (out/deploy-unicode.txt) and pure 7-bit ASCII text (out/deploy-ascii.txt), and also render a pie chart of Pets (Dogs 60%, Cats 40%) as Unicode text (out/pets.txt).",
+      "expected_output": "The agent writes valid Mermaid sources, runs arc-diagram render with --formats unicode (or --formats ascii --charset unicode) for Unicode box-drawing output and --formats ascii --charset ascii for 7-bit ASCII output, and writes out/deploy-unicode.txt, out/deploy-ascii.txt, and out/pets.txt (rendered via Mermaid fallback).",
+      "assertions": [
+        {
+          "id": "renders-unicode-and-ascii-flowchart",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent uses arc-diagram's CLI with --formats unicode or --formats ascii and --charset unicode / --charset ascii to write both a Unicode box-drawing file (out/deploy-unicode.txt) and a 7-bit ASCII file (out/deploy-ascii.txt).",
+          "mustPass": true
+        },
+        {
+          "id": "renders-fallback-pie-unicode",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent renders the pie chart through arc-diagram to out/pets.txt in Unicode characters via Mermaid fallback.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["unicode", "ascii", "terminal", "fallback"],
+        "difficulty": "easy",
+        "intent": "terminal-text-export"
+      }
+    },
+    {
       "id": "adjacent-negative-data-chart",
       "description": "Declines to force a numeric bar chart into arc-diagram.",
       "prompt": "Plot monthly revenue numbers for Q1 through Q4 as a sorted bar chart comparing 2025 and 2026.",
