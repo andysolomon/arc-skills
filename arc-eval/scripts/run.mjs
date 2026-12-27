@@ -25,9 +25,9 @@
 // container you can throw away. --allow-tmpfs keeps runs in memory.
 // Stops at the first run that breaks, and before a run once the budget is spent (exit 3).
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, rmdirSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, rmdirSync, statfsSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { loadPrices, readLog, readRuns, sideModel, spent } from './tally.mjs';
 
 const args = process.argv.slice(2);
@@ -106,19 +106,31 @@ function box(script, { work, scratch, from = { mounts: [], env: {} }, env = {}, 
 
 const git = (work, ...a) => spawnSync('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: work, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
 
-/** The case's files, with the side's over them. Links are followed, so an installed skill is copied whole. */
+/** Copies a folder. A link that stays inside it is kept, and any other is followed, so an installed skill is copied whole. (cpSync's `dereference` skips links below the top on Node 24.) */
+function copy(from, to, top = from) {
+  if (lstatSync(from).isSymbolicLink()) {
+    const target = readlinkSync(from);
+    if (!isAbsolute(target) && !relative(top, resolve(dirname(from), target)).startsWith('..')) { if (!existsSync(to)) symlinkSync(target, to); return; }
+  }
+  if (!statSync(from).isDirectory()) return copyFileSync(from, to);
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) copy(join(from, name), join(to, name), top);
+}
+/** The case's files, with the side's over them. */
 function lay(work, ...folders) {
   mkdirSync(work, { recursive: true });
-  for (const f of folders) if (existsSync(f)) cpSync(f, work, { recursive: true, dereference: true });
+  for (const f of folders) if (existsSync(f)) copy(realpathSync(f), work);
 }
 /** Takes the side's own files out again, unless the run changed them: they are large, and they tell a judge which side it is. */
 function lift(work, files, under) {
   if (!existsSync(files)) return;
   for (const name of readdirSync(files)) {
     const [mine, theirs, first] = [files, work, under].map((d) => join(d, name));
-    if (!existsSync(theirs)) continue;
+    const now = lstatSync(theirs, { throwIfNoEntry: false });
+    if (!now) continue;
+    if (now.isSymbolicLink()) { if (lstatSync(mine).isSymbolicLink() && readlinkSync(mine) === readlinkSync(theirs)) rmSync(theirs); continue; }
     if (statSync(mine).isDirectory()) { if (statSync(theirs).isDirectory()) { lift(theirs, mine, first); if (!readdirSync(theirs).length) rmdirSync(theirs); } }
-    else if (statSync(theirs).isFile() && readFileSync(mine).equals(readFileSync(theirs))) { rmSync(theirs); if (existsSync(first)) cpSync(first, theirs, { dereference: true }); }
+    else if (statSync(theirs).isFile() && readFileSync(mine).equals(readFileSync(theirs))) { rmSync(theirs); if (existsSync(first)) copyFileSync(first, theirs); }
   }
 }
 

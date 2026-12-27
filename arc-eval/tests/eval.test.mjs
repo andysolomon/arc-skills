@@ -2,7 +2,7 @@
 //   node --test arc-eval/tests/eval.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -137,7 +137,8 @@ test('nothing a run starts outlives it, and a slow run fails', need, (t) => {
 });
 test('an installed skill that is a link is copied whole', (t) => {
   const at = make(t, { ...base(), 'elsewhere/SKILL.md': 'skill\n' }); mkdirSync(join(at, 'sides/good/files/.agent/skills'), { recursive: true });
-  symlinkSync(join(at, 'elsewhere'), join(at, 'sides/good/files/.agent/skills/s')); chmodSync(join(at, 'elsewhere'), 0o755);
-  writeFileSync(join(at, 'sides/good/run.sh'), `cat .agent/skills/s/SKILL.md > got.txt\n${readFileSync(join(at, 'sides/good/run.sh'), 'utf8')}`);
+  symlinkSync(join(at, 'elsewhere'), join(at, 'sides/good/files/.agent/skills/s')); symlinkSync('skills', join(at, 'sides/good/files/.agent/to-skills'));
+  writeFileSync(join(at, 'sides/good/run.sh'), `test -L .agent/to-skills && cat .agent/to-skills/s/SKILL.md > got.txt\n${readFileSync(join(at, 'sides/good/run.sh'), 'utf8')}`);
   assert.match(run(at, '--budget', '1', '--side', 'good').out, /PASS/); assert.equal(readFileSync(join(at, 'runs/greet/good/1/work/got.txt'), 'utf8'), 'skill\n');
+  assert.ok(!existsSync(join(at, 'runs/greet/good/1/work/.agent')));
 });
