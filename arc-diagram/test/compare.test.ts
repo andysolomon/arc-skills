@@ -260,7 +260,7 @@ describe("small text", () => {
     for (const file of readdirSync(dir)) {
       const { svg } = await render(readFileSync(new URL(file, dir), "utf8"));
       const sizes = [...svg.matchAll(/font-size="([\d.]+)/g)].map((m) => Number(m[1]));
-      assert.ok(sizes.length > 0 && Math.min(...sizes) >= 9.5, `${file}: ${Math.min(sizes)}px`);
+      assert.ok(sizes.length > 0 && Math.min(...sizes) >= 9.5, `${file}: ${Math.min(...sizes)}px`);
     }
   });
 
