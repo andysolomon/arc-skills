@@ -32,7 +32,7 @@ button:disabled{opacity:.4;cursor:default}
 .item.failed .badge{color:var(--bad)}
 
 /* Motion shows a state change, nothing else. CSS only, so `view` stays pure. Every animation
-   and transition sits inside this guard; scripts/check-styles.mjs checks that.
+   and transition sits inside this guard; scripts/check-styles.ts checks that.
    Each state has its OWN keyframes name: a class change restarts an animation only when
    the animation name changes, so one shared name would play once and never again.
    Animate FROM the start state, so reduced motion or a still frame shows the final page. */

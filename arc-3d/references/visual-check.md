@@ -10,7 +10,7 @@ The loop comes from [dream-loop](https://github.com/achimala/dream-loop) (MIT, b
 
 | Need | With it | Without it |
 |---|---|---|
-| A real browser | Screenshots of the running app. Headless Chromium with `playwright-core` works; `test/scene.browser.mjs` shows how to launch it. | No check. Say `NOT_RUN` for step 9. |
+| A real browser | Screenshots of the running app. Headless Chromium with `playwright-core` works; `test/scene.browser.ts` shows how to launch it. | No check. Say `NOT_RUN` for step 9. |
 | Vision (you can read an image) | You or the critic read the screenshot. | Compare only numbers. Use the browser test's pixel counts against the token values. Say that the picture itself was not looked at. |
 | Image generation | A target image, drawn from the target prompt below. | The written target is the target. This is the normal case. |
 | A subagent for the critic | A fresh agent judges each round, so the builder doesn't mark its own work. | Judge it yourself against the written checklist, one line per item, and say that builder and critic were the same agent. |

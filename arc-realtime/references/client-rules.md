@@ -13,7 +13,7 @@ Read this before writing a connection state. The rules of `arc-web-production`'s
 | `src/entry.ts` | Provides `RoomSocket.layer` and `PeerLink.layer` beside the HTTP client, and imports `realtime.css`. |
 | `src/realtime.css` | Realtime styles. The style lint checks it through the `lint:styles` script. |
 | `test/realtime.test.ts` | Story, Scene, stream and Command tests. Runs in Node. |
-| `test/two-people.browser.mjs` | The two-person check in a real browser. Not part of `npm test`. |
+| `test/two-people.browser.ts` | The two-person check in a real browser. Not part of `npm test`. |
 
 Everything except `entry.ts` still imports cleanly in Node. `realtime.ts` and `peer.ts` name `WebSocket`, `location` and `RTCPeerConnection` only inside a service's layer, which only the browser builds.
 

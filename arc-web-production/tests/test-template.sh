@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Proves the template still works from a clean copy: npm ci, typecheck, tests, style lint,
-# build, static render, the page lint, and the API check against the mock. Needs the network.
+# Proves the template still works from a clean copy: npm ci, typecheck, tests, style and program
+# lints, build, static render, the page lint, and the API check against the mock. Needs the network.
 #
 #   bash tests/test-template.sh            uses a fresh temp folder and removes it after
 #   KEEP=1 bash tests/test-template.sh     keeps the folder and prints its path
@@ -25,6 +25,7 @@ step "npm ci (from the lockfile)" npm ci --no-audit --no-fund
 step "typecheck (app and Worker)" npm run typecheck
 step "tests (Story, Scene, update, Commands)" npm test
 step "style lint (tokens only, motion guarded)" npm run lint:styles
+step "program lint (pure model and view, past-tense Messages, every Command tested)" npm run lint:program
 step "vite build" npm run build
 step "build ships the Geist files" bash -c 'ls dist/assets/Geist-Variable-*.woff2 dist/assets/GeistMono-Variable-*.woff2'
 step "static render has no script" npm run static

@@ -4,7 +4,7 @@
  * They can't be CSS tokens. A spring has no duration to name. Its length comes from the
  * stiffness, the damping and the speed the finger left it with. A gesture threshold is a
  * distance or a speed that script compares against, and CSS never reads it. So they live
- * here as named constants, and scripts/check-interaction.mjs fails the build when a spring
+ * here as named constants, and scripts/check-interaction.ts fails the build when a spring
  * or velocity number appears in any other file.
  */
 

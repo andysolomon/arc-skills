@@ -3,7 +3,7 @@
  *
  * Story covers every connection state and a reconnect. Scene covers each state's screen.
  * The socket stream and the send path run against stub services. The two-person check
- * needs a real browser: test/two-people.browser.mjs.
+ * needs a real browser: test/two-people.browser.ts.
  */
 import assert from "node:assert/strict"
 import { Effect, Layer, Option, Stream } from "effect"

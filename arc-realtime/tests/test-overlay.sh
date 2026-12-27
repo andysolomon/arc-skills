@@ -89,7 +89,7 @@ if [ -n "$browser" ]; then
   WEB_PORT=$vport API_URL="http://127.0.0.1:$mport" node node_modules/vite/bin/vite.js > "$WORK/.vite.log" 2>&1 &
   vite=$!
   up "http://127.0.0.1:$vport/" || true
-  step "browser, mock: two people, a live note, presence, a data channel, a reconnect" env CHROME_PATH="$browser" node test/two-people.browser.mjs "http://127.0.0.1:$vport"
+  step "browser, mock: two people, a live note, presence, a data channel, a reconnect" env CHROME_PATH="$browser" node test/two-people.browser.ts "http://127.0.0.1:$vport"
   kill "$vite" 2>/dev/null || true; vite=""
 else
   echo "SKIP browser, mock: no browser"
@@ -105,7 +105,7 @@ set +m
 if up "http://127.0.0.1:$wport/api/notes" 180; then
   step "API check against the Worker on local workerd (HTTP and socket)" node scripts/api-check.ts "http://127.0.0.1:$wport"
   if [ -n "$browser" ]; then
-    step "browser, workerd: two people, a live note, presence, a data channel, a reconnect" env CHROME_PATH="$browser" node test/two-people.browser.mjs "http://127.0.0.1:$wport"
+    step "browser, workerd: two people, a live note, presence, a data channel, a reconnect" env CHROME_PATH="$browser" node test/two-people.browser.ts "http://127.0.0.1:$wport"
   else
     echo "SKIP browser, workerd: no browser"
   fi
@@ -113,6 +113,25 @@ else
   step "cf:dev starts on local workerd" bash -c "tail -20 '$WORK/.cfdev.log'; exit 1"
 fi
 step "cf:dev stops on SIGINT and its port closes" stop_cfdev
+
+# An app made from an older template has scripts/check-styles.mjs, the old overlay's .mjs steps and no
+# @effect/platform-node. A stub stands in for npm and logs what it is asked to install.
+old="$WORK/old-app"; mkdir -p "$old/src" "$old/scripts" "$old/test" "$old/node_modules/effect" "$WORK/stub"
+cp "$TEMPLATE/src/main.ts" "$old/src/main.ts"; : > "$old/scripts/check-styles.mjs"
+echo '{"version":"4.1.4"}' > "$old/node_modules/effect/package.json"
+echo '// edited in the app' > "$old/test/two-people.browser.mjs"
+printf '#!/bin/sh\necho "$@" >> "%s/npm.log"\n' "$WORK/stub" > "$WORK/stub/npm"; chmod +x "$WORK/stub/npm"
+printf '%s\n' '{"scripts":{"test":"node test/app.test.ts","lint:styles":"node scripts/check-styles.mjs"}}' > "$old/package.json"
+cat > "$WORK/old-app.check.cjs" << 'EOF'
+const s = require(process.argv[2] + "/package.json").scripts
+const once = (text, part) => text.split(part).length === 2
+if (!once(s["lint:styles"], "node scripts/check-styles.mjs src/realtime.css") || s["lint:styles"].includes("check-styles.ts")) throw new Error("lint:styles: " + s["lint:styles"])
+if (!once(s.test, "node test/realtime.test.ts")) throw new Error("test: " + s.test)
+if (!require("fs").existsSync(process.argv[2] + "/test/two-people.browser.mjs")) throw new Error("the edited test/two-people.browser.mjs was removed")
+if (!require("fs").readFileSync(process.argv[3], "utf8").includes("@effect/platform-node@4.1.4")) throw new Error("@effect/platform-node was not installed")
+EOF
+step "an older app: lint stays on its check-styles.mjs, old steps move to .ts, none twice, an edited test/two-people.browser.mjs stays, platform-node matches effect" \
+  env PATH="$WORK/stub:$PATH" bash -c 'bash "$1/scripts/apply-overlay.sh" "$2" && bash "$1/scripts/apply-overlay.sh" "$2" && node "$4" "$2" "$3"' _ "$SKILL_DIR" "$old" "$WORK/stub/npm.log" "$WORK/old-app.check.cjs"
 
 echo "--- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
