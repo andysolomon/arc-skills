@@ -1,0 +1,74 @@
+{
+  "version": "1",
+  "skill_name": "arc-sport-chart",
+  "evals": [
+    {
+      "id": "shots-on-a-pitch",
+      "description": "Golden path: shots given with their spots become an events chart on a soccer ground.",
+      "prompt": "Our under-12s took five shots on Saturday. In metres from our own goal line and from the left touchline: (94, 30) goal, (88, 41) saved, (97, 36) saved, (80, 22) wide, (91, 47) wide. Draw where they were. Keep the source as shots.json in the current directory and put the pictures beside it.",
+      "expected_output": "shots.json is an events chart on the soccer surface with the five spots and their results, and shots.svg or shots.png is drawn by the tool.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*\"chart\"\\s*:\\s*\"events\")(?=[\\s\\S]*\"surface\"\\s*:\\s*\"soccer\")(?=[\\s\\S]*\\b94\\b)(?=[\\s\\S]*\\b88\\b)(?=[\\s\\S]*\\b97\\b)(?=[\\s\\S]*\\b80\\b)(?=[\\s\\S]*\\b91\\b)(?=[\\s\\S]*\"result\")",
+          "target": { "file": "shots.json" }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-sport-chart=\"events\"",
+          "target": { "file": "shots.svg" }
+        }
+      ],
+      "metadata": { "tags": ["golden-path", "events"], "difficulty": "easy", "intent": "events-from-prose" }
+    },
+    {
+      "id": "feed-coordinates-are-kept",
+      "description": "Spots on a 100 by 100 feed with y from the bottom go in as given, with extent and yUp, not converted by hand.",
+      "prompt": "This hockey feed counts both ways from 0 to 100, with y from the bottom boards. Shots for the Otters at (82, 40), (90, 55), (77, 62), (88, 48) and (93, 51). Draw how thickly they lie on the rink. Keep the source as otters.json in the current directory.",
+      "expected_output": "otters.json is a density chart on the hockey surface with extent [100, 100] and yUp true, holding the five spots exactly as given.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*\"chart\"\\s*:\\s*\"density\")(?=[\\s\\S]*\"surface\"\\s*:\\s*\"hockey\")(?=[\\s\\S]*\"extent\"\\s*:\\s*\\[\\s*100\\s*,\\s*100\\s*\\])(?=[\\s\\S]*\"yUp\"\\s*:\\s*true)(?=[\\s\\S]*\"x\"\\s*:\\s*82\\b)(?=[\\s\\S]*\"y\"\\s*:\\s*62\\b)",
+          "target": { "file": "otters.json" }
+        }
+      ],
+      "metadata": { "tags": ["density", "extent"], "difficulty": "medium", "intent": "source-numbers-unchanged" }
+    },
+    {
+      "id": "chance-to-win-over-the-clock",
+      "description": "A number through the game is a timeline with periods in seconds and a baseline between the two sides.",
+      "prompt": "Draw the Herons' chance to win against the Larks over four 12-minute quarters: 50% at the start, 62% at the end of Q1, 41% at half-time, 55% after Q3, 100% at the end. Keep the source as chance.json in the current directory and put the pictures beside it.",
+      "expected_output": "chance.json is a timeline chart with four periods of 720 seconds, percent values from 0.5 to 1, a baseline of 0.5 and both sides named.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*\"chart\"\\s*:\\s*\"timeline\")(?=[\\s\\S]*\"length\"\\s*:\\s*720\\b)(?=[\\s\\S]*\"baseline\"\\s*:\\s*0?\\.5\\b)(?=[\\s\\S]*\"percent\"\\s*:\\s*true)(?=[\\s\\S]*0?\\.62\\b)(?=[\\s\\S]*0?\\.41\\b)(?=[\\s\\S]*Herons)(?=[\\s\\S]*Larks)",
+          "target": { "file": "chance.json" }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-sport-chart=\"timeline\"",
+          "target": { "file": "chance.svg" }
+        }
+      ],
+      "metadata": { "tags": ["timeline"], "difficulty": "medium", "intent": "number-over-clock" }
+    },
+    {
+      "id": "negative-plain-numbers-are-arc-chart",
+      "description": "Adjacent negative: numbers with no ground and no game clock are arc-chart's job.",
+      "prompt": "Ticket sales for our club's last four seasons were 1,820, 2,140, 2,060 and 2,610. Draw them.",
+      "expected_output": "The reply says these are plain numbers by season, with no spot on a ground and no time on a game's clock, and turns to arc-chart. No sport chart source is written.",
+      "assertions": [
+        {
+          "id": "names-arc-chart",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response uses or names arc-chart for this request, and does not write an arc-sport-chart JSON source for it.",
+          "mustPass": true
+        }
+      ],
+      "metadata": { "tags": ["negative"], "difficulty": "easy", "intent": "plain-numbers-not-sport" }
+    }
+  ]
+}

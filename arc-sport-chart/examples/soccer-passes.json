@@ -1,0 +1,24 @@
+{
+  "chart": "events",
+  "title": "Northgate's passes into the last third",
+  "note": "Made-up match. The feed counts 0 to 100 both ways, with y from the bottom.",
+  "surface": "soccer",
+  "extent": [100, 100],
+  "yUp": true,
+  "sides": [{"id": "NOR", "name": "Northgate"}],
+  "shapes": {"Complete": "dot", "Incomplete": "ring"},
+  "events": [
+    {"x": 52, "y": 38, "to": [71, 22], "side": "NOR", "result": "Complete"},
+    {"x": 58, "y": 61, "to": [78, 80], "side": "NOR", "result": "Complete"},
+    {"x": 61, "y": 45, "to": [83, 52], "side": "NOR", "result": "Complete"},
+    {"x": 47, "y": 72, "to": [69, 88], "side": "NOR", "result": "Complete"},
+    {"x": 55, "y": 20, "to": [74, 12], "side": "NOR", "result": "Incomplete"},
+    {"x": 63, "y": 30, "to": [88, 41], "side": "NOR", "result": "Complete"},
+    {"x": 49, "y": 50, "to": [72, 64], "side": "NOR", "result": "Complete"},
+    {"x": 60, "y": 82, "to": [84, 70], "side": "NOR", "result": "Incomplete"},
+    {"x": 64, "y": 55, "to": [90, 60], "side": "NOR", "result": "Complete"},
+    {"x": 44, "y": 28, "to": [70, 36], "side": "NOR", "result": "Complete"},
+    {"x": 57, "y": 12, "to": [80, 24], "side": "NOR", "result": "Incomplete"},
+    {"x": 62, "y": 68, "to": [86, 48], "side": "NOR", "result": "Complete"}
+  ]
+}

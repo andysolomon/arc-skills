@@ -1,0 +1,11 @@
+{
+  "chart": "periods",
+  "title": "Comets 112, Rovers 108",
+  "note": "Made-up game, with one overtime.",
+  "periods": ["Q1", "Q2", "Q3", "Q4", "OT"],
+  "sides": [{"id": "COM", "name": "Comets"},{"id": "ROV", "name": "Rovers"}],
+  "scores": [
+    {"side": "COM", "values": [28, 21, 30, 22, 11]},
+    {"side": "ROV", "values": [24, 29, 22, 26, 7]}
+  ]
+}
