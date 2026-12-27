@@ -74,12 +74,8 @@ const check = Effect.gen(function* () {
     const problems: Array<string> = [];
     let doc: unknown;
     try { doc = JSON.parse(yield* readText(file)); } catch (e) { problems.push(`not valid JSON: ${e instanceof Error ? e.message : e}`); }
-    // An eval of null stopped the old script on the spot, before it said anything of this skill.
-    if (doc && Array.isArray(field(doc, "evals")) && (field(doc, "evals") as ReadonlyArray<unknown>).includes(null)) return yield* stop("TypeError: Cannot read properties of null (reading 'id')", 1);
-    if (doc) problems.push(...evalsProblems(skill, doc));
+    if (problems.length === 0) problems.push(...evalsProblems(skill, doc));
     if (problems.length) { failed++; yield* Console.log(`FAIL ${skill}`); for (const p of problems) yield* Console.log(`  ${p}`); }
-    // A document of null, false, 0 or "" slips past the checks above, then stops the old script here.
-    else if (!doc) return yield* stop(`TypeError: Cannot read properties of ${doc === null ? "null (reading 'evals')" : "undefined (reading 'length')"}`, 1);
     else yield* Console.log(`PASS ${skill} (${(field(doc, "evals") as ReadonlyArray<unknown>).length} evals)`);
   }
   if (without.length) yield* Console.log(`note: no evals yet for ${without.join(", ")}`);
