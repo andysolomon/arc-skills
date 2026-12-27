@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Tests for themes: scripts/apply-theme.mjs, scripts/check-theme.mjs and the theme
+# Tests for themes: scripts/apply-theme.ts, scripts/check-theme.ts and the theme
 # rules in scripts/lint.sh. Run: bash arc-html-response/tests/test-themes.sh
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 skill=$(dirname "$here")
+. "$here/packages.sh"; need_packages "$skill" "page theme tests"; typecheck "$skill"
 lint="$skill/scripts/lint.sh"
-apply="$skill/scripts/apply-theme.mjs"
-check="$skill/scripts/check-theme.mjs"
+apply="$skill/scripts/apply-theme.ts"
+check="$skill/scripts/check-theme.ts"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -62,9 +63,29 @@ sed 's|/\* theme rules: paper|/* rules|' "$work/paper.html" > "$work/paper-norul
 run 1 paper-no-rules "theme rules block" node "$check" "$work/paper-norules.html"
 run 1 no-marker "no /* theme: <name> */ marker" node "$check" "$skill/template.html"
 
+# apply-theme.ts: its usage, the pages it can't theme, and where it writes.
+run 2 apply-no-args "usage: node apply-theme.ts" node "$apply"
+run 2 apply-one-arg "usage: node apply-theme.ts" node "$apply" paper
+printf '<style>body{color:red}</style>' > "$work/noroot.html"
+run 1 apply-no-root "has no :root token block" node "$apply" paper "$work/noroot.html" "$work/x.html"
+sed 's#</style>##' "$skill/template.html" > "$work/nostyle.html"
+run 1 apply-no-style "has no </style>" node "$apply" paper "$work/nostyle.html" "$work/x.html"
+printf ':root{--a:1' > "$work/unbalanced.html"
+run 1 apply-unbalanced "unbalanced braces" node "$apply" paper "$work/unbalanced.html" "$work/x.html"
+run 1 apply-missing-input "cannot read $work/none.html" node "$apply" paper "$work/none.html" "$work/x.html"
+cp "$skill/template.html" "$work/inplace.html"
+run 0 apply-in-place "apply-theme: paper on $work/inplace.html" node "$apply" paper "$work/inplace.html"
+run 0 in-place-tokens PASS node "$check" "$work/inplace.html"
+
+# check-theme.ts: its usage, a missing file, and several files in one run.
+run 2 check-no-args "usage: node check-theme.ts" node "$check"
+run 0 check-help "usage: node check-theme.ts" node "$check" --help
+run 1 check-missing-file "file not found" node "$check" "$work/none.html"
+run 1 check-several "FAIL $work/paper-blue.html" node "$check" "$work/paper.html" "$work/paper-blue.html"
+
 # installed skills are symlinks, and the check must still run through one
 ln -s "$skill" "$work/linked"
-run 1 check-through-symlink "rules block" node "$work/linked/scripts/check-theme.mjs" "$work/paper-norules.html"
+run 1 check-through-symlink "rules block" node "$work/linked/scripts/check-theme.ts" "$work/paper-norules.html"
 
 # Paper is the slide look of arc-plan-design's paper theme, value for value: fail when the two drift.
 plan="$skill/../arc-plan-design/scripts/themes.ts"
@@ -74,8 +95,9 @@ elif [ -f "$plan" ]; then
   out=$(node --input-type=module -e "
     import { readThemeNow, rootTokens } from '$plan';
     const SLIDE_TOKENS = rootTokens((await readThemeNow('paper')).slideTokens);
-    import { themeTokens } from '$check';
-    const paper = themeTokens('paper');
+    import { readFileSync } from 'node:fs';
+    import { tokensAfter } from '$check';
+    const paper = tokensAfter(readFileSync('$skill/themes/paper.css', 'utf8'), /\\/\\*\\s*theme:/);
     const norm = (v) => (v ?? 'missing').replace(/\s+/g, '').replace(/\x27/g, '\x22');
     const bad = Object.entries(SLIDE_TOKENS).filter(([k, v]) => norm(paper.get(k)) !== norm(v)).map(([k, v]) => k + ' paper=' + paper.get(k) + ' plan=' + norm(v));
     console.log(bad.length ? 'DRIFT ' + bad.join('; ') : 'SAME');

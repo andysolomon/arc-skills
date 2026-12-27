@@ -133,7 +133,7 @@ lint_file() {
         l = e ? substr(l, e + 1) : ""
       } }' "$file" | head -5 | paste -sd, -)
   if [ -n "$at" ]; then
-    if [ -n "$allowed" ]; then fail "<link> at line $at is not one of the $theme theme's font links; apply-theme.mjs adds them"
+    if [ -n "$allowed" ]; then fail "<link> at line $at is not one of the $theme theme's font links; apply-theme.ts adds them"
     else fail "<link> is blocked, line $at; inline the CSS"; fi
   elif [ -n "$allowed" ] && ! grep -qF "$(printf '%s\n' "$allowed" | tail -1)" "$file"; then
     warn "$theme theme without its font links; readers see the fallback fonts"

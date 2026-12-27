@@ -4,26 +4,16 @@
 // right-to-left text, many rows. Demo data is chosen to make a design look good;
 // this undoes that choice. Method after break-ui (emilkowalski/skills, MIT).
 //
-//   node tests/worst-case.mjs <out.html>
+//   node tests/worst-case.ts <out.html>
 //
 // It builds its <style> from template.html plus the kit's component blocks, so it tests
 // the kit as it is now. tests/test-layout.sh opens the result: nothing may push the page
 // sideways or get cut off. Charts have their own worst case, in tests/test-chart.sh.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { Console, Effect, FileSystem, Path } from "effect";
+import { Argument, Command } from "effect/cli";
+import { failureCode, main, skillDirectory, stop } from "../scripts/lib.ts";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const skill = path.dirname(here);
-const out = process.argv[2];
-if (!out) { process.stderr.write('usage: node tests/worst-case.mjs <out.html>\n'); process.exit(2); }
-
-// A real page is the template's base plus the kit's component blocks; test exactly that.
-const tpl = fs.readFileSync(path.join(skill, 'template.html'), 'utf8');
-const kit = fs.readFileSync(path.join(skill, 'components.html'), 'utf8');
-const tplCss = tpl.slice(tpl.indexOf('<style>') + 7, tpl.indexOf('</style>'));
-const kitCss = kit.slice(kit.indexOf('/* component: '), kit.indexOf('</style>'));
-const style = `<style>\n${tplCss}\n${kitCss}</style>`;
+const USAGE = "usage: node tests/worst-case.ts <out.html>";
 
 const LONG_PATH = 'packages/notifications/src/preferences/Benachrichtigungseinstellungen/useNotificationPreferencesSubscription.test.ts';
 const LONG_URL = 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved';
@@ -128,7 +118,12 @@ const body = `
     </dl>
   </section>`;
 
-const page = `<!doctype html>
+/** The page: the kit's own CSS and every component with its worst data. */
+export const worstCasePage = (tpl: string, kit: string): string => {
+  const tplCss = tpl.slice(tpl.indexOf("<style>") + 7, tpl.indexOf("</style>"));
+  const kitCss = kit.slice(kit.indexOf("/* component: "), kit.indexOf("</style>"));
+  const style = `<style>\n${tplCss}\n${kitCss}</style>`;
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -144,5 +139,22 @@ ${body}
 </body>
 </html>
 `;
-fs.writeFileSync(out, page);
-process.stdout.write(`wrote ${out}\n`);
+};
+
+const command = Command.make(
+  "worst-case.ts",
+  { out: Argument.String("out.html").pipe(Argument.variadic(), Argument.withDescription("Where to write the page")) },
+  Effect.fnUntraced(function* ({ out: outs }) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const [out] = outs;
+    if (!out) return yield* stop(USAGE);
+    const skill = yield* skillDirectory;
+    // A real page is the template's base plus the kit's component blocks; test exactly that.
+    const page = worstCasePage(yield* fs.readFileString(path.join(skill, "template.html")), yield* fs.readFileString(path.join(skill, "components.html")));
+    yield* fs.writeFileString(out, page).pipe(Effect.catchTag("PlatformError", (e) => stop(`worst-case: cannot write ${out} (${failureCode(e)})`, 1)));
+    yield* Console.log(`wrote ${out}`);
+  }),
+).pipe(Command.withDescription("Build a page that renders the kit's components with realistic worst-case data"));
+
+if (import.meta.main) main(Command.run(command, { version: "0.1.0" }), () => USAGE);

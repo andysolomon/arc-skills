@@ -1,13 +1,13 @@
 # Product UI stills (opt-in)
 
-Read this when the page's subject is an interface (a report on a UI change, a design proposal, a feature walkthrough), or when the user asks for a UI still or an animated product demo. In every other case a page shows no product UI. One still per page, and it doesn't move.
+Read this when the page's subject is an interface (a report on a UI change, a design proposal, a feature walkthrough), or when the user asks for a UI still or an animated product demo. Otherwise a page shows no product UI. One still per page, and it doesn't move.
 
 - **One of our own apps:** a still of an app we built (with `arc-web-production`) is a screenshot of the real, running app, not a Stageshow build. Shoot it at the width it is shown at, in the page's dark theme (add a light shot only when the light look matters), with real data. Headless Chromium driven by Playwright works. Embed it as an `<img>` with a `data:` PNG source and `alt` text that says what it shows, and name the width and theme in a `figcaption`. Shots at 390 and 728 px ran 10 to 25 KB each. A screenshot needs neither the kit's `stage` shell nor the size warning below.
 - **Any other interface** (one that doesn't exist yet, or isn't ours): stills come from the `stageshow` skill ([benjitaylor/skills](https://github.com/benjitaylor/skills/tree/main/stageshow), MIT; `npx skills add benjitaylor/skills --skill stageshow`). Load it and follow its own workflow through its rehearsal (`film.mjs --gate`, ending in `rehearsal passed`). Build a still, or a demo with a `poster`: the poster is the frame that gets captured. If it isn't installed, say so and skip the still. Never hand-build a faux UI.
-- **Capture:** Stageshow's output is a React component, which a page can't run, so [scripts/stage.mjs](scripts/stage.mjs) renders it in headless Chrome and copies out the laid-out result. Start Stageshow's playground (`npm run dev` in its folder; it needs `npm install` there first), or the host app's own route, then:
+- **Capture:** Stageshow's output is a React component, which a page can't run, so [scripts/stage.ts](scripts/stage.ts) renders it in headless Chrome and copies out the laid-out result. Start Stageshow's playground (`npm run dev` in its folder; it needs `npm install` there first), or the host app's own route, then:
 
   ```sh
-  node <skill-dir>/scripts/stage.mjs --stageshow <stageshow-dir> \
+  node <skill-dir>/scripts/stage.ts --stageshow <stageshow-dir> \
     --url "<playground>/?capture=<example>&still=1" --slug <slug> \
     --label "<what the still shows>" --theme both --out <scratchpad>/<slug>
   ```

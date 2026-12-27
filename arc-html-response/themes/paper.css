@@ -1,7 +1,7 @@
 /* The paper theme: arc-plan-design's look on any page (themes.md).
-   scripts/apply-theme.mjs puts it on a page: "theme tokens" replace the template's token
+   scripts/apply-theme.ts puts it on a page: "theme tokens" replace the template's token
    block, "theme rules" go at the end of the <style>, and the link lines go after <title>.
-   Keep both parts as they are: check-theme.mjs compares the tokens, and lint.sh reads the
+   Keep both parts as they are: check-theme.ts compares the tokens, and lint.sh reads the
    marker on the first line of the token block and allows exactly these three links. */
 /* color-scheme: light dark */
 /* link: <link rel="preconnect" href="https://fonts.googleapis.com"> */
@@ -9,7 +9,7 @@
 /* link: <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"> */
 
 /* ---- theme tokens ---- */
-/* theme: paper. Keep this block as it is; check-theme.mjs compares it. */
+/* theme: paper. Keep this block as it is; check-theme.ts compares it. */
 :root{
   color-scheme:light dark;
   /* arc-plan-design's slide tokens, value for value (look.md). Each colour is light-dark(light, dark). */

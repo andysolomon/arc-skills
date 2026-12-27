@@ -31,8 +31,10 @@ step "static render has no script" npm run static
 if [ -f "$REPO_DIR/arc-html-response/scripts/lint.sh" ]; then
   step "static page passes the page lint" bash "$REPO_DIR/arc-html-response/scripts/lint.sh" "$WORK/dist/static.html"
 fi
-if [ -f "$REPO_DIR/arc-design/scripts/check-tokens.mjs" ]; then
-  step "tokens match arc-design" node "$REPO_DIR/arc-design/scripts/check-tokens.mjs" "$WORK/src/tokens.css"
+if [ -f "$REPO_DIR/arc-design/scripts/check-tokens.ts" ]; then
+  # check-tokens.ts is TypeScript on Effect: it needs arc-design's own packages.
+  [ -d "$REPO_DIR/arc-design/node_modules/effect" ] || step "npm ci in arc-design (for check-tokens)" npm ci --prefix "$REPO_DIR/arc-design" --no-audit --no-fund
+  step "tokens match arc-design" node "$REPO_DIR/arc-design/scripts/check-tokens.ts" "$WORK/src/tokens.css"
 fi
 step "tokens copy is byte-identical" cmp "$REPO_DIR/arc-design/tokens.css" "$WORK/src/tokens.css"
 

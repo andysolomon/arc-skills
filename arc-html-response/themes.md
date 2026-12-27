@@ -1,15 +1,15 @@
 # Themes
 
-A theme changes how a page looks and nothing else. The lint and the layout check hold under every theme, and every block in [components.html](components.html) works under every theme.
+A theme changes how a page looks and nothing else. The lint and the layout check hold under every theme, and so does every block in [components.html](components.html).
 
-Read this only when the user names a theme or describes one ("the paper look", "cream paper", "light, with the red accent", "explainer cards"). A plan is not a reason to pick one: plans are `arc` too. Otherwise the page keeps the default theme and you don't read further.
+Read this only when the user names a theme or describes one ("the paper look", "cream paper", "light, with the red accent", "explainer cards"). A plan is not a reason to pick one: plans are `arc` too. Otherwise keep the default theme and read no further.
 
 ## The themes
 
 | Theme | Pick it when the user asks for | Looks like | Schemes | Start from |
 |---|---|---|---|---|
 | `arc` (default) | nothing in particular | `arc-design`'s look: black, one pink accent, Geist | dark first, light by the reader's setting | [template.html](template.html) |
-| `paper` | the paper look, cream paper, a printed or editorial page | cream paper, ink frames with square corners, one hard shadow, red for the one story and blue for done, Inter Tight headlines | light first, dark by the reader's setting or by a switch on the page | [template.html](template.html), then `apply-theme.mjs paper` |
+| `paper` | the paper look, cream paper, a printed or editorial page | cream paper, ink frames with square corners, one hard shadow, red for the one story and blue for done, Inter Tight headlines | light first, dark by the reader's setting or by a switch on the page | [template.html](template.html), then `apply-theme.ts paper` |
 | `explainer` | the explainer-card look, a numbered series of concepts to post as images | white cards with crop marks, a condensed serif, one blue accent | light only | [explainer-card.html](explainer-card.html), by [explainer-cards.md](explainer-cards.md) |
 
 `explainer` is a card format as well as a look, so it keeps its own file and template. The rest of this file is about themes that sit on the ordinary template, which today is `paper`.
@@ -19,16 +19,16 @@ Read this only when the user names a theme or describes one ("the paper look", "
 1. Copy [template.html](template.html), then, before writing any CSS of your own:
 
    ```sh
-   node <skill-dir>/scripts/apply-theme.mjs paper <file.html>
+   node <skill-dir>/scripts/apply-theme.ts paper <file.html>
    ```
 
    It swaps the template's token block for the theme's, adds the theme's rules at the end of the `<style>`, sets the `color-scheme` meta and adds the theme's font links after `<title>`. Copy components into the page as usual: they read the template's token names (`--bg`, `--fg`, `--hi`…), and the theme sets those.
 2. Write the page by the steps. Don't change a theme token's value, and don't redefine the theme's rules; add page CSS after them only for parts the kit lacks, built from the theme's tokens.
-3. Check it with `check-theme.mjs` instead of `arc-design`'s `check-tokens.mjs`, which compares against the default theme:
+3. Check it with `check-theme.ts` instead of `arc-design`'s `check-tokens.ts`, which compares against the default theme:
 
    ```sh
    bash <skill-dir>/scripts/lint.sh <file.html>
-   node <skill-dir>/scripts/check-theme.mjs <file.html>
+   node <skill-dir>/scripts/check-theme.ts <file.html>
    ```
 4. Preview it in both schemes it has: at 728 in its first scheme and at 390 in the other (`paper`: 728 light, 390 dark).
 

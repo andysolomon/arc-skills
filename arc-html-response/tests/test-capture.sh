@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Tests for scripts/frames.mjs and the input checks of scripts/stage.mjs and scripts/hairline.mjs.
+# Tests for scripts/frames.ts and the input checks of scripts/stage.ts and scripts/hairline.ts.
 # Run: bash arc-html-response/tests/test-capture.sh
-# stage.mjs's capture itself needs Chrome and an installed stageshow, so it is not
+# stage.ts's capture itself needs Chrome and an installed stageshow, so it is not
 # tested here.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 skill=$(dirname "$here")
-frames="$skill/scripts/frames.mjs"
-stage="$skill/scripts/stage.mjs"
-hairline="$skill/scripts/hairline.mjs"
+. "$here/packages.sh"; need_packages "$skill" "page capture tests"; typecheck "$skill"
+frames="$skill/scripts/frames.ts"
+stage="$skill/scripts/stage.ts"
+hairline="$skill/scripts/hairline.ts"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pass=0 fail=0
@@ -23,7 +24,7 @@ code() { # code <name> <want> <cmd...>
   if [ "$got" -eq "$want" ]; then ok "$name"; else bad "$name: exit $got, want $want" "$out"; fi
 }
 
-# frames.mjs: one frame per --at time plus the poster, each a srcdoc copy of the page.
+# frames.ts: one frame per --at time plus the poster, each a srcdoc copy of the page.
 node "$frames" "$skill/components.html" --at 0,250 --select .stacked --out "$work/kit.frames.html" 2>/dev/null
 sheet=$(cat "$work/kit.frames.html")
 n=$(grep -o '<iframe ' <<<"$sheet" | wc -l | tr -d ' ')
@@ -48,18 +49,30 @@ code "frames: a missing page exits 2" 2 node "$frames" "$work/none.html"
 code "frames: an out-of-range width exits 2" 2 node "$frames" "$skill/template.html" --width 9000 --out "$work/x.html"
 code "frames: --help exits 0" 0 node "$frames" --help
 
-# stage.mjs: bad input is refused before any browser starts.
+code "frames: a height out of range exits 2" 2 node "$frames" "$skill/template.html" --height 50 --out "$work/x.html"
+code "frames: a flag with no value exits 2" 2 node "$frames" "$skill/template.html" --at
+out=$(node "$frames" "$skill/template.html" --at 2>&1)
+has "frames: a flag with no value is named" '--at needs a value' "$out"
+# Installed skills are symlinks: every script must run through one.
+ln -s "$skill" "$work/linked"
+code "frames runs through a symlink" 0 node "$work/linked/scripts/frames.ts" "$skill/template.html" --out "$work/linked.frames.html"
+[ -s "$work/linked.frames.html" ] && ok "the symlinked frames.ts wrote its sheet" || bad "the symlinked frames.ts wrote nothing"
+code "stage runs through a symlink" 0 node "$work/linked/scripts/stage.ts" --help
+code "hairline runs through a symlink" 0 node "$work/linked/scripts/hairline.ts" --help
+
+# stage.ts: bad input is refused before any browser starts.
 code "stage: --help exits 0" 0 node "$stage" --help
 code "stage: no arguments exits 2" 2 node "$stage"
 code "stage: a missing --label exits 2" 2 node "$stage" --stageshow "$work" --url http://127.0.0.1:1/ --slug s --out "$work/s"
 code "stage: a bad slug exits 2" 2 node "$stage" --stageshow "$work" --url http://127.0.0.1:1/ --slug "Bad Slug" --label l --out "$work/s"
+code "stage: a compact width under 240 exits 2" 2 node "$stage" --stageshow "$work" --url http://127.0.0.1:1/ --slug s --label l --compact 100 --out "$work/s"
 code "stage: a bad theme exits 2" 2 node "$stage" --stageshow "$work" --url http://127.0.0.1:1/ --slug s --label l --theme sepia --out "$work/s"
 code "stage: a folder that isn't stageshow exits 2" 2 node "$stage" --stageshow "$work" --url http://127.0.0.1:1/ --slug s --label l --out "$work/s"
 echo '{"name":"x"}' > "$work/package.json"
 out=$(node "$stage" --stageshow "$work" --url http://127.0.0.1:1/ --slug s --label l --out "$work/s" 2>&1)
 has "stage: missing playwright-core says to npm install" 'run npm install there first' "$out"
 
-# hairline.mjs: bad input is refused before any browser starts.
+# hairline.ts: bad input is refused before any browser starts.
 code "hairline: --help exits 0" 0 node "$hairline" --help
 code "hairline: no arguments exits 2" 2 node "$hairline"
 code "hairline: a missing --desc exits 2" 2 node "$hairline" --page "$work/p.html" --slug s --title t --out "$work/s.svg"

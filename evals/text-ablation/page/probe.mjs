@@ -64,8 +64,8 @@ if (lives) {
   add('loads nothing and throws nothing', 1, remote.length === 0 && errors.length === 0, [...remote, ...errors].slice(0, 2).join(', '));
   const lint = spawnSync('bash', [join(skill, 'lint.sh'), file], { encoding: 'utf8', env: { ...process.env, DIAGRAM_DESIGN_DIR: 'none' } });
   add('lint.sh', 1, lint.status === 0, lint.stdout.split('\n').filter((l) => /FAIL/.test(l)).join(';'));
-  const layout = spawnSync('node', [join(skill, 'check-layout.mjs'), file], { encoding: 'utf8' });
-  add('check-layout.mjs', 1, layout.status === 0, layout.stdout.split('\n').slice(0, 3).join(';'));
+  const layout = spawnSync('node', [join(skill, 'check-layout.ts'), file], { encoding: 'utf8' });
+  add('check-layout.ts', 1, layout.status === 0, layout.stdout.split('\n').slice(0, 3).join(';'));
 } else add('report.html exists', 14, false);
 await browser.close();
 const earned = results.reduce((s, r) => s + r.earned, 0);

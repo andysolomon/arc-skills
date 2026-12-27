@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Breaks each rule in scripts/check-layout.mjs once and sees it fail. Needs Chromium or
-# Chrome; without one it prints SKIP, except in CI, where that is a failure.
+# Breaks each rule in scripts/check-layout.ts once and sees it fail. Installs the skill's packages
+# when they are missing, typechecks them, then needs Chromium or Chrome; without one it prints SKIP,
+# except in CI, where that is a failure.
 set -u
 skill="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$skill/tests/packages.sh"; need_packages "$skill" "page layout tests"; typecheck "$skill"
 work="$(mktemp -d)"; trap 'rm -rf "${work:?}"' EXIT
 pass=0; fail=0
 try() { # try <label> <exit code> <expected text> <css> <body>
   printf '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title><style>body{margin:0;background:#fff;color:#111;font:16px sans-serif}%s</style></head><body><main>%s</main></body></html>' "$4" "$5" > "$work/page.html"
-  local out code; out="$(node "$skill/scripts/check-layout.mjs" "$work/page.html" 2>&1)"; code=$?
+  local out code; out="$(node "$skill/scripts/check-layout.ts" "$work/page.html" 2>&1)"; code=$?
   if [ $code -eq 3 ]; then [ -n "${CI:-}" ] && { echo "FAIL $out"; exit 1; }; echo "SKIP $out"; exit 0; fi
   if [ $code -eq "$2" ] && grep -qF -- "$3" <<<"$out"; then echo "PASS $1"; pass=$((pass + 1))
   else echo "FAIL $1"; echo "$out" | sed 's/^/  /'; fail=$((fail + 1)); fi
@@ -25,13 +27,29 @@ try "tiny svg text fails" 1 "text renders at" "" '<svg width="100" height="40" v
 try "a kit block without its CSS fails" 1 "no CSS on the page for .stats" "" '<div class="stats">1</div>'
 try "a kit block with its CSS passes" 0 "ok  layout" ".stats{display:flex}" '<div class="stats">1</div>'
 try "a diagram wider than a phone passes with a note" 0 "note: a diagram is wider than a phone" ".dd-wrap{overflow-x:auto}.dd{width:100%;min-width:680px}" '<div class="dd-wrap"><svg class="dd" viewBox="0 0 680 80"></svg></div>'
-node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null
-if node "$skill/scripts/check-layout.mjs" "$work/worst.html" > "$work/out" 2>&1; then echo "PASS worst-case page"; pass=$((pass + 1)); else echo "FAIL worst-case page"; cat "$work/out"; fail=$((fail + 1)); fi
+try "a page error fails" 1 "page error: Error: boom" "" '<p>x</p><script>throw new Error("boom")</script>'
+try "large text may be 3:1" 0 "ok  layout" ".b{font-size:30px;color:#888}" '<p class="b">large</p>'
+try "small text of 3:1 fails" 1 "contrast" ".b{font-size:16px;color:#888}" '<p class="b">small</p>'
+try "text under 9 px fails" 1 "text renders at 6.0px" ".t{font-size:6px}" '<p class="t">tiny</p>'
+check() { # check <label> <exit code> <expected text> <command...>
+  local label="$1" want="$2" text="$3" out code; shift 3
+  out="$("$@" 2>&1)"; code=$?
+  if [ "$code" -eq "$want" ] && grep -qF -- "$text" <<<"$out"; then echo "PASS $label"; pass=$((pass + 1)); else echo "FAIL $label (exit $code)"; echo "$out" | sed 's/^/  /'; fail=$((fail + 1)); fi
+}
+printf '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title><style>body{background:#fff;color:#111}</style></head><body><main><h1>Hello</h1></main></body></html>' > "$work/plain.html"
+check "no page is a usage error" 2 "usage: check-layout.ts" node "$skill/scripts/check-layout.ts"
+check "a missing page is a usage error" 2 "usage: check-layout.ts" node "$skill/scripts/check-layout.ts" "$work/none.html"
+check "a browser that can't start is NOT_RUN" 3 "NOT_RUN layout" env CHROME_PATH=/nonexistent/chrome node "$skill/scripts/check-layout.ts" "$work/plain.html"
+check "--shots writes six screenshots" 0 "ok  layout" node "$skill/scripts/check-layout.ts" "$work/plain.html" --shots "$work/shots"
+if [ "$(ls "$work/shots" | grep -c '^\(320\|390\|728\)-\(dark\|light\)\.png$')" -eq 6 ]; then echo "PASS the screenshots are named <width>-<scheme>.png"; pass=$((pass + 1)); else echo "FAIL the screenshots are named <width>-<scheme>.png"; ls "$work/shots"; fail=$((fail + 1)); fi
+check "worst-case.ts with no path is a usage error" 2 "usage: node tests/worst-case.ts" node "$skill/tests/worst-case.ts"
+node "$skill/tests/worst-case.ts" "$work/worst.html" >/dev/null
+if node "$skill/scripts/check-layout.ts" "$work/worst.html" > "$work/out" 2>&1; then echo "PASS worst-case page"; pass=$((pass + 1)); else echo "FAIL worst-case page"; cat "$work/out"; fail=$((fail + 1)); fi
 # Fonts differ between machines, and the fallback ones are wider.
 sed 's#</style>#body{letter-spacing:.2em}</style>#' "$work/worst.html" > "$work/wide.html"
-if node "$skill/scripts/check-layout.mjs" "$work/wide.html" > "$work/out" 2>&1; then echo "PASS worst-case page in a wider font"; pass=$((pass + 1)); else echo "FAIL worst-case page in a wider font"; cat "$work/out"; fail=$((fail + 1)); fi
+if node "$skill/scripts/check-layout.ts" "$work/wide.html" > "$work/out" 2>&1; then echo "PASS worst-case page in a wider font"; pass=$((pass + 1)); else echo "FAIL worst-case page in a wider font"; cat "$work/out"; fail=$((fail + 1)); fi
 for f in template components scripted; do
-  if node "$skill/scripts/check-layout.mjs" "$skill/$f.html" > "$work/out" 2>&1; then echo "PASS $f.html"; pass=$((pass + 1)); else echo "FAIL $f.html"; cat "$work/out"; fail=$((fail + 1)); fi
+  if node "$skill/scripts/check-layout.ts" "$skill/$f.html" > "$work/out" 2>&1; then echo "PASS $f.html"; pass=$((pass + 1)); else echo "FAIL $f.html"; cat "$work/out"; fail=$((fail + 1)); fi
 done
 echo "--- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

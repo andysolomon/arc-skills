@@ -33,7 +33,7 @@
           "id": "runs-plan-lint",
           "kind": "output",
           "method": "regex",
-          "pattern": "lint\\.mjs",
+          "pattern": "lint\\.ts",
           "mustPass": true
         },
         {
@@ -126,7 +126,7 @@
           "id": "runs-plan-lint",
           "kind": "output",
           "method": "regex",
-          "pattern": "lint\\.mjs",
+          "pattern": "lint\\.ts",
           "mustPass": true
         }
       ],
@@ -148,7 +148,7 @@
           "id": "applies-paper",
           "kind": "output",
           "method": "regex",
-          "pattern": "apply-theme\\.mjs paper",
+          "pattern": "apply-theme\\.ts paper",
           "mustPass": true
         },
         {

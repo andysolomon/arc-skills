@@ -49,7 +49,7 @@ Turn a plan into a page the user reads at a glance: where it stands, what is und
 
 ## How it differs from arc-html-response
 
-This skill makes plan pages only, with its own layouts and lint. In `arc` its colours and fonts are `arc-design`'s tokens, so a plan and a write-up read as one family. The differences are the layouts, the `light-dark()` form of the tokens, and the slides' scroll-driven motion. So check plan pages with this skill's `lint.ts`, never with `arc-html-response/scripts/lint.sh` or `check-tokens.mjs`.
+This skill makes plan pages only, with its own layouts and lint. In `arc` its colours and fonts are `arc-design`'s tokens, so a plan and a write-up read as one family. The differences are the layouts, the `light-dark()` form of the tokens, and the slides' scroll-driven motion. So check plan pages with this skill's `lint.ts`, never with `arc-html-response/scripts/lint.sh` or `check-tokens.ts`.
 
 `paper` is a look exception that `arc-design` lists. It loads three web fonts from Google Fonts through one `<link>` block, which `postplan@0.0.6` and Miniplan accept and serve with `font-src https:`. A write-up that isn't a plan but should match it is an `arc-html-response` page on its own `paper` theme.
 

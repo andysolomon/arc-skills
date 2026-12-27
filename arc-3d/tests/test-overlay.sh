@@ -55,8 +55,10 @@ step "a Scene test can fail (a wrong screen text)" bash -c '
 step "vite build" npm run build
 step "three.js is its own chunk, loaded on demand" bash -c '
   ls dist/assets/scene-*.js && ! grep -l "WebGLRenderer" dist/assets/index-*.js'
-if [ -f "$REPO_DIR/arc-design/scripts/check-tokens.mjs" ]; then
-  step "tokens match arc-design" node "$REPO_DIR/arc-design/scripts/check-tokens.mjs" "$WORK/src/tokens.css"
+if [ -f "$REPO_DIR/arc-design/scripts/check-tokens.ts" ]; then
+  # check-tokens.ts is TypeScript on Effect: it needs arc-design's own packages.
+  [ -d "$REPO_DIR/arc-design/node_modules/effect" ] || step "npm ci in arc-design (for check-tokens)" npm ci --prefix "$REPO_DIR/arc-design" --no-audit --no-fund
+  step "tokens match arc-design" node "$REPO_DIR/arc-design/scripts/check-tokens.ts" "$WORK/src/tokens.css"
 fi
 
 # The scene in a real browser: the mock API and the built app, each on a free port.

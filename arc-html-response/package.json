@@ -5,15 +5,15 @@
   "type": "module",
   "description": "Figure and component tools for the HTML response skill, built with Effect TS and Effect UI.",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=24.2.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bash tests/test-figure.sh"
   },
   "dependencies": {
-    "@effect/platform-node": "^4.2.1",
-    "effect": "^4.2.1"
+    "@effect/platform-node": "^4.2.2",
+    "effect": "^4.2.2"
   },
   "devDependencies": {
     "@types/node": "^25.0.0",

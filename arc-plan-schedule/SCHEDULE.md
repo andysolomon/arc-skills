@@ -24,8 +24,8 @@ Read this at step 5. The generator is one TypeScript file that Node 24 runs as i
    ```sh
    node scripts/<slug>-schedule/build.mts
    bash <arc-html-response>/scripts/lint.sh dist/<slug>-schedule/index.html
-   node <arc-design>/scripts/check-tokens.mjs dist/<slug>-schedule/index.html
-   node <arc-html-response>/scripts/check-layout.mjs dist/<slug>-schedule/index.html
+   node <arc-design>/scripts/check-tokens.ts dist/<slug>-schedule/index.html
+   node <arc-html-response>/scripts/check-layout.ts dist/<slug>-schedule/index.html
    ```
 
    Then run the repo's format, lint and typecheck on the new files. Preview at 728 px in dark and 390 px in light. For an inline render, strip the template's standalone block with `re.sub(r'/\* standalone:.*?\*/\s*body \{[^}]*\}\s*main \{[^}]*\}', '', html, flags=re.S)`.

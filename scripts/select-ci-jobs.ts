@@ -48,7 +48,8 @@ export const JOBS: ReadonlyArray<Job> = [
     paths: [
       'arc-web-production/',
       'arc-design/tokens.css',
-      'arc-design/scripts/check-tokens.mjs',
+      'arc-design/scripts/check-tokens.ts',
+      'arc-design/package-lock.json',
       'arc-html-response/scripts/lint.sh',
     ],
   },
@@ -85,7 +86,8 @@ export const JOBS: ReadonlyArray<Job> = [
       'arc-3d/',
       'arc-web-production/template/',
       'arc-design/tokens.css',
-      'arc-design/scripts/check-tokens.mjs',
+      'arc-design/scripts/check-tokens.ts',
+      'arc-design/package-lock.json',
     ],
   },
   {
