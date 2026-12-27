@@ -1,6 +1,6 @@
 ---
 name: arc-chart
-description: Draws Mermaid's bar, line, pie, radar and quadrant charts from numbers.
+description: Draws Mermaid's bar, line, pie, radar and quadrant charts.
 disable-model-invocation: true
 ---
 
@@ -8,13 +8,13 @@ disable-model-invocation: true
 
 Mermaid in, picture out: write a standard `xychart`, `pie`, `radar-beta` or `quadrantChart`, and the tool in `<skill-dir>`, the `arc-chart` folder, draws it. The source still draws wherever Mermaid does.
 
-**This or `arc-diagram`?** Here a mark's size or place is a number. When the picture is about what connects to what, or in which order, it is a diagram: `arc-diagram`. It also draws Gantt charts and Mermaid's other charts, such as Sankey and treemap.
+**This or `arc-diagram`?** Here a mark's size or place is a number. When the picture is about what connects to what, or in which order, it is a diagram: `arc-diagram`. It also draws Gantt, Sankey and Mermaid's other charts.
 
 **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
 ## Steps
 
-1. **Pick the kind.** One number per name: `bar`, with `xychart horizontal` when the names are long. Change over time: `line`. Parts of a whole: `pie`, which comes out as a ring. A few things scored on the same 3 to 12 axes: `radar-beta`, with `max` as the top of the scale; the order of the axes changes its shape, so to compare exact numbers use bars. Things placed by two judgements, such as effort and value: `quadrantChart`, each from 0 to 1. Up to 6 series, slices or curves. One or two numbers need a sentence, not a chart. Completion: the kind is named, with what the reader should see in it.
+1. **Pick the kind.** One number per name: `bar`, with `xychart horizontal` when the names are long. Change over time: `line`. Parts of a whole: `pie`, which comes out as a ring. A few things scored on the same 3 to 12 axes: `radar-beta`, with `max` as the top of the scale. Things placed by two judgements, such as effort and value: `quadrantChart`, each from 0 to 1. Up to 6 series, slices or curves. One or two numbers need a sentence, not a chart. Completion: the kind is named, with what the reader should see in it.
 2. **Write the source**, `<name>.mmd`, with the numbers as they were given. Quote any text with a space in it:
 
    ```mermaid
