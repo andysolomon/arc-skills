@@ -12,7 +12,7 @@ npx skills update -g                                     # after new commits on 
 
 Use the CLI or the script, not both: `npx skills update` replaces the links with copies.
 
-One skill installed alone does not bring the ones it uses: `arc-html-response` and `arc-web-production` check their look with `arc-design`; `arc-html-response` renders diagrams with `arc-diagram` and charts with `arc-chart`; `arc-interaction`, `arc-realtime` and `arc-3d` are overlays on `arc-web-production`'s template.
+A skill installed alone does not bring the ones it uses: `arc-web-production` checks its look with `arc-design`; `arc-html-response` uses `arc-design`, `arc-diagram` and `arc-chart`; `arc-interaction`, `arc-realtime` and `arc-3d` are overlays on `arc-web-production`'s template.
 
 ## Start a skill
 
@@ -26,7 +26,7 @@ bash scripts/ci.sh templates    # the app templates and overlays; needs the netw
 bash scripts/evals-opencode-go/run.sh <skill-dir>    # the skill's evals/evals.json; needs a model
 ```
 
-Text has to earn its place. Put a rule in a lint, type, template or test first, and write prose only for what those can't decide. `scripts/check-text.ts` holds the total to a budget. [evals/text-ablation](evals/text-ablation/REPORT.md) has the evidence for that, and a harness to test a skill with and without its text.
+Text has to earn its place. Put a rule in a lint, type, template or test first, and write prose only for what those can't decide. `scripts/check-text.ts` holds the total to a budget. [evals/text-ablation](evals/text-ablation/REPORT.md) has the evidence, and a harness to test a skill without its text.
 
 A merge to `main` changes every machine: [sync-machines.yml](.github/workflows/sync-machines.yml) tells each one in [machines.txt](scripts/machines.txt) to fast-forward and relink. A new machine runs `scripts/install-sync-agent.sh` once; its header lists the token and secrets.
 
@@ -36,6 +36,6 @@ A merge to `main` changes every machine: [sync-machines.yml](.github/workflows/s
 
 Source: [docs/delivery-skills-flow.mmd](docs/delivery-skills-flow.mmd)
 
-Not in the picture: the design levels start at `arc-design`, Salesforce integrations at `arc-sf-integration-architecture`, choosing checks at `arc-verification`, and choosing between two ways of working at `arc-eval`. `andrew-mode` sets how work is done, and applies only when called by name.
+Not in the picture: the design levels start at `arc-design`, Salesforce integrations at `arc-sf-integration-architecture`, choosing checks at `arc-verification`, and comparing two ways of working at `arc-eval`. `andrew-mode` sets how work is done, only when called by name.
 
 Models: plan and judge with the strongest (Fable, Sol); review a pull request with a strong model that didn't write it (Neon in Cursor, Sol, Opus, Fable); give bounded mechanical work to the cheapest that does it reliably.
