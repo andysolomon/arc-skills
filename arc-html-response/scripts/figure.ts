@@ -7,12 +7,12 @@
  * The combined screenshot page is built with Effect UI.
  *
  *   node figure.ts <page.html> --diagram <source.mmd> [--slot main]
- *   node figure.ts <page.html> --chart <sales.json> [--chart <trend.json>]
+ *   node figure.ts <page.html> --chart <sales.mmd> [--chart <trend.mmd>]
  *   node figure.ts <page.html>                      (hand-drawn figure: check it only)
  *
  * Options:
  *   --diagram <file.mmd>   render and embed with arc-diagram
- *   --chart <file.json>    draw with arc-chart; sales.json goes where <!-- chart:sales --> is
+ *   --chart <file.mmd>     draw with arc-chart; sales.mmd goes where <!-- chart:sales --> is
  *   --slot <name>          which [data-diagram] slot (default main; else first .dd-wrap)
  *   --arc-diagram <dir>    arc-diagram skill folder (default ../arc-diagram)
  *   --shots <dir>          screenshots folder (default <page dir>/shots)
@@ -219,7 +219,7 @@ const figureCommand = Command.make(
     ),
     chart: Flag.String("chart").pipe(
       Flag.atLeast(0),
-      Flag.withDescription("Chart source to draw with arc-chart where <!-- chart:its-name --> is. Repeat it for more"),
+      Flag.withDescription("Mermaid chart to draw with arc-chart where <!-- chart:its-name --> is. Repeat it for more"),
     ),
     slot: Flag.String("slot").pipe(
       Flag.withDefault("main"),
@@ -245,7 +245,7 @@ const figureCommand = Command.make(
       const skillDir = yield* skillDirectory;
       const page = path.resolve(args.page);
       if (!(yield* fs.exists(page))) {
-        yield* reportFailure("usage: figure.ts <page.html> [--diagram <source.mmd>] [--chart <source.json>] [--slot <name>] [--shots <dir>]", 2);
+        yield* reportFailure("usage: figure.ts <page.html> [--diagram <source.mmd>] [--chart <source.mmd>] [--slot <name>] [--shots <dir>]", 2);
         return;
       }
       const shots = Option.isSome(args.shots) ? path.resolve(args.shots.value) : path.join(path.dirname(page), "shots");
@@ -323,7 +323,7 @@ const figureCommand = Command.make(
           yield* reportFailure(`${drawn.stdout}${drawn.stderr}`.trim(), drawn.code);
           return;
         }
-        yield* Console.log(`charts: ${args.chart.map((file) => path.basename(file, ".json")).join(", ")}`);
+        yield* Console.log(`charts: ${args.chart.map((file) => path.basename(file, ".mmd")).join(", ")}`);
       }
       let failures = yield* runChecks(skillDir, page, shots, args.scripted);
       const desktopFile = path.join(shots, "728-dark.png");
