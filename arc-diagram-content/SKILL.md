@@ -12,7 +12,7 @@ Draw how something works as a few charts, then film a walk through them: the cam
 
 **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
-Run a step with `node <skill-dir>/scripts/film.mjs <step>... <film-dir>`, or `film.mjs on <host> <step>... <film-dir>` to run any step but `charts` on another machine over ssh. Give each film its own folder, outside version control unless the user wants it kept.
+`<skill-dir>` is this skill's folder. Its scripts are TypeScript on Effect, and need Node 24.2 or newer. When the skill's `node_modules` folder is missing, run `npm install` in `<skill-dir>` once. Run a step with `node <skill-dir>/scripts/film.ts <step>... <film-dir>`, or `film.ts on <host> <step>... <film-dir>` to run any step but `charts` on another machine over ssh (it installs the packages there the first time). Give each film its own folder, outside version control unless the user wants it kept.
 
 ## Steps
 

@@ -46,7 +46,7 @@ CHECKS=(
   "verification inventory|bash arc-verification/tests/test-inventory.sh"
   "plan progress scripts|bash arc-planning-work/tests/test-progress.sh"
   "arc-3d entry guard|bash arc-3d/tests/test-entry-guard.sh"
-  "diagram film storyboard, timing and camera|node --test arc-diagram-content/tests/film.test.mjs"
+  "diagram film storyboard, timing and camera|bash arc-diagram-content/tests/test-unit.sh"
   "eval runner and tally|bash arc-eval/tests/test-eval.sh"
 )
 TEMPLATES=(
