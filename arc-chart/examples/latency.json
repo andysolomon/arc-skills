@@ -1,8 +1,0 @@
-{
-  "kind": "line",
-  "title": "p95 latency by week",
-  "description": "It fell most weeks, with small rises in weeks 3 and 7",
-  "unit": " ms",
-  "columns": ["week", "p95"],
-  "data": [["W1", 420], ["W2", 390], ["W3", 410], ["W4", 350], ["W5", 330], ["W6", 300], ["W7", 310], ["W8", 280]]
-}

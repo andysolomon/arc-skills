@@ -1,163 +1,173 @@
 /** The charts as HTML, with no script: the read-outs are radio buttons and the before/after switch is a checkbox. */
-import { layoutBars, layoutLine, round, type Frame, type Plot, type Point } from "./geometry.ts";
-import { cell, label, percent, short, type NumberStyle } from "./numbers.ts";
-import { known, range, type BarsSpec, type ChartSpec, type DonutSpec, type LineSpec, type UnitsSpec } from "./spec.ts";
-import type { Html } from "effect/ui/html";
-
-type H = Html.H<never>;
-
-/** A phone draws this frame at three quarters of its size, so the axis is measured at the phone's 16 units. */
-export const FRAME: Frame = { width: 480, height: 200, axisChar: 9.8 };
-/** Its circumference is 100, so a dash is a percentage. */
-export const DONUT_RADIUS = 15.9155;
-
-/** The last point, and any that stands alone between two gaps, which no line would show. */
-export const dots = ({ points, runs }: Plot): ReadonlyArray<Point> => [...runs.slice(0, -1).flatMap((run) => (run.length === 1 ? run : [])), points.at(-1)!];
+import { FRAME, layoutPlot, layoutRing, layoutRows, round } from "./geometry.ts";
+import { plotMarks, ringMarks, toned, viewBox, type H, type Marks } from "./marks.ts";
+import { cell, label, percent } from "./numbers.ts";
+import { isNumber, kindOf, range, type ChartSpec, type PieSpec, type Series, type Tone, type XySpec } from "./spec.ts";
 
 const at = (n: number, of: number) => `${round((n / of) * 100, 3)}%`;
-const names = (spec: BarsSpec | LineSpec): ReadonlyArray<string> => spec.columns ?? (spec.kind === "line" ? ["point", "value"] : spec.data[0]!.length === 3 ? ["item", "before", "after"] : ["item", "value"]);
 
 /** What a screen reader says for the picture. */
 export const summary = (spec: ChartSpec): string => {
-  const count = (part: number, whole: number, noun: string | undefined) => `${short(part)} of ${short(whole)}${noun === undefined ? "" : ` ${noun}`}`;
-  const say = (): string => {
-    switch (spec.kind) {
-      case "bars":
-        return layoutBars(spec)
-          .map((bar) => `${bar.label} ${label(bar.value, spec)}${bar.after === undefined ? "" : ` to ${label(bar.after, spec)}`}${bar.note === undefined ? "" : ` (${bar.note})`}`)
-          .join(", ");
-      case "line": {
-        const { low, high } = range(known(spec));
-        const [first, last] = [spec.data[0]!, spec.data.at(-1)!];
-        const gaps = spec.data.filter(([, value]) => value === null).map(([name]) => name);
-        return `${first[0]} ${label(first[1], spec)} to ${last[0]} ${label(last[1], spec)}; low ${label(low, spec)}, high ${label(high, spec)}${gaps.length === 0 ? "" : `; no data for ${gaps.join(", ")}`}`;
-      }
-      case "donut":
-        return `${percent(spec.part, spec.whole)}, ${count(spec.part, spec.whole, spec.noun)}`;
-      case "units":
-        return `${count(spec.part, spec.whole, spec.noun)} ${spec.hit}`;
-    }
+  const only = spec.kind === "xy" && spec.series.length === 1;
+  const course = ({ name, values }: Series): string => {
+    const known = values.flatMap((value, i) => (value === null || spec.kind !== "xy" ? [] : [{ value, at: spec.names[i]! }]));
+    const { low, high } = range(known.map(({ value }) => value));
+    const [first, last] = [known[0]!, known.at(-1)!];
+    return `${only ? "" : `${name}, `}${first.at} ${label(first.value, spec)} to ${last.at} ${label(last.value, spec)}; low ${label(low, spec)}, high ${label(high, spec)}`;
   };
-  return `${spec.title}: ${spec.description === undefined ? "" : `${spec.description.replace(/\.$/, "")}. `}${say()}`;
+  const say = (): string => {
+    if (spec.kind === "pie") {
+      return spec.slices.map(({ name, value }) => `${name} ${spec.shape === "units" ? label(value, spec) : `${percent(value, spec.total)}, ${label(value, spec)}`}`).join("; ");
+    }
+    if (spec.series.some(({ kind }) => kind === "line")) {
+      const gaps = spec.names.filter((_, i) => spec.series.every(({ values }) => values[i] === null));
+      return `${spec.series.map(course).join(". ")}${gaps.length === 0 ? "" : `; no data for ${gaps.join(", ")}`}`;
+    }
+    return spec.names
+      .map((name, i) => {
+        const numbers = spec.series.map((s) => `${only || spec.switch !== undefined ? "" : `${s.name} `}${label(s.values[i]!, spec)}`);
+        const note = spec.notes.get(name);
+        return `${name} ${numbers.join(spec.switch === undefined ? ", " : " to ")}${note === undefined ? "" : ` (${note})`}`;
+      })
+      .join(only || spec.switch !== undefined ? ", " : "; ");
+  };
+  const start = [spec.title, spec.description?.replace(/\.$/, "")].filter((text) => text !== undefined);
+  return `${start.length === 0 ? "" : `${start.join(". ")}: `}${say()}`;
 };
 
-const table = (h: H, spec: BarsSpec | LineSpec, rows: ReadonlyArray<readonly [string, ...ReadonlyArray<number | null>]>, style: NumberStyle) =>
+const table = (h: H, heads: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>) =>
   h.details.class("ac-data").children(
     h.summary("Raw numbers"),
     h.table.children(
-      h.thead(h.tr.children(names(spec).map((name) => h.th.attrs({ scope: "col" }).children(name)))),
-      h.tbody.children(rows.map(([name, ...values]) => h.tr.children(h.th.attrs({ scope: "row", dir: "auto" }).children(name), ...values.map((value) => h.td(cell(value, style)))))),
+      h.thead(h.tr.children(heads.map((name) => h.th.attrs({ scope: "col" }).children(name)))),
+      h.tbody.children(rows.map(([name, ...cells]) => h.tr.children(h.th.attrs({ scope: "row", dir: "auto" }).children(name!), ...cells.map((text) => h.td(text))))),
     ),
   );
+export const seriesHeads = (spec: XySpec): ReadonlyArray<string> => (spec.series.length === 1 && !spec.named ? [spec.yTitle || "value"] : spec.series.map(({ name }) => name));
+const withWord = (text: string, word: string | undefined) => (word === undefined || word === "" ? text : `${text} · ${word}`);
+const xyTable = (h: H, spec: XySpec) => table(h, [spec.xTitle || "name", ...seriesHeads(spec)], spec.names.map((name, i) => [name, ...spec.series.map(({ values, words }) => withWord(cell(values[i]!, spec), words[i]))]));
 
-const bars = (h: H, spec: BarsSpec) => {
-  const rows = layoutBars(spec);
-  const moves = rows[0]!.after !== undefined;
+const swatch = (h: H, tone: Tone, isLine = false) => h.i.class(`${toned("ac", "swatch", tone)}${isLine ? " is-line" : ""}`);
+/** Several series need their names. One needs only the title. */
+const legend = (h: H, spec: XySpec): Marks =>
+  spec.series.length < 2 || !spec.named ? [] : [h.p.class("ac-key").attrs({ "aria-hidden": "true" }).children(spec.series.map(({ name, tone, kind }) => h.span(swatch(h, tone, kind === "line"), h.span(name))))];
+const axisTitle = (h: H, spec: XySpec): Marks => (spec.yTitle === "" ? [] : [h.p.class("ac-sub").children(spec.yTitle)]);
+
+const zeros = (...values: ReadonlyArray<number | null | undefined>) => values.map((value, i) => (value === 0 || value === null) && ["from-zero", "to-zero"][i]);
+
+const rows = (h: H, spec: XySpec): Marks => {
+  const groups = layoutRows(spec);
+  const track = h.div.class("ac-track").children(h.div.class("ac-fill"));
+  let i = 0;
+  const bar = (classes: ReadonlyArray<string | false | undefined>, lengths: string, ...parts: Marks) =>
+    h.div.attrs({ class: ["ac-bar", ...classes].filter(Boolean).join(" "), style: `--i:${i++};${lengths}` }).children(...parts);
+  const drawn = groups.flatMap(({ name, note, isKey, bars }) => {
+    const title = h.div.class("ac-label").attrs({ dir: "auto" }).children(name, ...(note === undefined ? [] : [h.span.class("ac-note").children(note)]));
+    if (spec.switch !== undefined) {
+      const [before, after] = [bars[0]!, bars[1]!];
+      const value = h.div.class("ac-value").children(h.span.class("ac-before").children(label(before.value, spec)), h.span.class("ac-after").children(label(after.value, spec)));
+      return [bar([isKey && "is-key", ...zeros(before.value, after.value)], `--v:${before.length};--w:${after.length}`, title, track, value)];
+    }
+    return bars.map((row, nth) =>
+      bar([isKey && "is-key", bars.length > 1 && "is-one-of", nth > 0 && "is-more", `ac-t-${row.tone}`, ...zeros(row.value)], `--v:${row.length}`, ...(nth === 0 ? [title] : []), track, h.div.class("ac-value").children(label(row.value, spec))),
+    );
+  });
   return [
-    ...(moves
-      ? [h.label.class("ac-switch").children(h.input.attrs({ type: "checkbox" }), h.span.class("ac-knob").attrs({ "aria-hidden": "true" }), h.span(spec.switch ?? `Show ${names(spec)[2]}`))]
-      : []),
-    h.div
-      .class("ac-bars")
-      .attrs({ role: "img", "aria-label": summary(spec) })
-      .children(
-        rows.map((bar, i) =>
-          h.div
-            .attrs({
-              class: ["ac-bar", bar.isKey && "is-key", bar.value === 0 && "from-zero", bar.after === 0 && "to-zero"].filter(Boolean).join(" "),
-              style: `--i:${i};--v:${bar.length}${bar.afterLength === undefined ? "" : `;--w:${bar.afterLength}`}`,
-            })
-            .children(
-              h.div.class("ac-label").attrs({ dir: "auto" }).children(bar.label, ...(bar.note === undefined ? [] : [h.span.class("ac-note").children(bar.note)])),
-              h.div.class("ac-track").children(h.div.class("ac-fill")),
-              h.div.class("ac-value").children(
-                h.span.class("ac-before").children(label(bar.value, spec)),
-                ...(bar.after === undefined ? [] : [h.span.class("ac-after").children(label(bar.after, spec))]),
-              ),
-            ),
-        ),
-      ),
-    table(h, spec, rows.map((bar) => [bar.label, bar.value, ...(bar.after === undefined ? [] : [bar.after])] as const), spec),
+    ...axisTitle(h, spec),
+    ...(spec.switch === undefined ? legend(h, spec) : [h.label.class("ac-switch").children(h.input.attrs({ type: "checkbox" }), h.span.class("ac-knob").attrs({ "aria-hidden": "true" }), h.span(spec.switch))]),
+    h.div.class("ac-bars").attrs({ role: "img", "aria-label": summary(spec) }).children(drawn),
+    xyTable(h, spec),
   ];
 };
 
-const line = (h: H, spec: LineSpec, id: string) => {
-  const plot = layoutLine(spec, FRAME);
+const plot = (h: H, spec: XySpec, id: string): Marks => {
+  const drawn = layoutPlot(spec, FRAME);
   const { width, height } = FRAME;
-  const last = plot.points.length - 1;
-  const step = (plot.right - plot.left) / last;
+  const { left, right, bottom, stops, step } = drawn;
+  const single = spec.series.length === 1;
+  const lines = spec.series.filter(({ kind }) => kind === "line");
   return [
+    ...axisTitle(h, spec),
+    ...legend(h, spec),
     h.div.class("ac-plot").children(
-      h.div.attrs({ role: "img", "aria-label": summary(spec) }).children(
-        h.svg.attrs({ viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" }).children(
-          ...plot.ticks.flatMap((tick) => [
-            h.line.attrs({ class: "ac-grid", x1: `${plot.left}`, y1: `${tick.y}`, x2: `${plot.right}`, y2: `${tick.y}` }),
-            h.svgText.attrs({ class: "ac-axis", x: `${plot.left - 8}`, y: `${round(tick.y + 4)}`, "text-anchor": "end" }).children(tick.label),
-          ]),
-          ...plot.named.map((name) => h.svgText.attrs({ class: "ac-axis", x: `${name.x}`, y: `${height - 8}`, "text-anchor": name.anchor }).children(name.label)),
-          ...plot.runs.map((run) => h.polyline.attrs({ class: "ac-series", pathLength: "1", points: run.map(({ x, y }) => `${x},${y}`).join(" ") })),
-          ...dots(plot).map(({ x, y }) => h.circle.attrs({ class: "ac-dot", cx: `${x}`, cy: `${y}`, r: "4" })),
-          h.svgText.attrs({ class: "ac-end", x: `${plot.end.x}`, y: `${plot.end.y}`, "text-anchor": "end" }).children(label(spec.data[last]![1], spec)),
-        ),
-      ),
+      h.div.attrs({ role: "img", "aria-label": summary(spec) }).children(h.svg.attrs({ viewBox: viewBox(FRAME), "aria-hidden": "true" }).children(plotMarks(h, drawn, "ac"))),
       h.div
         .class("ac-points")
-        .attrs({ role: "radiogroup", "aria-label": `${spec.title}, point by point` })
+        .attrs({ role: "radiogroup", "aria-label": `${spec.title ?? "The chart"}, ${lines.length > 0 ? "point by point" : "bar by bar"}` })
         .children(
-          plot.points.map((point, i) => {
-            const from = Math.max(plot.left - 8, point.x - step / 2);
-            const wide = Math.min(plot.right + 8, point.x + step / 2) - from;
-            const share = plot.points.length < 3 ? i / last : (point.x - plot.left) / (plot.right - plot.left);
+          spec.names.map((name, i) => {
+            const x = stops[i]!;
+            const from = Math.max(left - 8, x - step / 2);
+            const wide = Math.min(right + 8, x + step / 2) - from;
+            const share = (x - left) / (right - left);
+            const y = drawn.peaks[i]!;
+            const isGap = spec.series.every(({ values }) => values[i] === null);
+            const read = (s: Series) => withWord(label(s.values[i]!, spec), s.words[i]);
             return h.label
               .attrs({
-                class: ["ac-point", share < 0.3 && "is-first", share > 0.7 && "is-last", point.y < 50 && "is-low", point.value === null && "is-gap"].filter(Boolean).join(" "),
-                style: `--from:${at(from, width)};--wide:${at(wide, width)};--x:${at(point.x - from, wide)};--y:${at(point.y, height)};--floor:${at(height - plot.bottom, height)}`,
+                class: ["ac-point", share < 0.3 && "is-first", share > 0.7 && "is-last", y < 50 + (single ? 0 : 32 * spec.series.length) && "is-low", isGap && "is-gap"].filter(Boolean).join(" "),
+                style: `--from:${at(from, width)};--wide:${at(wide, width)};--x:${at(x - from, wide)};--y:${at(y, height)};--floor:${at(height - bottom, height)}`,
               })
-              .children(h.input.attrs({ type: "radio", name: `${id}-point` }), h.span.class("ac-read").children(`${point.label} · ${label(point.value, spec)}`));
+              .children(
+                h.input.attrs({ type: "radio", name: `${id}-point` }),
+                ...drawn.curves.flatMap(({ points, tone }) => (points[i] == null ? [] : [h.i.class(toned("ac", "pin", tone)).attrs({ style: `top:${at(points[i]!.y, height)}` })])),
+                h.span.class("ac-read").children(
+                  ...(single ? [`${name} · ${read(spec.series[0]!)}`] : [h.b(name), ...spec.series.map((s) => h.span.class("ac-line").children(swatch(h, s.tone, s.kind === "line"), ` ${s.name} ${read(s)}`))]),
+                ),
+              );
           }),
         ),
     ),
-    table(h, spec, spec.data, spec),
+    ...(spec.xTitle === "" ? [] : [h.p.class("ac-sub ac-under").children(spec.xTitle)]),
+    xyTable(h, spec),
   ];
 };
 
-const donut = (h: H, spec: DonutSpec) => {
-  const share = round((spec.part / spec.whole) * 100, 3);
-  const ring = { cx: "21", cy: "21", r: `${DONUT_RADIUS}` };
+const pieTable = (h: H, spec: PieSpec) => table(h, ["name", "value", "share"], spec.slices.map(({ name, value }) => [name, cell(value, spec), percent(value, spec.total)]));
+
+const donut = (h: H, spec: PieSpec): Marks => {
+  const arcs = layoutRing(spec);
   return [
     h.div
       .class("ac-donut")
       .attrs({ role: "img", "aria-label": summary(spec) })
       .children(
         h.svg.attrs({ viewBox: "0 0 42 42", "aria-hidden": "true" }).children(
-          h.circle.attrs({ class: "ac-ring", ...ring }),
-          h.circle.attrs({ class: "ac-part", ...ring, "stroke-dasharray": `${share} ${round(100 - share, 3)}`, transform: "rotate(-90 21 21)" }),
-          h.svgText.attrs({ class: "ac-big", x: "21", y: "23.8", "text-anchor": "middle" }).children(percent(spec.part, spec.whole)),
+          ...ringMarks(h, arcs, "ac"),
+          ...(spec.focal === undefined ? [] : [h.svgText.attrs({ class: "ac-big", x: "21", y: "23.8", "text-anchor": "middle" }).children(percent(spec.focal.value, spec.total))]),
         ),
-        h.span.class("ac-count ac-mono").children(countOf(spec)),
+        h.div.class("ac-slices").children(
+          arcs.map((arc) =>
+            h.div.class(arc.name === spec.focal?.name ? "ac-slice is-key" : "ac-slice").children(
+              swatch(h, arc.tone),
+              h.span.attrs({ dir: "auto" }).children(arc.name),
+              h.span.class("ac-mono").children(arc.percent),
+              ...(spec.showData ? [h.span.class("ac-mono ac-dim").children(label(arc.value, spec))] : []),
+            ),
+          ),
+        ),
       ),
-  ];
-};
-export const countOf = (spec: DonutSpec): string => `${cell(spec.part, {})} / ${cell(spec.whole, {})}${spec.noun === undefined ? "" : ` ${spec.noun}`}`;
-
-export const perRow = (spec: UnitsSpec): number => spec.perRow ?? (spec.whole <= 20 ? spec.whole : 10);
-export const unitsKey = (spec: UnitsSpec): readonly [string, string] => [`${spec.hit}: ${spec.part}`, `${spec.miss ?? "other"}: ${spec.whole - spec.part}`];
-
-const units = (h: H, spec: UnitsSpec) => {
-  const cols = perRow(spec);
-  const tone = spec.tone === undefined || spec.tone === "accent" ? "" : `;--ac-tone:var(--ac-${spec.tone})`;
-  const [hit, miss] = unitsKey(spec);
-  return [
-    h.div
-      .class("ac-units")
-      .attrs({ role: "img", "aria-label": summary(spec), style: `--cols:${cols}${tone}` })
-      .children(Array.from({ length: spec.whole }, (_, i) => h.i.attrs({ class: i < spec.part ? "ac-unit is-hit" : "ac-unit", style: `--r:${Math.floor(i / cols)}` }))),
-    h.p.class("ac-key").attrs(tone === "" ? {} : { style: tone.slice(1) }).children(h.span(h.i.class("ac-unit is-hit"), hit), h.span(h.i.class("ac-unit"), miss)),
+    pieTable(h, spec),
   ];
 };
 
-/** One chart. `id` has to differ between the charts of a page: it names a line's radio buttons. */
+/** The tone of each cell, in the order of the slices. */
+export const cellTones = ({ slices }: PieSpec): ReadonlyArray<Tone> => slices.flatMap(({ value, tone }) => Array.from({ length: value }, () => tone));
+
+const units = (h: H, spec: PieSpec): Marks => [
+  h.div
+    .class("ac-units")
+    .attrs({ role: "img", "aria-label": summary(spec), style: `--cols:${spec.perRow}` })
+    .children(cellTones(spec).map((tone, i) => h.i.attrs({ class: toned("ac", "unit", tone), style: `--r:${Math.floor(i / spec.perRow)}` }))),
+  h.p.class("ac-key").attrs({ "aria-hidden": "true" }).children(spec.slices.map(({ name, value, tone }) => h.span(swatch(h, tone), h.span(`${name}: ${label(value, spec)}`)))),
+  pieTable(h, spec),
+];
+
+/** One chart. `id` has to differ between the charts of a page: it names the radio buttons. */
 export const chartView = (h: H, spec: ChartSpec, id: string) => {
-  const body = spec.kind === "bars" ? bars(h, spec) : spec.kind === "line" ? line(h, spec, id) : spec.kind === "donut" ? donut(h, spec) : units(h, spec);
-  return h.figure.class("arc-chart").attrs({ "data-arc-chart": spec.kind }).children(h.figcaption.class("ac-title").children(spec.title), ...body);
+  const body = spec.kind === "pie" ? (spec.shape === "donut" ? donut(h, spec) : units(h, spec)) : spec.shape === "rows" ? rows(h, spec) : plot(h, spec, id);
+  return h.figure
+    .class("arc-chart")
+    .attrs({ "data-arc-chart": kindOf(spec), "data-mermaid": spec.source })
+    .children(...(spec.title === undefined ? [] : [h.figcaption.class("ac-title").children(spec.title)]), ...body);
 };

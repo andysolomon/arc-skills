@@ -40,3 +40,7 @@ export const percent = (part: number, whole: number): string => {
   const digits = share < 10 || share > 99 ? Math.round(share * 10) / 10 : Math.round(share);
   return digits === 0 ? "<0.1%" : digits === 100 ? ">99.9%" : `${digits}%`;
 };
+
+const wide = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︐-﹯＀-￦]|\p{Extended_Pictographic}/u;
+/** How wide some text is, on the wide side, since the reader's font is unknown. */
+export const widthOf = (text: string, size: number, bold = false): number => [...text].reduce((sum, letter) => sum + (wide.test(letter) ? 1.05 : bold ? 0.66 : 0.62), 0) * size;

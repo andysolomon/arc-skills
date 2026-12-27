@@ -8,7 +8,7 @@ export class SlotError extends Schema.TaggedError<SlotError>()("SlotError", { me
 const [CSS_FROM, CSS_TO] = ["/* arc-chart */", "/* end arc-chart */"];
 
 /** `charts` maps a slot's name to its source. The page marks the slot with `<!-- chart:name -->`. */
-export const embedCharts = Effect.fn("embedCharts")(function* (page: string, charts: ReadonlyMap<string, unknown>) {
+export const embedCharts = Effect.fn("embedCharts")(function* (page: string, charts: ReadonlyMap<string, string>) {
   let html = page;
   for (const [name, source] of charts) {
     const open = `<!-- chart:${name} -->`;

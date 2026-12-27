@@ -4,6 +4,7 @@ import { Console, Effect, FileSystem, Option, Path, Schema, Stdio, Stream } from
 import { Argument, Command, Flag } from "effect/cli";
 import { chartCss } from "./css.ts";
 import { embedCharts } from "./embed.ts";
+import { parseChart } from "./mermaid.ts";
 import { renderPng } from "./png.ts";
 import { renderFragment, renderPage, renderSvg } from "./render.ts";
 import { THEME_NAMES } from "./themes.ts";
@@ -22,10 +23,18 @@ const readSource = Effect.fnUntraced(function* (file: string) {
   return yield* Stream.mkString((yield* Stdio.Stdio).stdin.pipe(Stream.decodeText()));
 });
 
+const stem = (path: Path.Path, file: string) => path.basename(file).replace(/\.(mmd|mermaid)$/, "");
+
+/** Says what the drawing does differently from the source. */
+const warn = Effect.fnUntraced(function* (source: string, name?: string) {
+  const { warnings } = yield* parseChart(source);
+  for (const warning of warnings) yield* Console.error(`arc-chart: ${name === undefined ? "" : `${name}: `}note: ${warning}`);
+});
+
 const render = Command.make(
   "render",
   {
-    source: Argument.String("source").pipe(Argument.withDescription("The chart's .json file, or - for standard input")),
+    source: Argument.String("source").pipe(Argument.withDescription("The chart's .mmd file, or - for standard input")),
     outDir: Flag.String("out-dir").pipe(Flag.withAlias("o"), Flag.withDefault("."), Flag.withDescription("Where the files go")),
     name: Flag.String("name").pipe(Flag.withAlias("n"), Flag.optional, Flag.withDescription("The files' name (default: the source's)")),
     formats,
@@ -42,13 +51,14 @@ const render = Command.make(
       if (unknown.length > 0) return yield* new UsageError({ message: `--formats takes ${FORMATS.join(", ")}, not ${unknown.join(", ")}` });
       if (args.width < 280) return yield* new UsageError({ message: "--width is 280 or more" });
       const source = yield* readSource(args.source);
+      yield* warn(source);
       const { theme, mode, width } = args;
       const files: Array<readonly [string, string | Uint8Array]> = [];
       if (wanted.includes("html")) files.push(["html", yield* renderPage(source, { theme, mode })]);
       if (wanted.includes("svg")) files.push(["svg", yield* renderSvg(source, { theme, mode, width })]);
       if (wanted.includes("png")) files.push(["png", yield* renderPng(yield* renderSvg(source, { theme, mode: mode === "dark" ? "dark" : "light", width }))]);
       if (wanted.includes("fragment")) files.push(["fragment.html", `<style>\n${chartCss({ theme: "page", mode: "auto" })}\n</style>\n${yield* renderFragment(source)}\n`]);
-      const name = Option.getOrElse(args.name, () => (args.source === "-" ? "chart" : path.basename(args.source, ".json")));
+      const name = Option.getOrElse(args.name, () => (args.source === "-" ? "chart" : stem(path, args.source)));
       yield* fs.makeDirectory(args.outDir, { recursive: true });
       for (const [extension, body] of files) {
         const file = path.join(args.outDir, `${name}.${extension}`);
@@ -61,8 +71,8 @@ const render = Command.make(
 const embed = Command.make(
   "embed",
   {
-    page: Argument.String("page").pipe(Argument.withDescription("The .html file. <!-- chart:sales --> marks where sales.json goes")),
-    sources: Argument.String("source").pipe(Argument.variadic({ min: 1 }), Argument.withDescription("The charts' .json files")),
+    page: Argument.String("page").pipe(Argument.withDescription("The .html file. <!-- chart:sales --> marks where sales.mmd goes")),
+    sources: Argument.String("source").pipe(Argument.variadic({ min: 1 }), Argument.withDescription("The charts' .mmd files")),
   },
   ({ page, sources }) =>
     Effect.gen(function* () {
@@ -70,16 +80,18 @@ const embed = Command.make(
       const path = yield* Path.Path;
       const charts = new Map<string, string>();
       for (const file of sources) {
-        const name = path.basename(file, ".json");
+        const name = stem(path, file);
         if (charts.has(name)) return yield* new UsageError({ message: `two sources are named ${name}` });
-        charts.set(name, yield* fs.readFileString(file));
+        const source = yield* fs.readFileString(file);
+        yield* warn(source, name);
+        charts.set(name, source);
       }
       yield* fs.writeFileString(page, yield* embedCharts(yield* fs.readFileString(page), charts));
       yield* Console.log(`${page}: ${[...charts.keys()].join(", ")}`);
     }),
 ).pipe(Command.withDescription("Put charts into a page, or replace the ones it holds"));
 
-const root = Command.make("arc-chart").pipe(Command.withDescription("Draws numbers as charts: bars, line, donut, units"), Command.withSubcommands([render, embed]));
+const root = Command.make("arc-chart").pipe(Command.withDescription("Draws Mermaid's xychart and pie"), Command.withSubcommands([render, embed]));
 
 const refuse = ({ message }: { readonly message: string }) =>
   Effect.andThen(Console.error(`arc-chart: ${message}`), Effect.sync(() => void (process.exitCode = 2)));

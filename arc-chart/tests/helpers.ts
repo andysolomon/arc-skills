@@ -10,18 +10,61 @@ export const it = <A, E>(name: string, body: () => Effect.Effect<A, E, Live>, sk
 export const holds = <T>(values: fc.Arbitrary<T>, check: (value: T) => Effect.Effect<void, unknown>) =>
   Effect.promise(() => fc.assert(fc.asyncProperty(values, (value) => Effect.runPromise(check(value))), { seed: 20261226, numRuns: 300 }));
 
-const text = fc.oneof(fc.string({ minLength: 1, maxLength: 30, unit: "grapheme" }), fc.constantFrom("$&", "<b>&amp;", "constructor", "نور الهدى", "データベース", 'a "quote"')).map((s) => s.trim()).filter((s) => s !== "");
-const amount = fc.oneof(fc.integer({ min: 0, max: 2_000_000 }), fc.double({ min: 0, max: 5_000, noNaN: true }), fc.constantFrom(0, 1, 0.001, 1e9));
-const any = fc.oneof(amount, amount.map((n) => -n));
-const style = fc.constantFrom({}, { unit: " ms" }, { unit: " run| runs" }, { prefix: "$", decimals: 2 });
-const labels = fc.uniqueArray(text, { minLength: 1, maxLength: 12 });
+/** Any text as Mermaid takes it: what is not a letter or a digit goes in as its code. */
+export const written = (text: string) => [...text].map((letter) => (/[\p{L}\p{N} ]/u.test(letter) ? letter : `#${letter.codePointAt(0)};`)).join("");
+/** Mermaid takes no exponent. */
+export const digits = (n: number) => n.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 6 });
 
-export const barsSpec = fc.tuple(labels, fc.infiniteStream(amount), fc.boolean(), style, fc.constantFrom("desc", "asc", "none")).map(([names, numbers, moves, dress, sort]) => ({
-  kind: "bars", title: "Bars", ...dress, sort,
-  data: names.map((name) => [name, ...numbers.take(moves ? 2 : 1)] as [string, number, number?]),
-}));
-export const lineSpec = fc.tuple(fc.tuple(text, any), fc.array(fc.tuple(text, fc.option(any, { freq: 6 })), { maxLength: 40 }), fc.tuple(text, any), style).map(([first, middle, last, dress]) => ({ kind: "line", title: "Line", ...dress, data: [first, ...middle, last] }));
-export const shareSpec = fc.tuple(fc.nat(100), fc.integer({ min: 1, max: 100 })).map(([a, b]) => ({ part: Math.min(a, b), whole: b }));
+export interface Plot {
+  readonly kind: "bar" | "line";
+  readonly name?: string;
+  readonly values: ReadonlyArray<number>;
+  readonly words?: ReadonlyArray<string>;
+}
+export interface Xy {
+  readonly names: ReadonlyArray<string>;
+  readonly plots: ReadonlyArray<Plot>;
+  readonly horizontal?: boolean;
+  readonly title?: string;
+  readonly hints?: ReadonlyArray<string>;
+  readonly y?: string;
+}
+export const xy = ({ names, plots, horizontal = false, title = "Chart", hints = [], y = "" }: Xy): string =>
+  [
+    `xychart${horizontal ? " horizontal" : ""}`,
+    ...hints.map((hint) => `  %% @arc ${hint}`),
+    `  title "${written(title)}"`,
+    `  x-axis [${names.map((name) => `"${written(name)}"`).join(", ")}]`,
+    ...(y === "" ? [] : [`  y-axis ${y}`]),
+    ...plots.map(({ kind, name, values, words = [] }) => `  ${kind} ${name === undefined ? "" : `"${written(name)}" `}[${values.map((n, i) => `${digits(n)}${words[i] ? ` "${written(words[i])}"` : ""}`).join(", ")}]`),
+  ].join("\n");
+export const pie = (slices: ReadonlyArray<readonly [string, number]>, { title = "Pie", hints = [], showData = false }: { readonly title?: string; readonly hints?: ReadonlyArray<string>; readonly showData?: boolean } = {}): string =>
+  [`pie${showData ? " showData" : ""}`, ...hints.map((hint) => `  %% @arc ${hint}`), `  title ${title}`, ...slices.map(([name, value]) => `  "${written(name)}" : ${digits(value)}`)].join("\n");
+
+const text = fc
+  .oneof(fc.string({ minLength: 1, maxLength: 24, unit: "grapheme" }), fc.string({ minLength: 1, maxLength: 3, unit: fc.constantFrom(..."abcXYZ0189") }), fc.constantFrom("$&", "<b>&amp;", "constructor", "نور الهدى", "データベース", 'a "quote"', "a, b", "100%"))
+  .map((s) => s.replace(/\s+/g, " ").trim())
+  // A backtick at both ends is Mermaid's markdown, and <br> its line break.
+  .filter((s) => s !== "" && !/^`.*`$|<br|#\w+;/i.test(s));
+const amount = fc.oneof(fc.integer({ min: 0, max: 2_000_000 }), fc.double({ min: 0, max: 5_000, noNaN: true }), fc.constantFrom(0, 1, 0.001, 1e9)).map((n) => Number(digits(n)));
+const any = fc.oneof(amount, amount.map((n) => (n === 0 ? 0 : -n)));
+
+export const STYLES = [
+  { hints: [], style: {} },
+  { hints: ["unit: ms"], style: { unit: " ms" } },
+  { hints: ["unit: run|runs"], style: { unit: " run| runs" } },
+  { hints: ["prefix: $", "decimals: 2"], style: { prefix: "$", decimals: 2 } },
+] as const;
+const style = fc.constantFrom(...STYLES);
+const names = fc.uniqueArray(text, { minLength: 1, maxLength: 12 });
+const plotsOf = (kinds: ReadonlyArray<"bar" | "line">, count: number, numbers: fc.Arbitrary<number>) => fc.tuple(...kinds.map((kind, i) => fc.array(numbers, { minLength: count, maxLength: count }).map((values): Plot => ({ kind, name: `series ${i + 1}`, values }))));
+
+export const rowsChart = fc.tuple(names, fc.integer({ min: 1, max: 6 }), style).chain(([list, count, look]) => plotsOf(Array(count).fill("bar"), list.length, amount).map((plots) => ({ names: list, plots, look, horizontal: true })));
+export const plotChart = fc
+  .tuple(fc.array(text, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 3 }), fc.integer({ min: 1, max: 3 }), style)
+  .chain(([list, bars, lines, look]) => plotsOf([...Array(bars).fill("bar"), ...Array(lines).fill("line")], list.length, any).map((plots) => ({ names: list, plots, look })));
+export const slices = fc.uniqueArray(fc.tuple(text, amount), { minLength: 1, maxLength: 6, selector: ([name]) => name }).filter((list) => list.some(([, value]) => value > 0));
+export const counts = fc.uniqueArray(fc.tuple(text, fc.nat(16)), { minLength: 1, maxLength: 6, selector: ([name]) => name }).filter((list) => list.some(([, value]) => value > 0));
 
 /** The text a reader sees for some markup. */
 export const plain = (html: string) => html.replace(/<[^>]*>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");

@@ -1,16 +1,15 @@
 /** The charts as one still SVG, for places that can't show HTML: a README, a pull request, a slide. */
 import type { View } from "effect/ui";
-import type { Html } from "effect/ui/html";
-import { layoutBars, layoutLine, round } from "./geometry.ts";
-import { label, percent } from "./numbers.ts";
-import type { BarsSpec, ChartSpec, DonutSpec, LineSpec, UnitsSpec } from "./spec.ts";
+import { layoutPlot, layoutRing, layoutRows, round } from "./geometry.ts";
+import { plotMarks, ringMarks, toned, type H, type Marks } from "./marks.ts";
+import { label, percent, widthOf } from "./numbers.ts";
+import { kindOf, type ChartSpec, type PieSpec, type Tone, type XySpec } from "./spec.ts";
 import { MONO, SANS, type Palette } from "./themes.ts";
-import { countOf, DONUT_RADIUS, dots, perRow, summary, unitsKey } from "./view.ts";
+import { cellTones, summary } from "./view.ts";
 
-type H = Html.H<never>;
 /** What a drawing returns: its marks, and where they end. */
 interface Drawn {
-  readonly marks: ReadonlyArray<View.Content<never>>;
+  readonly marks: Marks;
   readonly bottom: number;
 }
 interface Area {
@@ -20,9 +19,6 @@ interface Area {
 }
 
 const PAD = 24;
-const wide = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︐-﹯＀-￦]|\p{Extended_Pictographic}/u;
-/** An estimate on the wide side, since the reader's font is unknown. */
-export const widthOf = (text: string, size: number, bold = false): number => [...text].reduce((sum, letter) => sum + (wide.test(letter) ? 1.05 : bold ? 0.66 : 0.62), 0) * size;
 
 const wrap = (text: string, size: number, room: number, bold = false): ReadonlyArray<string> => {
   const lines: Array<string> = [];
@@ -48,28 +44,42 @@ const words = (h: H, className: string, x: number, y: number, content: string, a
 const box = (h: H, className: string, x: number, y: number, width: number, height: number, radius: number) =>
   h.rect.attrs({ class: className, x: `${round(x)}`, y: `${round(y)}`, width: `${round(width)}`, height: `${round(height)}`, rx: `${Math.min(radius, round(width / 2))}` });
 
-const bars = (h: H, spec: BarsSpec, { left, right, top }: Area): Drawn => {
-  const rows = layoutBars(spec);
-  const moves = rows[0]!.after !== undefined;
+/** Swatches with their names, on as many lines as they need. */
+const legend = (h: H, items: ReadonlyArray<{ readonly name: string; readonly tone: Tone; readonly isLine?: boolean }>, { left, right, top }: Area): Drawn => {
   const marks: Array<View.Content<never>> = [];
-  const texts = rows.flatMap((bar) => [label(bar.value, spec), ...(bar.after === undefined ? [] : [label(bar.after, spec)])]);
-  const valueRoom = Math.min((right - left) / 2, Math.max(...texts.map((text) => widthOf(text, 13))));
-  const track = right - left - valueRoom - 12;
-  let y = top;
-  if (moves) {
-    const [, before, after] = spec.columns ?? ["item", "before", "after"];
-    marks.push(box(h, "acs-was", left, y, 12, 12, 3), words(h, "acs-dim acs-small", left + 18, y + 11, before!));
-    const next = left + 18 + widthOf(before!, 13) + 20;
-    marks.push(box(h, "acs-bar", next, y, 12, 12, 3), words(h, "acs-dim acs-small", next + 18, y + 11, after!));
-    y += 30;
+  let [x, y] = [left, top];
+  for (const { name, tone, isLine = false } of items) {
+    const lines = wrap(name, 13, right - left - 18);
+    const wide = 18 + Math.max(...lines.map((text) => widthOf(text, 13)));
+    if (x > left && x + wide > right) [x, y] = [left, y + 20];
+    marks.push(box(h, toned("acs", "swatch", tone), x, isLine ? y + 5 : y + 1, 11, isLine ? 3 : 11, 2));
+    for (const [i, text] of lines.entries()) marks.push(words(h, "acs-dim acs-small", x + 18, y + 11 + i * 18, text));
+    if (lines.length > 1) [x, y] = [left, y + lines.length * 18 + 2];
+    else x += wide + 20;
   }
-  for (const bar of rows) {
-    for (const text of wrap(bar.label, 14, right - left, bar.isKey)) marks.push(words(h, bar.isKey ? "acs-name acs-bold" : "acs-name", left, (y += 14), text)), (y += 4);
-    for (const text of bar.note === undefined ? [] : wrap(bar.note, 12, right - left)) marks.push(words(h, "acs-note", left, (y += 12), text)), (y += 4);
-    const paint = bar.isKey ? "acs-key" : "acs-bar";
-    const drawn = bar.after === undefined ? [[bar.value, bar.length, paint] as const] : [[bar.value, bar.length, "acs-was"] as const, [bar.after, bar.afterLength!, paint] as const];
-    for (const [value, length, className] of drawn) {
-      marks.push(box(h, "acs-track", left, y + 2, track, 14, 4), box(h, className, left, y + 2, value === 0 ? 0 : Math.max(2, (length / 100) * track), 14, 4), words(h, "acs-value", right, y + 13.5, label(value, spec), "end"));
+  return { marks, bottom: x === left ? y - 4 : y + 16 };
+};
+const seriesKey = (h: H, spec: XySpec, area: Area): Drawn => {
+  const { series } = spec;
+  if (spec.switch !== undefined) return legend(h, series.map(({ name }, i) => ({ name, tone: i === 0 ? "rest" : "dim" })), area);
+  return series.length < 2 || !spec.named ? { marks: [], bottom: area.top - 12 } : legend(h, series.map(({ name, tone, kind }) => ({ name, tone, isLine: kind === "line" })), area);
+};
+
+const rows = (h: H, spec: XySpec, area: Area): Drawn => {
+  const { left, right } = area;
+  const groups = layoutRows(spec);
+  const key = seriesKey(h, spec, area);
+  const marks: Array<View.Content<never>> = [...key.marks];
+  const valueRoom = Math.min((right - left) / 2, Math.max(...groups.flatMap(({ bars }) => bars.map(({ value }) => widthOf(label(value, spec), 13)))));
+  const track = right - left - valueRoom - 12;
+  let y = key.bottom + 12;
+  for (const { name, note, isKey, bars } of groups) {
+    for (const text of wrap(name, 14, right - left, isKey)) marks.push(words(h, isKey ? "acs-name acs-bold" : "acs-name", left, (y += 14), text)), (y += 4);
+    for (const text of note === undefined ? [] : wrap(note, 12, right - left)) marks.push(words(h, "acs-note", left, (y += 12), text)), (y += 4);
+    for (const [i, { value, length, tone }] of bars.entries()) {
+      const paint = spec.switch !== undefined && i === 0 ? "rest" : isKey ? "s1" : tone;
+      const wide = value === 0 || value === null ? 0 : Math.max(2, (length / 100) * track);
+      marks.push(box(h, "acs-track", left, y + 2, track, 14, 4), box(h, toned("acs", "bar", paint), left, y + 2, wide, 14, 4), words(h, "acs-value", right, y + 13.5, label(value, spec), "end"));
       y += 18;
     }
     y += 14;
@@ -77,81 +87,71 @@ const bars = (h: H, spec: BarsSpec, { left, right, top }: Area): Drawn => {
   return { marks, bottom: y - 14 };
 };
 
-const line = (h: H, spec: LineSpec, { left, right, top }: Area): Drawn => {
+const plot = (h: H, spec: XySpec, area: Area): Drawn => {
+  const { left, right } = area;
   const height = 240;
-  const plot = layoutLine(spec, { width: right - left, height, axisChar: 7.5 });
-  const last = plot.points.at(-1)!;
+  const key = seriesKey(h, spec, area);
+  const drawn = layoutPlot(spec, { width: right - left, height, axisChar: 7.5, nameChar: 7.5 });
+  const bottom = key.bottom + 4 + height;
+  const under = spec.xTitle === "" ? [] : wrap(spec.xTitle, 13, right - left);
   return {
     marks: [
-      h.g.attrs({ transform: `translate(${left} ${top - 8})` }).children(
-        ...plot.ticks.flatMap((tick) => [
-          h.line.attrs({ class: "acs-grid", x1: `${plot.left}`, y1: `${tick.y}`, x2: `${plot.right}`, y2: `${tick.y}` }),
-          words(h, "acs-axis", plot.left - 8, tick.y + 4, tick.label, "end"),
-        ]),
-        ...plot.named.map((name) => words(h, "acs-axis", name.x, height - 8, name.label, name.anchor)),
-        ...plot.runs.map((run) => h.polyline.attrs({ class: "acs-series", points: run.map(({ x, y }) => `${x},${y}`).join(" ") })),
-        ...dots(plot).map(({ x, y }) => h.circle.attrs({ class: "acs-dot", cx: `${x}`, cy: `${y}`, r: "4" })),
-        words(h, "acs-end", plot.end.x, plot.end.y, label(last.value, spec), "end"),
-      ),
+      ...key.marks,
+      h.g.attrs({ transform: `translate(${left} ${key.bottom + 4})` }).children(plotMarks(h, drawn, "acs")),
+      ...under.map((text, i) => words(h, "acs-dim acs-small", (left + right) / 2, bottom + 12 + i * 18, text, "middle")),
     ],
-    bottom: top + height - 12,
+    bottom: bottom + under.length * 18,
   };
 };
 
-const donut = (h: H, spec: DonutSpec, { left, right, top }: Area): Drawn => {
+const donut = (h: H, spec: PieSpec, { left, right, top }: Area): Drawn => {
   const scale = 4;
-  const share = (spec.part / spec.whole) * 100;
-  const ring = { cx: "21", cy: "21", r: `${DONUT_RADIUS}`, "stroke-width": "5", fill: "none" };
   const size = 42 * scale;
-  const lines = wrap(countOf(spec), 14, right - left - size - 20);
-  const from = top + size / 2 + 5 - ((lines.length - 1) * 18) / 2;
-  return {
-    marks: [
-      h.g.attrs({ transform: `translate(${left} ${top}) scale(${scale})` }).children(
-        h.circle.attrs({ class: "acs-ring", ...ring }),
-        h.circle.attrs({ class: "acs-part", ...ring, "stroke-dasharray": `${round(share, 3)} ${round(100 - share, 3)}`, transform: "rotate(-90 21 21)" }),
-      ),
-      words(h, "acs-big", left + size / 2, top + size / 2 + 11, percent(spec.part, spec.whole), "middle"),
-      ...lines.map((text, i) => words(h, "acs-dim acs-count", left + size + 20, from + i * 18, text)),
-    ],
-    bottom: Math.max(top + size, from + lines.length * 18),
-  };
-};
-
-const units = (h: H, spec: UnitsSpec, { left, right, top }: Area): Drawn => {
-  const cols = perRow(spec);
-  const side = Math.min(18, (right - left + 4) / cols - 4);
-  const cells = Array.from({ length: spec.whole }, (_, i) => box(h, i < spec.part ? "acs-hit" : "acs-unit", left + (i % cols) * (side + 4), top + Math.floor(i / cols) * (side + 4), side, side, 3));
-  let y = top + Math.ceil(spec.whole / cols) * (side + 4) + 10;
-  const marks: Array<View.Content<never>> = [...cells];
-  for (const [i, name] of unitsKey(spec).entries()) {
-    marks.push(box(h, i === 0 ? "acs-hit" : "acs-unit", left, y, 10, 10, 2));
-    for (const text of wrap(name, 13, right - left - 16)) marks.push(words(h, "acs-dim acs-small", left + 16, y + 10, text)), (y += 18);
+  const arcs = layoutRing(spec);
+  const from = left + size + 24;
+  const lines = arcs.map((arc) => ({ ...arc, text: wrap(`${arc.name} · ${arc.percent}${spec.showData ? ` · ${label(arc.value, spec)}` : ""}`, 14, right - from - 18, true) }));
+  const tall = lines.reduce((sum, { text }) => sum + text.length * 18 + 6, -6);
+  let y = top + Math.max(0, (size - tall) / 2);
+  const start = y;
+  const marks: Array<View.Content<never>> = [h.g.attrs({ transform: `translate(${left} ${top}) scale(${scale})` }).children(ringMarks(h, arcs, "acs"))];
+  if (spec.focal !== undefined) marks.push(words(h, "acs-big", left + size / 2, top + size / 2 + 11, percent(spec.focal.value, spec.total), "middle"));
+  for (const { name, tone, text } of lines) {
+    marks.push(box(h, toned("acs", "swatch", tone), from, y + 3, 11, 11, 2));
+    for (const part of text) marks.push(words(h, name === spec.focal?.name ? "acs-name acs-bold" : "acs-name", from + 18, y + 13, part)), (y += 18);
+    y += 6;
   }
-  return { marks, bottom: y - 4 };
+  return { marks, bottom: Math.max(top + size, start + tall) };
 };
 
-const paint = (c: Palette, tone: string): string =>
+const units = (h: H, spec: PieSpec, area: Area): Drawn => {
+  const { left, right, top } = area;
+  const side = Math.min(18, (right - left + 4) / spec.perRow - 4);
+  const cells = cellTones(spec).map((tone, i) => box(h, toned("acs", "unit", tone), left + (i % spec.perRow) * (side + 4), top + Math.floor(i / spec.perRow) * (side + 4), side, side, 3));
+  const key = legend(h, spec.slices.map(({ name, value, tone }) => ({ name: `${name}: ${label(value, spec)}`, tone })), { ...area, top: top + Math.ceil(spec.total / spec.perRow) * (side + 4) + 8 });
+  return { marks: [...cells, ...key.marks], bottom: key.bottom };
+};
+
+const TONES: ReadonlyArray<readonly [Tone, keyof Palette]> = [["s1", "accent"], ["s2", "s2"], ["s3", "s3"], ["s4", "s4"], ["s5", "s5"], ["s6", "s6"], ["dim", "dim"], ["bad", "bad"], ["ok", "ok"], ["warn", "warn"]];
+const paint = (c: Palette): string =>
   [
+    ...TONES.map(([tone, name]) => `.acs-t-${tone}{fill:${c[name]}}.acs-series.acs-t-${tone},.acs-part.acs-t-${tone}{fill:none;stroke:${c[name]}}`),
+    `.acs-t-rest{fill:${c.ink};fill-opacity:.28}`,
     `.acs-paper{fill:${c.paper}}`,
-    `.acs-title,.acs-name,.acs-value,.acs-big,.acs-end{fill:${c.ink}}`,
-    `.acs-dim,.acs-axis,.acs-bar{fill:${c.dim}}`,
-    `.acs-key,.acs-dot,.acs-note{fill:${c.accent}}`,
-    `.acs-hit{fill:${tone}}`,
+    `.acs-title,.acs-name,.acs-value,.acs-value-on,.acs-big,.acs-end,.acs-word{fill:${c.ink}}`,
+    `.acs-dim,.acs-axis{fill:${c.dim}}`,
+    `.acs-note{fill:${c.accent}}`,
     `.acs-track{fill:${c.line};fill-opacity:.55}`,
-    `.acs-was{fill:${c.dim};fill-opacity:.45}`,
-    `.acs-unit{fill:${c.ink};fill-opacity:.22}`,
     `.acs-grid,.acs-ring{stroke:${c.line}}`,
-    `.acs-series,.acs-part{stroke:${c.accent}}`,
-    `.acs-end{stroke:${c.paper}}`,
+    `.acs-base{stroke:${c.dim}}`,
+    `.acs-end,.acs-word,.acs-dot,.acs-seam{stroke:${c.paper}}`,
   ].join("");
 const SHAPE = [
-  `.acs-title,.acs-name,.acs-count,.acs-big{font-family:${SANS}}`,
-  `.acs-value,.acs-axis,.acs-end,.acs-note,.acs-small{font-family:${MONO}}`,
+  `.acs-title,.acs-name,.acs-big{font-family:${SANS}}`,
+  `.acs-value,.acs-value-on,.acs-axis,.acs-end,.acs-word,.acs-note,.acs-small{font-family:${MONO}}`,
   `.acs-title{font-size:16px;font-weight:600}.acs-bold{font-weight:600}.acs-big{font-size:32px;font-weight:600}`,
-  `.acs-name,.acs-count{font-size:14px}.acs-value,.acs-small{font-size:13px}.acs-axis,.acs-note{font-size:12px}`,
-  `.acs-end{font-size:13px;font-weight:600;paint-order:stroke;stroke-width:4px;stroke-linejoin:round}`,
-  `.acs-series{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}`,
+  `.acs-name{font-size:14px}.acs-value,.acs-small{font-size:13px}.acs-axis,.acs-note,.acs-value-on,.acs-word{font-size:12px}`,
+  `.acs-end{font-size:13px;font-weight:600}.acs-end,.acs-word{paint-order:stroke;stroke-width:4px;stroke-linejoin:round}.acs-dot{stroke-width:2}`,
+  `.acs-series{stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}`,
 ].join("");
 
 export interface StillLook {
@@ -160,21 +160,22 @@ export interface StillLook {
   readonly dark?: Palette | undefined;
 }
 
-export const stillCss = (spec: ChartSpec, { palette, dark }: StillLook): string => {
-  const tone = (c: Palette) => c[spec.kind === "units" ? (spec.tone ?? "accent") : "accent"];
-  return `${SHAPE}${paint(palette, tone(palette))}${dark === undefined ? "" : `@media (prefers-color-scheme:dark){${paint(dark, tone(dark))}}`}`;
-};
+export const stillCss = ({ palette, dark }: StillLook): string => `${SHAPE}${paint(palette)}${dark === undefined ? "" : `@media (prefers-color-scheme:dark){${paint(dark)}}`}`;
 
 export const stillView = (h: H, spec: ChartSpec, width: number) => {
-  const title = wrap(spec.title, 16, width - 2 * PAD, true);
-  const area = { left: PAD, right: width - PAD, top: PAD + title.length * 22 + 8 };
-  const { marks, bottom } = spec.kind === "bars" ? bars(h, spec, area) : spec.kind === "line" ? line(h, spec, area) : spec.kind === "donut" ? donut(h, spec, area) : units(h, spec, area);
+  const room = width - 2 * PAD;
+  const title = spec.title === undefined ? [] : wrap(spec.title, 16, room, true);
+  const sub = spec.kind === "xy" && spec.yTitle !== "" ? wrap(spec.yTitle, 13, room) : [];
+  const from = PAD + title.length * 22;
+  const area = { left: PAD, right: width - PAD, top: from + sub.length * 18 + (title.length + sub.length === 0 ? 0 : 10) };
+  const { marks, bottom } = spec.kind === "pie" ? (spec.shape === "donut" ? donut : units)(h, spec, area) : (spec.shape === "rows" ? rows : plot)(h, spec, area);
   const height = Math.ceil(bottom + PAD);
   return h.svg
-    .attrs({ xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${width} ${height}`, width: `${width}`, height: `${height}`, role: "img", "aria-label": summary(spec), "data-arc-chart": spec.kind })
+    .attrs({ xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${width} ${height}`, width: `${width}`, height: `${height}`, role: "img", "aria-label": summary(spec), "data-arc-chart": kindOf(spec) })
     .children(
       h.rect.attrs({ class: "acs-paper", width: `${width}`, height: `${height}` }),
       ...title.map((text, i) => words(h, "acs-title", PAD, PAD + 16 + i * 22, text)),
+      ...sub.map((text, i) => words(h, "acs-dim acs-small", PAD, from + 14 + i * 18, text)),
       ...marks,
     );
 };
