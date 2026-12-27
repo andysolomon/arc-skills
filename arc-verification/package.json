@@ -1,0 +1,22 @@
+{
+  "name": "arc-verification",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lists which verification techniques a repo has, built with Effect TS.",
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bash tests/test-inventory.sh"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.2",
+    "effect": "^4.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^5.9.3"
+  }
+}
