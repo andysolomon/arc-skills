@@ -33,7 +33,6 @@ type Moment = number | "poster" | { readonly state: string };
 const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const keyOf = (t: Moment) => (typeof t === "object" ? t.state : String(t));
 
-// t is a time in ms, 'poster', or { state: selector } (the poster after checking that input).
 /** The script that freezes a frame. */
 const freeze = (t: Moment, select: string | undefined) => `<script>(() => {
   const sel = ${JSON.stringify(select ?? null)};

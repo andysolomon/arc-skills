@@ -110,11 +110,12 @@ export const failureCode = (e: { readonly reason: { readonly cause?: unknown } }
   String((e.reason.cause as { readonly code?: unknown } | undefined)?.code);
 
 /**
- * The help a script prints for --help: the `//` lines at the left margin of its own source, after
- * the first line, as they are. The capture scripts keep their help in their header comment.
+ * The help a script prints for --help: its own header comment, the `//` lines that follow the
+ * first line of its source.
  */
 export const headerHelp = Effect.fnUntraced(function* (moduleUrl: string) {
   const path = yield* Path.Path;
   const source = yield* readText(yield* path.fromFileUrl(new URL(moduleUrl)));
-  return source.split("\n").slice(1).filter((l) => l.startsWith("//")).map((l) => l.replace(/^\/\/ ?/, "")).join("\n");
+  const lines = source.split("\n").slice(1);
+  return lines.slice(0, lines.findIndex((l) => !l.startsWith("//"))).map((l) => l.replace(/^\/\/ ?/, "")).join("\n");
 });

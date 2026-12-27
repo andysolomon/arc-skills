@@ -9,7 +9,7 @@
 //                  [--select .ss-fit] [--theme light|dark|both] [--compact 358]
 //
 // --stageshow  the installed stageshow skill folder, after `npm install` there. playwright-core
-//              is loaded from it, so this script has no dependencies of its own.
+//              is loaded from it, not from this skill's packages.
 // --url        a page that renders one still. For the playground, run `npm run dev` in the
 //              stageshow folder and use ?capture=<example>&still=1. A host app's route works too.
 // --select     the element to copy (default .ss-fit, the stage root).
@@ -73,9 +73,9 @@ const loadPlaywright = Effect.fnUntraced(function* (ssDir: string) {
   const path = yield* Path.Path;
   const die = (msg: string) => stop(`stage.ts: ${msg}`);
   const notInstalled = () => die(`playwright-core is not installed in ${ssDir}; run npm install there first`);
-// Resolve playwright-core from this folder only. Node's normal lookup walks up to
-// parent node_modules, so a machine that already has playwright-core would look
-// installed when `npm install` was never run in the stageshow folder.
+  // Resolve playwright-core from this folder only. Node's normal lookup walks up to
+  // parent node_modules, so a machine that already has playwright-core would look
+  // installed when `npm install` was never run in the stageshow folder.
   const pwPkg = path.resolve(ssDir, "node_modules", "playwright-core", "package.json");
   if (!(yield* fs.exists(pwPkg))) return yield* notInstalled();
   return yield* Effect.try({ try: () => createRequire(pwPkg)("playwright-core") as Playwright, catch: (e) => e }).pipe(Effect.catch(notInstalled));
@@ -230,7 +230,7 @@ const RUNGS = [0.95, 0.9, 0.85, 0.8, 0.75];
 /** What goes in the two files, and what to warn about. */
 const build = (variants: ReadonlyArray<Variant>, themes: ReadonlyArray<string>, slug: string, label: string) => {
   const scope = `.stage-${slug}`;
-// Union of rules across variants, in first-seen order, then regrouped under their at-rules.
+  // Union of rules across variants, in first-seen order, then regrouped under their at-rules.
   const seen = new Set<string>();
   const merged: Array<Entry> = [];
   for (const v of variants) for (const e of v.entries) {
@@ -248,17 +248,17 @@ const build = (variants: ReadonlyArray<Variant>, themes: ReadonlyArray<string>, 
   const hasCompact = variants.some((v) => v.size === "compact");
   const widthOf = (size: string) => Math.round(variants.find((v) => v.size === size)!.width);
   const designW = widthOf("wide");
-// Every rule only hides, and the default is shown, so the size and theme rules never fight.
-// Size follows the frame's own width (a container query), not the window's, so the same
-// still fits a 728px T3 thread and a full-width Postplan page.
+  // Every rule only hides, and the default is shown, so the size and theme rules never fight.
+  // Size follows the frame's own width (a container query), not the window's, so the same
+  // still fits a 728px T3 thread and a full-width Postplan page.
   const sel = (attrs: string, tail = "") => `${scope} .stage-v${attrs}${tail}`;
   let switches = `${scope} .stage-frame{container-type:inline-size}\n`;
   if (themes.length === 2) {
     switches += `@media not (prefers-color-scheme: light){${sel('[data-tone="light"]')}{display:none}}\n`;
     switches += `@media (prefers-color-scheme: light){${sel('[data-tone="dark"]')}{display:none}}\n`;
   }
-// Stageshow scales a stage down to fit its slot. CSS can't divide widths, so the capture
-// steps the zoom in 5% rungs instead, down to 75% before the compact design takes over.
+  // Stageshow scales a stage down to fit its slot. CSS can't divide widths, so the capture
+  // steps the zoom in 5% rungs instead, down to 75% before the compact design takes over.
   const ladder = (size: string, w: number, floor: number) => {
     let rungs = "";
     let top = w - 1;

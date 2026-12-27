@@ -16,7 +16,7 @@
 //             answering. Take it from look.mjs, which prints one for --answer. Without it, the
 //             rest pose is captured: rest is the figure's thumbnail (Hairline's rule 05).
 // --hairline  the installed hairline-create skill folder. playwright-core and the browser come
-//             from its look.mjs, so this script has no dependencies of its own. Default:
+//             from its look.mjs, not from this skill's packages. Default:
 //             ~/.claude/skills/hairline-create, then ~/.agents/skills/hairline-create.
 // --out       writes the <svg> there. Prints the read-out, the size and warnings to stderr.
 // Needs Chrome, or the Chromium of the playwright-core that look.mjs installs. Exits 2 on bad
@@ -56,8 +56,10 @@ interface Grab {
 
 const escText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// Prefix every id and every reference to one, so two figures (or a figure and the kit) can share a page.
-/** The figure's svg with every id (and every reference to one) prefixed by the slug, and a title and desc added. */
+/**
+ * The figure's svg with a title and desc added, and every id (and every reference to one) prefixed
+ * by the slug, so two figures (or a figure and the kit) can share a page.
+ */
 export const finishSvg = (captured: string, slug: string, title: string, desc: string): string => {
   let svg = captured;
   const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!);
