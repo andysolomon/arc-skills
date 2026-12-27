@@ -1,6 +1,6 @@
 # Tools
 
-Read this when you write a side. `run.sh` gets the request as `$PROMPT` and the model as `$MODEL`, starts in the work folder, and prints the tool's log. `tally.mjs` knows the logs below. Any other command works too: it gets pass or fail, its output is the reply, and its cost is `unknown` until someone adds an adapter to `ADAPTERS` in [../scripts/tally.mjs](../scripts/tally.mjs), with a saved log in `tests/logs/`.
+Read this when you write a side. `run.sh` gets the request as `$PROMPT` and the model as `$MODEL`, starts in the work folder, and prints the tool's log. `tally.ts` knows the logs below. Any other command works too: it gets pass or fail, its output is the reply, and its cost is `unknown` until someone adds an adapter to `ADAPTERS` in [../scripts/logs.ts](../scripts/logs.ts), with a saved log in `tests/logs/`.
 
 | Tool | `run.sh` | `needs` |
 |---|---|---|
