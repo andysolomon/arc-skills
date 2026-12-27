@@ -248,6 +248,17 @@ it("every point of a quadrant chart stands where its numbers say, and no name li
           if (i >= titles) for (const { x, y } of plot.spots) isTrue(a.left >= x + 5 || a.right <= x - 5 || a.top >= y + 5 || a.bottom <= y - 5, `${a.text} on a point`);
         });
       }
+      // A line to a name runs over no other name and no other point.
+      const { spots: drawn } = layoutQuadrant(made, SQUARE);
+      drawn.forEach(({ x, y, said: own }, i) => {
+        if (own?.leader === undefined) return;
+        const others = [...drawn.flatMap((spot, n) => (n === i || (spot.x === x && spot.y === y) ? [] : [{ text: "a point", left: spot.x - 5, right: spot.x + 5, top: spot.y - 5, bottom: spot.y + 5 }])), ...drawn.flatMap((spot, n) => (n === i || spot.said === undefined ? [] : [boxOf(spot.said)]))];
+        for (const step of Array.from({ length: 21 }, (_, n) => n / 20)) {
+          const px: number = x + (own.leader.x - x) * step;
+          const py: number = y + (own.leader.y - y) * step;
+          for (const box of others) isTrue(px <= box.left + 0.5 || px >= box.right - 0.5 || py <= box.top + 0.5 || py >= box.bottom - 0.5, `the line to ${own.lines[0]} runs over ${box.text}`);
+        }
+      });
       // A name that is not in the picture is in the warning.
       const lost = layoutQuadrant(made, SQUARE).spots.flatMap(({ said }, i) => (said === undefined ? [spots[i]![0]] : []));
       equals(made.warnings.length, lost.length === 0 ? 0 : 1);
@@ -382,7 +393,7 @@ it("bad sources are refused with the reason", () =>
       [radar({ axes: ["a", "b"], curves: [{ name: "x", values: [1, 2] }] }), "3 to 12 axes, not 2"], [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2] }] }), "x has 2 values for 3 axes"], [radar({ axes: ["a", "b", "c"], curves: [] }), "no curve"],
       [radar({ axes: ["a", "b", "c"], curves: Array.from({ length: 7 }, (_, i) => ({ name: `c${i}`, values: [1, 2, 3] })) }), "7 curves"], [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], options: ["min 5", "max 5"] }), "above min"],
       [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], hints: ["focal: a"] }), 'no "a" in the chart. It has "x"'], [radar({ axes: ["a", "b", "c"], curves: [{ name: "x", values: [1, 2, 3] }], hints: ["sort: asc"] }), "not a hint for radar"],
-      [quadrant([["a", 0.5, 0.5]], { hints: ["unit: ms"] }), "not a hint for quadrantChart"], [quadrant([["a", 0.5, 0.5]], { hints: ["focal: b"] }), 'no "b"'], ["quadrantChart\n a: [0x5, 0.1]", "from 0 to 1"], ["quadrantChart\n a: [1.5, 0.1]", "0"],
+      [quadrant([["a", 0.5, 0.5]], { hints: ["unit: ms"] }), "not a hint for quadrantChart"], [quadrant([["a", 0.5, 0.5]], { hints: ["focal: b"] }), 'no "b"'], ["quadrantChart\n a: [0x5, 0.1]", "from 0 to 1"], ["quadrantChart\n a: [0x0, 0.1]", "from 0 to 1"], ["quadrantChart\n a: [1.5, 0.1]", "0"],
     ];
     for (const [source, reason] of cases) {
       const error = yield* Effect.flip(parseChart(source));
