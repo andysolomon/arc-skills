@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Answers "which way of doing this is better, and what does it cost?" for any A against any B: a tool, a prompt, a model, a workflow, an instruction. Each way is a **side**: a command that takes a prompt and leaves its work in a folder. A **check** is any command that says pass or fail.
 
-`<skill-dir>` is this skill's folder. Its scripts are TypeScript on Effect and Effect UI, and need Node 24.2 or newer. When `<skill-dir>/node_modules` is missing, run `npm install` in `<skill-dir>` once. When you change them, stay on `effect`, `effect/cli`, `effect/ui` and `@effect/platform-node`, in `.ts` files.
+`<skill-dir>` is this skill's folder. Its scripts are TypeScript on Effect and Effect UI, and need Node 24.2 or newer. When the skill's `node_modules` folder is missing, run `npm install` in `<skill-dir>` once. When you change them, stay on `effect`, `effect/cli`, `effect/ui` and `@effect/platform-node`, in `.ts` files.
 
 **Not for:** testing one skill again and again (`arc-skill-eval`, the command line tool, with cases from `arc-creating-evals`), or a promise about code that must always hold (`arc-formal-verification`).
 
