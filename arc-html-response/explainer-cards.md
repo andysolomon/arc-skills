@@ -1,6 +1,6 @@
 # Explainer cards (opt-in look)
 
-This is the `explainer` theme in [themes.md](themes.md). Because it is a card format as well as a look, it keeps its own template and does not use `apply-theme.mjs`.
+This is the `explainer` theme in [themes.md](themes.md). Because it is a card format as well as a look, it keeps its own template and does not use `apply-theme.ts`.
 
 Read this only when the user asks for the explainer-card look, for "cards like the cognitive-biases carousel", or for a numbered series of concepts to post as images. In every other case a page keeps `arc-design`'s look. This file changes the look and nothing else: the lint and the layout check still apply.
 

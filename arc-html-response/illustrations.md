@@ -1,6 +1,6 @@
 # Illustrations (opt-in)
 
-Read this when the user asks for art, for the cover of a page they say they will present, or when an explanation's core idea has a gesture a Hairline figure can show. In every other case a page carries no illustration: pages are spec-like. One illustration per page, from one maker.
+Read this when the user asks for art, for the cover of a page they say they will present, or when an explanation's core idea has a gesture a Hairline figure can show. Otherwise a page carries no illustration: pages are spec-like. One illustration per page, from one maker.
 
 ## First choice: a Hairline figure
 
@@ -10,7 +10,7 @@ Read this when the user asks for art, for the cover of a page they say they will
 - **Capture the still:** the figure runs on a script, so the page gets a frozen pose:
 
   ```sh
-  node <skill-dir>/scripts/hairline.mjs --page hairline-<name>.html --slug <slug> \
+  node <skill-dir>/scripts/hairline.ts --page hairline-<name>.html --slug <slug> \
     --title "<name>" --desc "<what the pose shows>" [--at x,y] --out <scratchpad>/<slug>.svg
   ```
 

@@ -4,6 +4,7 @@ set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 skill=$(dirname "$here")
+. "$here/packages.sh"; need_packages "$skill" "page lint tests"; typecheck "$skill"
 lint="$skill/scripts/lint.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -170,7 +171,7 @@ cp "$skill/template.html" "$work/untouched.html"
 expect 0 untouched 'placeholder title'
 
 # The worst-case page (template + kit with worst data) builds and passes the lint.
-if node "$skill/tests/worst-case.mjs" "$work/worst.html" >/dev/null && bash "$lint" "$work/worst.html" >/dev/null 2>&1; then
+if node "$skill/tests/worst-case.ts" "$work/worst.html" >/dev/null && bash "$lint" "$work/worst.html" >/dev/null 2>&1; then
   echo "ok      worst-case page passes lint"; pass=$((pass + 1))
 else echo "not ok  worst-case page passes lint"; bash "$lint" "$work/worst.html" | sed 's/^/        /'; fail=$((fail + 1)); fi
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Effect TS page tools: component.ts prints one kit block without the rest of the file,
 # and figure.ts embeds a diagram, runs the checks and writes one combined screenshot. It installs
-# the skill's packages when node_modules is missing; without the network it skips, except in CI.
+# the skill's packages (and arc-design's, for the token check) when node_modules/effect is missing; without the network it skips, except in CI.
 set -u
 skill="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"; trap 'rm -rf "${work:?}"' EXIT
@@ -9,12 +9,7 @@ pass=0; fail=0
 ok() { echo "PASS $1"; pass=$((pass + 1)); }
 no() { echo "FAIL $1"; shift; echo "$@" | sed 's/^/  /'; fail=$((fail + 1)); }
 
-if [ ! -d "$skill/node_modules" ]; then
-  if ! (cd "$skill" && npm ci --no-audit --no-fund > /dev/null 2>&1); then
-    if [ -n "${CI:-}" ]; then echo "FAIL cannot install arc-html-response packages"; exit 1; fi
-    echo "SKIP page figure tests (run npm install in arc-html-response)"; exit 0
-  fi
-fi
+. "$skill/tests/packages.sh"; need_packages "$skill" "page figure tests"; need_packages "$skill/../arc-design" "page figure tests"
 
 if (cd "$skill" && npm run typecheck --silent > "$work/typecheck.log" 2>&1); then ok "page tools typecheck"; else no "page tools typecheck" "$(cat "$work/typecheck.log")"; fi
 

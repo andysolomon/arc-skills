@@ -3,7 +3,7 @@
  * One command for a page with a figure: renders a Mermaid source with arc-diagram (arc theme,
  * auto light/dark, system fonts), puts the SVG into the page's diagram slot, puts charts drawn
  * by arc-chart into theirs, runs lint.sh,
- * check-layout.mjs and check-tokens.mjs, and writes one combined screenshot to look at.
+ * check-layout.ts and check-tokens.ts, and writes one combined screenshot to look at.
  * The combined screenshot page is built with Effect UI.
  *
  *   node figure.ts <page.html> --diagram <source.mmd> [--slot main]
@@ -200,11 +200,18 @@ const runChecks = Effect.fn("runChecks")(function* (skillDir: string, page: stri
   yield* fs.makeDirectory(shots, { recursive: true });
   failures += yield* reportCheck(
     "layout",
-    yield* runCommand(process.execPath, [path.join(skillDir, "scripts", "check-layout.mjs"), page, "--shots", shots]),
+    yield* runCommand(process.execPath, [path.join(skillDir, "scripts", "check-layout.ts"), page, "--shots", shots]),
   );
-  const tokensScript = path.resolve(skillDir, "..", "arc-design", "scripts", "check-tokens.mjs");
+  const tokensScript = path.resolve(skillDir, "..", "arc-design", "scripts", "check-tokens.ts");
   if (yield* fs.exists(tokensScript)) {
-    failures += yield* reportCheck("tokens", yield* runCommand(process.execPath, [tokensScript, page]));
+    const designDir = path.dirname(path.dirname(tokensScript));
+    if (yield* fs.exists(path.join(designDir, "node_modules", "effect"))) {
+      failures += yield* reportCheck("tokens", yield* runCommand(process.execPath, [tokensScript, page]));
+    } else {
+      yield* Console.log("tokens: FAIL");
+      yield* Console.log(`  arc-design needs its packages: cd ${designDir} && npm install`);
+      failures += 1;
+    }
   }
   return failures;
 });

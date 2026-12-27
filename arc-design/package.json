@@ -1,0 +1,22 @@
+{
+  "name": "arc-design",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks that copies of the design tokens match tokens.css, built with Effect TS.",
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bash tests/test-tokens.sh"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.2",
+    "effect": "^4.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^5.9.3"
+  }
+}
