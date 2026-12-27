@@ -38,6 +38,7 @@ export interface PositionedFlowNode extends Rect {
 export interface PositionedEdgeLabel extends Rect {
   readonly text: string;
   readonly uppercase: boolean;
+  readonly mono?: boolean | undefined;
 }
 
 /** How many, written beside one end of a class's relation. */
@@ -134,7 +135,7 @@ export const NOTE_TEXT = { size: 10.5, advance: 0.6, lineHeight: 14 } as const;
 export const END_LABEL = { size: 10.5, advance: 0.62, height: 14 } as const;
 
 export const MARGIN = 48;
-const LEGEND_MIN_ROW = 560;
+const LEGEND_MIN_ROW = 380;
 
 const widest = (lines: ReadonlyArray<string>, size: number, advance: number): number =>
   Math.max(0, ...lines.map((l) => estimateTextWidth(l, size, advance)));
@@ -410,9 +411,20 @@ const snugLabelSize = (size: { readonly width: number; readonly height: number }
 /** Whether the chart runs left to right or right to left. */
 const flowsAcross = (model: FlowchartModel): boolean => model.direction === "LR" || model.direction === "RL";
 
+/** True when a Latin label holds a path, URL, domain, port placeholder, or code identifier whose case matters. */
+const preservesCase = (text: string): boolean =>
+  /(?:^|[\s(])\/[A-Za-z0-9_.-]/.test(text) ||
+  /[a-z]+:\/\//i.test(text) ||
+  (/[A-Za-z0-9*]\/[A-Za-z0-9._-]/.test(text) && !/\s\/\s/.test(text) && /[a-z]/.test(text)) ||
+  /[A-Za-z0-9]_[A-Za-z0-9]/.test(text) ||
+  /[a-z][A-Z]/.test(text) ||
+  /[A-Za-z0-9*]\.[a-z]{2,}\b/.test(text) ||
+  /:[a-z]/.test(text);
+
 export const edgeLabelText = (text: string) => {
   const nonLatin = hasNonLatinScript(text);
-  return { text: nonLatin ? text : text.toUpperCase(), uppercase: !nonLatin };
+  const keepCase = nonLatin || preservesCase(text);
+  return { text: keepCase ? text : text.toUpperCase(), uppercase: !keepCase, mono: !nonLatin };
 };
 
 export const edgeLabelSize = (lbl: { readonly text: string; readonly uppercase: boolean }) => ({
@@ -1333,7 +1345,7 @@ const placeLayout = (
       const lbl = labels.get(e.index);
       const label =
         lbl !== undefined && loop.label !== undefined
-          ? { ...loop.label, text: lbl.text, uppercase: lbl.uppercase }
+          ? { ...loop.label, text: lbl.text, uppercase: lbl.uppercase, mono: lbl.mono }
           : undefined;
       return { edge: e, points: loop.points, ...(label !== undefined ? { label } : {}) };
     }
@@ -1342,7 +1354,7 @@ const placeLayout = (
     // placeEdgeLabels moves every label beside its own line; this is only where it starts.
     const label =
       lbl !== undefined
-        ? { ...edgeLabelSize(lbl), x: 0, y: 0, text: lbl.text, uppercase: lbl.uppercase }
+        ? { ...edgeLabelSize(lbl), x: 0, y: 0, text: lbl.text, uppercase: lbl.uppercase, mono: lbl.mono }
         : undefined;
     return { edge: e, points, ...(label !== undefined ? { label } : {}) };
   });
@@ -1375,12 +1387,15 @@ const placeLayout = (
   const maxY = Math.max(...rects.map((b) => b.y + b.height), ...points.map((p) => p.y));
   const dx = round4(MARGIN - minX);
   const dy = round4(MARGIN - minY);
-  const shiftRect = <R extends Rect>(r: R): R => ({ ...r, x: r.x + dx, y: r.y + dy });
-  const shiftPoint = (p: Point): Point => ({ x: p.x + dx, y: p.y + dy });
+  const drawnWidth = snap4(maxX + dx + MARGIN);
+  const { width, height, legend } = withLegend(model, edges, drawnWidth, snap4(maxY + dy + MARGIN), options);
+  const shiftX = dx + (width > drawnWidth ? Math.floor((width - drawnWidth) / 8) * 4 : 0);
+  const shiftRect = <R extends Rect>(r: R): R => ({ ...r, x: r.x + shiftX, y: r.y + dy });
+  const shiftPoint = (p: Point): Point => ({ x: p.x + shiftX, y: p.y + dy });
 
   const finalNodes = nodes.map((n) => ({
     ...shiftRect(n),
-    cx: n.cx + dx,
+    cx: n.cx + shiftX,
     cy: n.cy + dy,
     textBox: shiftRect(n.textBox),
   }));
@@ -1392,8 +1407,6 @@ const placeLayout = (
     ...(e.startLabel !== undefined ? { startLabel: shiftRect(e.startLabel) } : {}),
     ...(e.endLabel !== undefined ? { endLabel: shiftRect(e.endLabel) } : {}),
   }));
-
-  const { width, height, legend } = withLegend(model, edges, snap4(maxX + dx + MARGIN), snap4(maxY + dy + MARGIN), options);
 
   const layout = {
     width,
@@ -1760,7 +1773,7 @@ const TITLE_CLEAR = 6;
  * backing covers the line, and `crowded` says how much wider the subgraph must be for the title
  * to fit to the right of every line.
  */
-const placeTitles = <T extends Titled>(
+export const placeTitles = <T extends Titled>(
   boxes: ReadonlyArray<T>,
   edges: ReadonlyArray<PositionedFlowEdge>,
 ): { readonly titled: ReadonlyArray<T>; readonly crowded: ReadonlyMap<T, number> } => {
@@ -2009,6 +2022,11 @@ const placeEdgeLabels = (
     !lineIn(e, under(middle(r), 2 * LABEL_GAP)) &&
     edges.some((o) => o !== e && (lineIn(o, under(r, roomUnder)) || lineIn(o, above(r, LINE_ROOM))));
 
+  const bodyRects: ReadonlyArray<Rect> = [...nodes, ...clusters];
+  const bodyLeft = bodyRects.length > 0 ? Math.min(...bodyRects.map((b) => b.x)) : -Infinity;
+  const bodyRight = bodyRects.length > 0 ? Math.max(...bodyRects.map((b) => b.x + b.width)) : Infinity;
+  const overshoot = (r: Rect): number => Math.max(0, bodyLeft - r.x) + Math.max(0, r.x + r.width - bodyRight);
+
   const spotFor = (e: PositionedFlowEdge, accept: (r: Rect) => boolean): Rect | undefined => {
     const { width: w, height: h } = e.label!;
     const own = e.points
@@ -2025,15 +2043,18 @@ const placeEdgeLabels = (
       for (let step = 0; step <= reach; step += 4) {
         for (const shift of step === 0 ? [0] : [step, -step]) {
           const c = mid + shift;
-          const spots: ReadonlyArray<Rect> = along
-            ? [
-                { x: a.x + LABEL_GAP, y: c - h / 2, width: w, height: h },
-                { x: a.x - LABEL_GAP - w, y: c - h / 2, width: w, height: h },
-              ]
-            : [
-                { x: c - w / 2, y: a.y - LABEL_GAP - h, width: w, height: h },
-                { x: c - w / 2, y: a.y + LABEL_GAP, width: w, height: h },
-              ];
+          let spots: ReadonlyArray<Rect>;
+          if (along) {
+            const right: Rect = { x: a.x + LABEL_GAP, y: c - h / 2, width: w, height: h };
+            const left: Rect = { x: a.x - LABEL_GAP - w, y: c - h / 2, width: w, height: h };
+            // Prefer the side that stays within the diagram's horizontal footprint.
+            spots = overshoot(right) > overshoot(left) ? [left, right] : [right, left];
+          } else {
+            spots = [
+              { x: c - w / 2, y: a.y - LABEL_GAP - h, width: w, height: h },
+              { x: c - w / 2, y: a.y + LABEL_GAP, width: w, height: h },
+            ];
+          }
           for (const spot of spots) if (accept(spot)) return spot;
         }
       }

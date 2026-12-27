@@ -314,7 +314,7 @@ export const buildFlowchartMxFile = (
       (dash !== undefined ? `dashed=1;dashPattern=${dash.replaceAll(",", " ")};` : "") +
       `strokeColor=${color};strokeWidth=${edgeWidth(e.edge)};fontColor=${color};` +
       `fontSize=${e.label?.uppercase === false ? EDGE_LABEL.sizeNonLatin : EDGE_LABEL.size};` +
-      `fontFamily=${e.label?.uppercase === false ? SANS : MONO};labelBackgroundColor=none;`;
+      `fontFamily=${e.label?.mono === false ? SANS : MONO};labelBackgroundColor=none;`;
     const bends = e.points.slice(1, -1);
     const mid = midpoint(e.points);
     const label = e.label;

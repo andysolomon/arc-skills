@@ -34,7 +34,7 @@ This skill owns the wiring between parts: platforms, tunnels, hosts, schedules, 
    - every box is a component from step 1 or one placed in step 3, labelled with where it runs;
    - trust boundaries (internet, edge, tailnet, host, org) are drawn as groups;
    - every arrow is labelled with its protocol and port, or with its binding or trigger name (a Worker binding, a cron schedule);
-   - the whole main request path, its nodes and every edge from entry to end, is the one accent path (`%% @arc focal-node` and `focal-edge`, up to four of each); side branches stay plain;
+   - highlight the main path with `%% @arc focal-edge` (up to four) and 1–2 key `focal-node`s (or `==>` in comparisons); keep clients, shared gateways and side branches plain;
    - an unknown is drawn dashed and labelled unknown;
    - a tag names the kind or shape, never the node's own name again.
 6. **Write it as code** only when the request is to set it up. Use the tool and the verify command that placement.md gives for each choice. Setup clicked together in a dashboard doesn't count as done. Completion: each verify command passes, and nothing has been applied yet.

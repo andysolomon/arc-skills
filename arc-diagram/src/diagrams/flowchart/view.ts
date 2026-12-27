@@ -93,7 +93,6 @@ const BACK_DASH = "6,4";
 
 export const edgeDash = (e: PositionedFlowEdge): string | undefined =>
   e.edge.note !== undefined || e.edge.change === "removed" ? "2,3"
-  : e.edge.change === "changed" || e.edge.change === "moved" ? "5,3"
   : e.edge.stroke === "dotted" ? "4,4"
   : e.back ? BACK_DASH
   : undefined;
@@ -456,7 +455,7 @@ const renderEdgeLabel = <M>(h: Html.H<M>, e: PositionedFlowEdge, layout: Flowcha
         y: String(label.y + 12),
         fill: toneColor(tone, theme),
         "font-size": String(label.uppercase ? EDGE_LABEL.size : EDGE_LABEL.sizeNonLatin),
-        "font-family": label.uppercase ? theme.fonts.mono : theme.fonts.sans,
+        "font-family": label.mono !== false ? theme.fonts.mono : theme.fonts.sans,
         "text-anchor": "middle",
         "letter-spacing": label.uppercase ? `${EDGE_LABEL.spacing}em` : "0",
       })

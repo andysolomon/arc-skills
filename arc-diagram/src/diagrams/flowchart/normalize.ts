@@ -8,6 +8,7 @@ import { compareSides } from "./compare.ts";
 import {
   MAX_CURATED_NODES,
   MAX_FOCAL,
+  MAX_FOCAL_NODES,
   type FlowCluster,
   type FlowDirection,
   type FlowEdge,
@@ -139,7 +140,7 @@ export const focalEdgesFrom = (
   return annotations.focalEdges.slice(0, MAX_FOCAL);
 };
 
-/** Gives the focal role to nodes with a `role=focal` hint, then to `focal-node:` ones, MAX_FOCAL at most. */
+/** Gives the focal role to nodes with a `role=focal` hint, then to `focal-node:` ones, MAX_FOCAL_NODES at most. */
 export const withFocalNodes = (
   nodes: ReadonlyArray<FlowNode>,
   annotations: ArcAnnotations,
@@ -149,8 +150,8 @@ export const withFocalNodes = (
   const wanted = [...nodes.filter((n) => n.role === "focal").map((n) => n.id), ...annotations.focalNodes];
   for (const id of wanted) {
     if (focalIds.includes(id) || !nodes.some((n) => n.id === id)) continue;
-    if (focalIds.length >= MAX_FOCAL) {
-      warnings.push(`only ${MAX_FOCAL} focal nodes are drawn; ignored ${id}`);
+    if (focalIds.length >= MAX_FOCAL_NODES) {
+      warnings.push(`only ${MAX_FOCAL_NODES} focal nodes are drawn; ignored ${id}`);
       continue;
     }
     focalIds.push(id);

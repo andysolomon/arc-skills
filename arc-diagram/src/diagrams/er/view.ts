@@ -141,7 +141,7 @@ const renderLabel = <M>(h: Html.H<M>, p: PositionedRelationship, theme: Resolved
         y: String(label.y + 12),
         fill: relationshipColor(p.relationship, theme),
         "font-size": String(label.uppercase ? EDGE_LABEL.size : EDGE_LABEL.sizeNonLatin),
-        "font-family": label.uppercase ? theme.fonts.mono : theme.fonts.sans,
+        "font-family": label.mono !== false ? theme.fonts.mono : theme.fonts.sans,
         "text-anchor": "middle",
         "letter-spacing": label.uppercase ? `${EDGE_LABEL.spacing}em` : "0",
       })
