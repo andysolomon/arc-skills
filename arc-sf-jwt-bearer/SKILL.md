@@ -37,8 +37,10 @@ Set up server-to-server auth: a keypair, an app that trusts it, and a token exch
 
    ```bash
    SF_LOGIN_URL=<login-url> SF_CLIENT_ID=<consumer-key> SF_USERNAME=<username> \
-     SF_KEY_FILE=/tmp/sf_jwt_server.key node <skill-dir>/scripts/test-jwt.mjs
+     SF_KEY_FILE=/tmp/sf_jwt_server.key node <skill-dir>/scripts/test-jwt.ts
    ```
+
+   It needs Node 24.2 or newer. When the skill's `node_modules` folder is missing, run `npm install` in `<skill-dir>` once.
 
    If it fails, look the error up in [TROUBLESHOOTING.md](TROUBLESHOOTING.md), fix it and run it again. Completion: the script prints `SUCCESS` with the instance URL.
 

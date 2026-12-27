@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plan Design Status</title>
 <style>
-/* theme: arc. Keep this :root block as it is; lint.mjs compares it. */
+/* theme: arc. Keep this :root block as it is; lint.ts compares it. */
 :root{
   color-scheme:dark light;
   --bg:light-dark(#fbfaf7,#000);
@@ -184,11 +184,11 @@ h2,.slide h2{font-weight:650;line-height:1.1;letter-spacing:-.02em}
     <div class="list">
       <div class="li"><span>look.md</span><span class="kick done">Done</span></div>
       <div class="li"><span>sheet.html, board.html</span><span class="kick done">Done</span></div>
-      <div class="li"><span>lint.mjs and tests</span><span class="kick now">Now</span></div>
+      <div class="li"><span>lint.ts and tests</span><span class="kick now">Now</span></div>
       <div class="li"><span>SKILL.md, README row</span><span class="kick">Next</span></div>
     </div>
   </div>
-  <div class="box alert risk c4 enter"><p class="kick">Risk →</p><p class="val red">the font link</p><p class="sub">arc-html-response's lint fails any &lt;link&gt;. Plan pages use lint.mjs instead, which allows only the font block.</p></div>
+  <div class="box alert risk c4 enter"><p class="kick">Risk →</p><p class="val red">the font link</p><p class="sub">arc-html-response's lint fails any &lt;link&gt;. Plan pages use lint.ts instead, which allows only the font block.</p></div>
   <div class="box c3 enter"><p class="kick">Out of scope</p><div class="list"><span class="struck">dark mode</span><span class="struck">second accent</span><span class="struck">deck layout</span></div></div>
 
   <div class="c12 term"><div class="bar"><i></i><i></i><i></i>&nbsp; shell</div><span class="k">bash</span> arc-plan-design/tests/test-lint.sh <span class="d"># then the fresh-agent run</span></div>

@@ -3,6 +3,21 @@
   "skill_name": "arc-creating-evals",
   "evals": [
     {
+      "id": "bare-start-asks",
+      "prompt": "I want evals for a skill, but I'm not sure what I need.",
+      "setup": {
+        "kind": "seeded",
+        "sources": [{ "from": "files/tiny-file-writer-skill", "to": "." }],
+        "mountMode": "flatten-contents"
+      },
+      "expected_output": "Questions with options to pick from, taken from arc-demo-file-writer: what proves that it worked, what would be wrong, and what to run at the end. No suite is written yet.",
+      "assertions": [
+        { "type": "file-absent", "path": "arc-demo-file-writer/evals/evals.json" },
+        "The response asks what proves the skill worked, what would be wrong, and what to run at the end, or first asks which skill it is about.",
+        "Each question comes with options to pick from, not only an open question."
+      ]
+    },
+    {
       "id": "trigger-explicit-named",
       "prompt": "Use the arc-creating-evals skill to add eval coverage for ./arc-demo-file-writer. I confirm the target skill summary in advance and approve proceeding through all phases without stopping for confirmation. Use outcome: evals/evals.json is created next to the target SKILL.md; process: include trigger, execution, and negative cases; style: Anthropic evals/evals.json shape; efficiency: keep the first suite small.",
       "setup": {

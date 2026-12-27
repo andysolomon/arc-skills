@@ -1,11 +1,11 @@
 /* The cream paper look, for a plan page whose user asks for it. look.md explains it.
    The sheet and board are light only. Slides take the second token block.
-   scripts/apply-theme.mjs puts this on a page. It has no theme rules: the layouts' own CSS is drawn for it. */
+   scripts/apply-theme.ts puts this on a page. It has no theme rules: the layouts' own CSS is drawn for it. */
 /* link: <link rel="preconnect" href="https://fonts.googleapis.com"> */
 /* link: <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> */
 /* link: <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"> */
 /* ---- theme tokens ---- */
-/* theme: paper. Keep this :root block as it is; lint.mjs compares it. */
+/* theme: paper. Keep this :root block as it is; lint.ts compares it. */
 :root{
   color-scheme:light;
   --paper:#F6F5F0;
@@ -28,7 +28,7 @@
   --ease:cubic-bezier(.2,.7,.2,1);
 }
 /* ---- theme tokens: slides ---- */
-/* theme: paper. Keep this :root block as it is; lint.mjs compares it. */
+/* theme: paper. Keep this :root block as it is; lint.ts compares it. */
 :root{
   color-scheme:light dark;
   --paper:light-dark(#F6F5F0,#141412);

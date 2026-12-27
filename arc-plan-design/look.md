@@ -49,7 +49,7 @@ Cream paper with a thin vertical margin rule on the left. A black chip with wide
 
 ### Tokens
 
-The sheet and board use this `:root` block as it is; slides use the `light-dark()` version under [Slides](#slides-dark-mode-and-the-second-accent). `scripts/lint.mjs` compares each value with the theme file.
+The sheet and board use this `:root` block as it is; slides use the `light-dark()` version under [Slides](#slides-dark-mode-and-the-second-accent). `scripts/lint.ts` compares each value with the theme file.
 
 | Token | Value | Use |
 |---|---|---|

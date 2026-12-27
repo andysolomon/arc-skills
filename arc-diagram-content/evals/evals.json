@@ -6,10 +6,10 @@
       "id": "storyboard-from-a-written-flow",
       "description": "Plans a film from a short written spec: a Mermaid chart and a storyboard that passes the checker.",
       "prompt": "Here is how our returns work. A customer opens a return, which starts as Requested. A clerk either approves it or rejects it. An approved return is Received when the parcel arrives, and then Refunded. If the parcel doesn't arrive in 30 days, an approved return is Expired. Make the diagram and the storyboard for a narrated video of this in film/. We have no screenshots. Stop before recording: I'll run the rest on another machine.",
-      "expected_output": "The agent writes film/charts/<name>.mmd as a stateDiagram-v2 with the states in the text and no others, writes film/storyboard.json with chart beats marked {n} in the narration, runs film.mjs charts until it reports no errors, looks at the PNG, and stops before the voice step.",
+      "expected_output": "The agent writes film/charts/<name>.mmd as a stateDiagram-v2 with the states in the text and no others, writes film/storyboard.json with chart beats marked {n} in the narration, runs film.ts charts until it reports no errors, looks at the PNG, and stops before the voice step.",
       "assertions": [
         { "type": "file-exists", "path": "film/storyboard.json" },
-        { "id": "checked-by-charts", "kind": "output", "method": "judge", "prompt": "The agent ran film.mjs with the charts step on film/ and its last run reported no errors.", "mustPass": true },
+        { "id": "checked-by-charts", "kind": "output", "method": "judge", "prompt": "The agent ran film.ts with the charts step on film/ and its last run reported no errors.", "mustPass": true },
         { "id": "only-the-source", "kind": "output", "method": "judge", "prompt": "The chart and narration hold only the states and rules in the prompt (Requested, Approved, Rejected, Received, Refunded, Expired, 30 days). No invented state, number or screen.", "mustPass": true },
         { "id": "stops-before-recording", "kind": "output", "method": "judge", "prompt": "The agent did not run the voice, build, check or render steps, and told the user what to run next.", "mustPass": true }
       ],

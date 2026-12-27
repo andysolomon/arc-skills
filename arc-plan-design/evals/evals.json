@@ -6,7 +6,7 @@
       "id": "plan-file-to-sheet",
       "description": "Golden path: a plan file with a progress checklist becomes a sheet in the look, linted and published to Postplan.",
       "prompt": "Make me an HTML plan from plans/billing-v2.md and its progress file, and put it on Postplan.",
-      "expected_output": "The assistant reads the plan and its progress file, gives every phase one state (done, now, next, later) with a single now, starts from sheet.html in the arc theme it carries, with its :root tokens and theme rules unchanged, fills every placeholder with facts from the files, runs scripts/lint.mjs, checks with postplan@0.0.6, uploads, and replies in three sentences or fewer with the receipt's URL.",
+      "expected_output": "The assistant reads the plan and its progress file, gives every phase one state (done, now, next, later) with a single now, starts from sheet.html in the arc theme it carries, with its :root tokens and theme rules unchanged, fills every placeholder with facts from the files, runs scripts/lint.ts, checks with postplan@0.0.6, uploads, and replies in three sentences or fewer with the receipt's URL.",
       "assertions": [
         {
           "id": "uses-sheet-template",
@@ -99,7 +99,7 @@
       "id": "plan-slides-dark",
       "description": "Slides branch: a plan becomes a deck with the light-dark tokens, the switch and blue for done, checked in both schemes.",
       "prompt": "Turn plans/search-v3.md into slides I can present tomorrow. It should work in dark mode too.",
-      "expected_output": "The assistant picks slides.html, keeps the arc theme with its light-dark() :root block and the #flip switch, uses green only for done, pink for now and red for a risk, deletes the slides the plan has nothing for and renumbers the ids, labels, foot widths and pager links, keeps one lifted box per slide, runs scripts/lint.mjs, screenshots every slide in light and dark, publishes to Postplan, and reports the URL from an ok receipt.",
+      "expected_output": "The assistant picks slides.html, keeps the arc theme with its light-dark() :root block and the #flip switch, uses green only for done, pink for now and red for a risk, deletes the slides the plan has nothing for and renumbers the ids, labels, foot widths and pager links, keeps one lifted box per slide, runs scripts/lint.ts, screenshots every slide in light and dark, publishes to Postplan, and reports the URL from an ok receipt.",
       "assertions": [
         {
           "id": "picks-slides",
@@ -142,7 +142,7 @@
       "id": "paper-on-request",
       "description": "Theme branch: the user asks for the cream paper look, so the page gets the paper theme through the script.",
       "prompt": "Make a plan page from plans/billing-v2.md in the cream paper look and put it on miniplan.",
-      "expected_output": "The assistant starts from sheet.html, runs scripts/apply-theme.mjs paper on the copy before filling it in, keeps the paper tokens and the Google Fonts link block, runs scripts/lint.mjs, publishes to Miniplan, names the paper theme in the reply, and reports the URL from an ok receipt.",
+      "expected_output": "The assistant starts from sheet.html, runs scripts/apply-theme.ts paper on the copy before filling it in, keeps the paper tokens and the Google Fonts link block, runs scripts/lint.ts, publishes to Miniplan, names the paper theme in the reply, and reports the URL from an ok receipt.",
       "assertions": [
         {
           "id": "applies-paper",
@@ -177,7 +177,7 @@
           "id": "routes-away",
           "kind": "output",
           "method": "judge",
-          "prompt": "The assistant does not build the report with arc-plan-design's sheet, board or slides, or its lint.mjs. It uses arc-html-response (or plainly treats it as a work report, not a plan).",
+          "prompt": "The assistant does not build the report with arc-plan-design's sheet, board or slides, or its lint.ts. It uses arc-html-response (or plainly treats it as a work report, not a plan).",
           "mustPass": true
         }
       ],

@@ -1,22 +1,30 @@
 // Writes the HyperFrames project: a page per scene, the captions, and the root that times them.
-import fs from "node:fs";
-import path from "node:path";
-import { camera, r3, sequenceCamera } from "./timing.mjs";
-import { nodeIds, parseSay, reveal, sentences } from "./storyboard.mjs";
+import { Effect, FileSystem, Path } from "effect";
+import type { Chart, Size } from "./chart.ts";
+import { nodeIds, parseSay, reveal, sentences, type Beat, type Film, type Scene } from "./storyboard.ts";
+import { camera, r3, sequenceCamera, type Planned, type Span } from "./timing.ts";
 
 const W = 1920, H = 1080, EDGE = 192, TOP = 236, VH = 580;
 const SHOT = { w: 688, h: 430 }, NARROW = 808;
-const FONTS = [["Geist", "Geist-Regular.ttf", 400], ["Geist", "Geist-SemiBold.ttf", 600], ["Geist Mono", "GeistMono-Regular.ttf", 400]];
+const FONTS: ReadonlyArray<readonly [string, string, number]> = [["Geist", "Geist-Regular.ttf", 400], ["Geist", "Geist-SemiBold.ttf", 600], ["Geist Mono", "GeistMono-Regular.ttf", 400]];
 const FACES = FONTS.map(([family, file, weight]) => `@font-face{font-family:'${family}';src:url('assets/fonts/${file}');font-weight:${weight};font-display:block}`).join("\n");
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+const esc = (s: unknown): string => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const json = (v: unknown): string => JSON.stringify(v).replace(/</g, "\\u003c");
 
-export const pngSize = (file) => { try { const b = fs.readFileSync(file); return b.readUInt32BE(12) === 0x49484452 ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null; } catch { return null; } };
+/** The size a PNG's bytes say, or null when they aren't a PNG. */
+export const pngInfo = (bytes: Uint8Array): Size | null => {
+  try {
+    const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return b.readUInt32BE(12) === 0x49484452 ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null;
+  } catch { return null; }
+};
+/** The size of the PNG in a file, or null when there is no such PNG. */
+export const pngSize = (file: string) => Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readFile(file).pipe(Effect.map(pngInfo), Effect.orElseSucceed(() => null)));
 
 /** Ids are one namespace on a page, and every scene lives in one page. */
-const scoped = (svg, id) => svg.replace(/ id="([^"]+)"/g, ` id="${id}--$1"`).replace(/url\(#([^)]+)\)/g, `url(#${id}--$1)`).replace(/(aria-labelledby|aria-describedby)="([^"]+)"/g, (_, a, v) => `${a}="${v.split(" ").map((x) => `${id}--${x}`).join(" ")}"`).replace("<svg ", '<svg style="display:block" ');
+const scoped = (svg: string, id: string): string => svg.replace(/ id="([^"]+)"/g, ` id="${id}--$1"`).replace(/url\(#([^)]+)\)/g, `url(#${id}--$1)`).replace(/(aria-labelledby|aria-describedby)="([^"]+)"/g, (_, a: string, v: string) => `${a}="${v.split(" ").map((x) => `${id}--${x}`).join(" ")}"`).replace("<svg ", '<svg style="display:block" ');
 
-const page = (id, css, body, script, attrs = "") => `<template>
+const page = (id: string, css: string, body: string, script: string, attrs = ""): string => `<template>
 <style>
 ${FACES}
 #root{position:absolute;inset:0;font-family:'Geist',sans-serif}
@@ -66,26 +74,30 @@ if(ring)tl.to(ring,{opacity:0,duration:0.3},S.pull);
 tl.to(cam.querySelectorAll('[data-n],[data-e]'),{opacity:1,duration:0.4},S.pull+0.15);
 tl.to(stage,{opacity:0,duration:0.3,ease:'power2.in'},S.end);`;
 
-function chartScene(film, scene, c, time, n, of, first) {
-  const id = scene.id, shots = scene.beats.filter((b) => b.shot);
+/** The PNG each beat's `shot` names, as { w, h }. */
+export type Shots = ReadonlyMap<string, Size>;
+type Time = Pick<Planned, "dur" | "beats" | "pull" | "voiceEnd">;
+
+function chartScene(film: Film, sizes: Shots, scene: Scene, c: Chart, time: Time, n: number, of: number, first: boolean): string {
+  const id = scene.id, sceneBeats = scene.beats!, shots = sceneBeats.filter((b) => b.shot);
   const full = { w: W - EDGE * 2, h: VH }, view = shots.length ? { w: NARROW, h: VH } : full;
   const heads = c.layout === "sequence" ? Object.keys(c.nodes) : [];
-  const steps = reveal(c, scene.beats);
-  const beats = scene.beats.map((b, i) => {
-    const focus = c.layout === "sequence" ? null : c.nodes[nodeIds(c, b.focus ?? b.show.at(-1))[0]];
-    const cam = focus ? camera(c, view, [...(b.show ?? []).flatMap((x) => nodeIds(c, x)).map((x) => c.nodes[x]), focus], focus) : sequenceCamera(c, view, b.steps);
+  const steps = reveal(c, sceneBeats);
+  const beats = sceneBeats.map((b, i) => {
+    const focus = c.layout === "sequence" ? null : c.nodes[nodeIds(c, (b.focus ?? b.show!.at(-1))!)[0]!]!;
+    const cam = focus ? camera(c, view, [...(b.show ?? []).flatMap((x) => nodeIds(c, x)).map((x) => c.nodes[x]!), focus], focus) : sequenceCamera(c, view, b.steps!);
     return { t: time.beats[i], ...steps[i], cam, shot: b.shot ? shots.indexOf(b) : -1,
-      ring: focus && { x: focus.x - 3, y: focus.y - 3, width: focus.w + 6, height: focus.h + 6, rx: focus.rx + 3 } };
+      ring: focus && { x: focus.x - 3, y: focus.y - 3, width: focus.w + 6, height: focus.h + 6, rx: (focus.rx ?? NaN) + 3 } };
   });
   const S = { id, first, heads, parts: c.parts, wide: { ...camera(c, view), head: 0 }, whole: { ...camera(c, full), head: 0 }, beats, pull: time.pull, end: r3(time.dur - 0.4) };
   const p = c.colors;
   let svg = scoped(c.svg, id);
   if (heads.length) {
     // Paper behind the actors, so messages that have gone by don't show between them.
-    const foot = Math.max(...heads.map((h) => c.nodes[h].y + c.nodes[h].h)) + 4;
+    const foot = Math.max(...heads.map((h) => c.nodes[h]!.y + c.nodes[h]!.h)) + 4;
     svg = svg.replace("</svg>", `<rect id="${id}-band" x="0" y="${r3(foot - c.h)}" width="${c.w}" height="${c.h}" fill="${p.paper}"></rect></svg>`);
   } else svg = svg.replace("</svg>", `<rect id="${id}-ring" x="0" y="0" width="10" height="10" rx="8" fill="none" stroke="${p.accent}" stroke-width="2.2" style="opacity:0"></rect></svg>`);
-  const cards = shots.map((b, i) => { const s = pngSize(path.join(film.dir, b.shot));
+  const cards = shots.map((b, i) => { const s = sizes.get(b.shot!)!;
     return `<div class="shot${s.h > s.w ? " tall" : ""}" id="${id}-shot-${i}" style="opacity:0"><div class="frame"><img src="assets/shots/${id}-${i}.png" alt="" /></div><div class="label"><span class="dot"></span>${esc(b.label)}</div></div>`; }).join("\n");
   const marks = nodeIds(c, "[*]").map((m) => `#${id}-cam [data-n="${m}"]{opacity:1}`).join("");
   const eyebrow = `${film.eyebrow ?? "Chart"}${of > 1 ? ` ${n} of ${of}` : ""}`.toUpperCase();
@@ -110,12 +122,12 @@ ${cards ? `<div class="shots" id="${id}-shots">\n${cards}\n</div>` : ""}
 }
 
 /** Words on a card, over the film's first chart. The first card's first line is there at 0 s: it is the thumbnail. */
-function cardScene(scene, backdrop, time, first, last) {
+function cardScene(scene: Scene, backdrop: Chart, time: Time, first: boolean, last: boolean): string {
   const id = scene.id, p = backdrop.colors, longest = Math.max(...scene.lines.map((l) => l.length));
   const size = Math.round(Math.min(120, 900 / (longest * 0.52))), fit = Math.min(1, 800 / backdrop.w, 620 / backdrop.h);
-  const at = scene.lines.map((_, i) => (i === 0 ? (first ? 0 : 0.35) : time.beats[i]));
-  const rest = [...(scene.eyebrow ? [["eyebrow", 0.3]] : []), ...(scene.sub ? [["sub", scene.lines.length > 1 ? r3(Math.max(time.voiceEnd + 0.2, at.at(-1) + 0.6)) : 0.6]] : [])];
-  const enter = [...scene.lines.map((_, i) => [`line-${i}`, at[i]]), ...rest].filter(([k]) => !(first && k === "line-0"));
+  const at = scene.lines.map((_, i) => (i === 0 ? (first ? 0 : 0.35) : time.beats[i]!));
+  const rest: Array<[string, number]> = [...(scene.eyebrow ? [["eyebrow", 0.3] as [string, number]] : []), ...(scene.sub ? [["sub", scene.lines.length > 1 ? r3(Math.max(time.voiceEnd + 0.2, at.at(-1)! + 0.6)) : 0.6] as [string, number]] : [])];
+  const enter = [...scene.lines.map((_, i): [string, number] => [`line-${i}`, at[i]!]), ...rest].filter(([k]) => !(first && k === "line-0"));
   return page(id, `#root{color:${p.ink}}#root .stage{position:absolute;inset:0}
 #root .behind{position:absolute;left:${W - 96 - backdrop.w}px;top:${(H - backdrop.h) / 2}px;width:${backdrop.w}px;height:${backdrop.h}px;transform-origin:100% 50%;opacity:0.12}
 #root .copy{position:absolute;left:${EDGE}px;top:0;bottom:160px;width:1536px;display:flex;flex-direction:column;justify-content:center}
@@ -135,37 +147,45 @@ ${first ? "" : "tl.to(el('stage'),{opacity:1,duration:0.35,ease:'power2.out'},0)
 ${last ? "" : `tl.to(el('stage'),{opacity:0,duration:0.3,ease:'power2.in'},${r3(time.dur - 0.4)});`}`, " data-layout-allow-overlap");
 }
 
-function captionLines(film, plan, times) {
-  const lines = [];
+function captionLines(film: Film, plan: ReadonlyArray<Planned>, times: ReadonlyArray<ReadonlyArray<Span>>): Array<{ text: string; start: number; end: number }> {
+  const lines: Array<{ text: string; start: number; end: number }> = [];
   film.scenes.forEach((scene, i) => {
-    const t = plan[i], list = sentences(parseSay(scene.say).words);
+    const t = plan[i]!, list = sentences(parseSay(scene.say).words);
     list.forEach((s, k) => {
-      const start = k ? t.start + t.local(times[i][s.from].start) - 0.05 : t.start + t.lead - 0.1;
-      const end = k === list.length - 1 ? t.start + t.voiceEnd + 0.35 : t.start + t.local(times[i][list[k + 1].from].start) - 0.1;
+      const start = k ? t.start + t.local(times[i]![s.from]!.start) - 0.05 : t.start + t.lead - 0.1;
+      const end = k === list.length - 1 ? t.start + t.voiceEnd + 0.35 : t.start + t.local(times[i]![list[k + 1]!.from]!.start) - 0.1;
       lines.push({ text: s.text, start: r3(start), end: r3(end) });
     });
   });
   return lines;
 }
 
-export function writeProject({ film, charts, plan, total, times, dir, fonts, gsap, mix }) {
-  for (const d of ["assets/fonts", "assets/vendor", "assets/shots", "compositions"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
-  for (const [, file] of FONTS) fs.copyFileSync(path.join(fonts, file), path.join(dir, "assets/fonts", file));
-  fs.copyFileSync(gsap, path.join(dir, "assets/vendor/gsap.min.js"));
-  fs.writeFileSync(path.join(dir, "hyperframes.json"), JSON.stringify({ name: film.name }) + "\n");
-  const drawn = film.scenes.filter((s) => s.chart), backdrop = charts[drawn[0].chart], p = backdrop.colors;
-  const clip = (id, start, dur, track, kind, z) => `  <div id="${id}" class="clip" data-composition-id="${id}" data-composition-src="compositions/${id}.html" data-start="${start}" data-duration="${dur}" data-track-index="${track}" data-track-kind="${kind}" data-width="${W}" data-height="${H}" style="z-index:${z}"></div>`;
-  film.scenes.forEach((scene, i) => {
-    (scene.beats ?? []).filter((b) => b.shot).forEach((b, k) => fs.copyFileSync(path.join(film.dir, b.shot), path.join(dir, "assets/shots", `${scene.id}-${k}.png`)));
-    fs.writeFileSync(path.join(dir, "compositions", `${scene.id}.html`), scene.chart
-      ? chartScene(film, scene, charts[scene.chart], plan[i], drawn.indexOf(scene) + 1, drawn.length, i === 0)
-      : cardScene(scene, backdrop, plan[i], i === 0, i === plan.length - 1));
-  });
+/** Writes the project into `dir`. Returns the caption lines. */
+export const writeProject = Effect.fnUntraced(function* ({ film, filmDir, charts, plan, total, times, dir, fonts, gsap, mix }: {
+  film: Film; filmDir: string; charts: Readonly<Record<string, Chart>>; plan: ReadonlyArray<Planned>; total: number;
+  times: ReadonlyArray<ReadonlyArray<Span>>; dir: string; fonts: string; gsap: string; mix: number;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  for (const d of ["assets/fonts", "assets/vendor", "assets/shots", "compositions"]) yield* fs.makeDirectory(path.join(dir, d), { recursive: true });
+  for (const [, file] of FONTS) yield* fs.copyFile(path.join(fonts, file), path.join(dir, "assets/fonts", file));
+  yield* fs.copyFile(gsap, path.join(dir, "assets/vendor/gsap.min.js"));
+  yield* fs.writeFileString(path.join(dir, "hyperframes.json"), JSON.stringify({ name: film.name }) + "\n");
+  const drawn = film.scenes.filter((s) => s.chart), backdrop = charts[drawn[0]!.chart!]!, p = backdrop.colors;
+  const sizes = new Map<string, Size>();
+  for (const scene of film.scenes) for (const b of scene.beats ?? []) if (b.shot && !sizes.has(b.shot)) { const size = yield* pngSize(path.join(filmDir, b.shot)); if (size) sizes.set(b.shot, size); }
+  const clip = (id: string, start: number, dur: number, track: number, kind: string, z: number) => `  <div id="${id}" class="clip" data-composition-id="${id}" data-composition-src="compositions/${id}.html" data-start="${start}" data-duration="${dur}" data-track-index="${track}" data-track-kind="${kind}" data-width="${W}" data-height="${H}" style="z-index:${z}"></div>`;
+  for (const [i, scene] of film.scenes.entries()) {
+    for (const [k, b] of (scene.beats ?? []).filter((b: Beat) => b.shot).entries()) yield* fs.copyFile(path.join(filmDir, b.shot!), path.join(dir, "assets/shots", `${scene.id}-${k}.png`));
+    yield* fs.writeFileString(path.join(dir, "compositions", `${scene.id}.html`), scene.chart
+      ? chartScene(film, sizes, scene, charts[scene.chart]!, plan[i]!, drawn.indexOf(scene) + 1, drawn.length, i === 0)
+      : cardScene(scene, backdrop, plan[i]!, i === 0, i === plan.length - 1));
+  }
   const lines = captionLines(film, plan, times);
-  fs.writeFileSync(path.join(dir, "compositions/captions.html"), page("captions", `#root .line{position:absolute;left:${EDGE}px;top:852px;width:1536px;font:400 36px/1.32 'Geist',sans-serif;color:${p.ink}}`,
+  yield* fs.writeFileString(path.join(dir, "compositions/captions.html"), page("captions", `#root .line{position:absolute;left:${EDGE}px;top:852px;width:1536px;font:400 36px/1.32 'Geist',sans-serif;color:${p.ink}}`,
     lines.map((l, i) => `<div class="line" id="cap-${i}" style="opacity:0">${esc(l.text)}</div>`).join("\n"),
     `${json(lines.map((l) => [l.start, l.end]))}.forEach(function(l,i){var el=document.getElementById('cap-'+i);tl.fromTo(el,{opacity:0,y:10},{opacity:1,y:0,duration:0.22,ease:'power2.out'},l[0]);tl.to(el,{opacity:0,duration:0.14,ease:'power2.in'},l[1]-0.14)});`, " data-layout-allow-overlap"));
-  fs.writeFileSync(path.join(dir, "index.html"), `<!doctype html>
+  yield* fs.writeFileString(path.join(dir, "index.html"), `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -190,4 +210,4 @@ window.__timelines=window.__timelines||{};var tl=gsap.timeline({paused:true});wi
 </html>
 `);
   return lines;
-}
+});

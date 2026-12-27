@@ -1,8 +1,8 @@
 /* The default theme for plan pages: arc-design's look on the three layouts. look.md explains it.
    Values come from arc-design/tokens.css, each written as light-dark(light, dark);
-   tests/test-lint.sh fails when they differ. scripts/apply-theme.mjs puts this on a page. */
+   tests/test-lint.sh fails when they differ. scripts/apply-theme.ts puts this on a page. */
 /* ---- theme tokens ---- */
-/* theme: arc. Keep this :root block as it is; lint.mjs compares it. */
+/* theme: arc. Keep this :root block as it is; lint.ts compares it. */
 :root{
   color-scheme:dark light;
   --bg:light-dark(#fbfaf7,#000);
