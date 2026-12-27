@@ -24,8 +24,8 @@ Claude Code's Skill tool refuses a manual-only skill, even when another skill ca
 
 > **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
-`scripts/check-skill-rules.mjs` fails in arc-skills when the line is missing or different.
+`scripts/check-skill-rules.ts` fails in arc-skills when the line is missing or different.
 
 ## Model-invoked
 
-Only when the user asks for it. Leave both switches out, and write a description that says what the skill does, when to use it, and the nearest requests it is not for. Every such description is in the context of every session. In arc-skills, also add the name to `MODEL_INVOKED` in `scripts/check-skill-rules.mjs`.
+Only when the user asks for it. Leave both switches out, and write a description that says what the skill does, when to use it, and the nearest requests it is not for. Every such description is in the context of every session. In arc-skills, also add the name to `MODEL_INVOKED` in `scripts/check-skill-rules.ts`.

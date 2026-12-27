@@ -24,9 +24,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            node scripts/select-ci-jobs.mjs --base "$BASE_SHA"
+            node scripts/select-ci-jobs.ts --base "$BASE_SHA"
           else
-            node scripts/select-ci-jobs.mjs --all
+            node scripts/select-ci-jobs.ts --all
           fi
 ```
 

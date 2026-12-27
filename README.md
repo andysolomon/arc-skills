@@ -26,7 +26,7 @@ bash scripts/ci.sh templates    # the app templates and overlays; needs the netw
 bash scripts/evals-opencode-go/run.sh <skill-dir>    # the skill's evals/evals.json; needs a model
 ```
 
-Text has to earn its place. Put a rule in a lint, type, template or test first, and write prose only for what those can't decide. `scripts/check-text.mjs` holds the total to a budget. [evals/text-ablation](evals/text-ablation/REPORT.md) has the evidence for that, and a harness to test a skill with and without its text.
+Text has to earn its place. Put a rule in a lint, type, template or test first, and write prose only for what those can't decide. `scripts/check-text.ts` holds the total to a budget. [evals/text-ablation](evals/text-ablation/REPORT.md) has the evidence for that, and a harness to test a skill with and without its text.
 
 A merge to `main` changes every machine: [sync-machines.yml](.github/workflows/sync-machines.yml) tells each one in [machines.txt](scripts/machines.txt) to fast-forward and relink. A new machine runs `scripts/install-sync-agent.sh` once; its header lists the token and secrets.
 
