@@ -1,0 +1,22 @@
+{
+  "name": "arc-eval",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs and tallies an A against B eval, built with Effect TS and Effect UI.",
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/eval.test.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.2",
+    "effect": "^4.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^5.9.3"
+  }
+}

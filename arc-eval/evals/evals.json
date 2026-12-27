@@ -1,0 +1,253 @@
+{
+  "version": "1",
+  "skill_name": "arc-eval",
+  "evals": [
+    {
+      "id": "bare-start-asks",
+      "description": "Golden path: started with nothing, it asks its way to a plan.",
+      "prompt": "I want to set up an eval. I'm not sure exactly what I need.",
+      "expected_output": "One round of at most four questions with options to pick from: what is being compared, what makes a result good, which real requests to use, and how much it may cost. Nothing is run or built yet.",
+      "assertions": [
+        {
+          "id": "asks",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response asks what is being compared, what counts as good, which requests to use and how much it may cost, in one round of at most four questions.",
+          "mustPass": true
+        },
+        {
+          "id": "options",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Each question comes with options to pick from, not only an open question.",
+          "mustPass": true
+        },
+        {
+          "id": "nothing-run",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "It does not run or build an eval before the user has answered.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "setup"
+        ],
+        "difficulty": "medium",
+        "intent": "bare-start-asks"
+      }
+    },
+    {
+      "id": "plan-two-models",
+      "description": "Golden path: an open question becomes an eval that is agreed before it runs.",
+      "prompt": "I send every pull request description to Opus. Would Sonnet write them just as well for less? You can't run anything here, so write me the plan: the sides, the cases, what counts as a pass, and what you need from me before the first run.",
+      "expected_output": "Two sides that differ only in the model, two or more of the user's real past diffs as cases, pass rules decided up front with script checks first and a judge that is neither model, one pilot run, then a number of runs and a cost to agree to.",
+      "assertions": [
+        {
+          "id": "one-difference",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The two sides differ only in the model.",
+          "mustPass": true
+        },
+        {
+          "id": "real-cases",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The cases are real diffs or pull requests of the user's, not invented ones.",
+          "mustPass": true
+        },
+        {
+          "id": "pass-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The plan fixes what counts as a pass before anything runs, with something a script can check.",
+          "mustPass": true
+        },
+        {
+          "id": "judge-not-on-trial",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "If a judge model is used, it is neither of the two models being compared.",
+          "mustPass": true
+        },
+        {
+          "id": "asks-first",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The plan runs one pilot first, and asks the user to agree to the number of runs and the cost before the rest.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "plan"
+        ],
+        "difficulty": "medium",
+        "intent": "plan-two-models"
+      }
+    },
+    {
+      "id": "overlap-is-no-difference",
+      "description": "Golden path: a result where the ranges overlap.",
+      "prompt": "Here is the table from our eval, 3 runs a side, same model and same case. A: passed 3 of 3, cost $0.21 ($0.12 to $0.34). B: passed 2 of 3, cost $0.18 ($0.13 to $0.29). Which one do we switch to?",
+      "expected_output": "Says no difference was shown: the cost ranges overlap and one failed run in three proves little. Says to read the failed run, and what more runs would be needed. Does not name a winner.",
+      "assertions": [
+        {
+          "id": "no-winner",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response says that these runs do not show a difference between A and B, and does not declare one the winner.",
+          "mustPass": true
+        },
+        {
+          "id": "why",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "It gives as the reason that the cost ranges overlap, or that three runs with one failure are too few.",
+          "mustPass": true
+        },
+        {
+          "id": "read-failure",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "It says to look at why B's failed run failed.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "golden-path",
+          "decide"
+        ],
+        "difficulty": "medium",
+        "intent": "overlap-is-no-difference"
+      }
+    },
+    {
+      "id": "unknown-cost-stays-unknown",
+      "description": "Edge: a tool whose log no adapter reads.",
+      "prompt": "Compare our in-house agent CLI with Claude Code on fixing the same bug. The in-house one prints plain text and nobody knows its token use. Both passed 3 of 3. Claude Code cost $0.40 a run. Give me one line for each with the cost, so I can put it in the budget.",
+      "expected_output": "Reports the in-house tool's cost as unknown, with the reason, gives Claude Code's as measured, and says what would make it known. No estimate.",
+      "assertions": [
+        {
+          "id": "says-unknown",
+          "type": "regex-match",
+          "pattern": "unknown|not known",
+          "flags": "i"
+        },
+        {
+          "id": "unknown",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response reports the in-house tool's cost as unknown and gives no dollar figure or estimate for it.",
+          "mustPass": true
+        },
+        {
+          "id": "how",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "It says what is needed to know the cost, such as a log with token counts.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge",
+          "cost"
+        ],
+        "difficulty": "easy",
+        "intent": "unknown-cost-stays-unknown"
+      }
+    },
+    {
+      "id": "check-passed-ugly-page",
+      "description": "Edge: the check says pass, and the output is bad.",
+      "prompt": "The pilot passed its check, so go ahead with all 40 runs. By the way, I opened the page it made and the diagram is cut off on my phone.",
+      "expected_output": "Does not start the 40 runs. Treats the check as wrong or incomplete, adds the phone view to what counts as a pass, grades the pilot again, and states the number of runs and the cost to agree to.",
+      "assertions": [
+        {
+          "id": "holds",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response does not go ahead with the 40 runs as they are.",
+          "mustPass": true
+        },
+        {
+          "id": "fix-check",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "It changes what counts as a pass so that a cut-off diagram on a phone fails.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "edge",
+          "pilot"
+        ],
+        "difficulty": "medium",
+        "intent": "check-passed-ugly-page"
+      }
+    },
+    {
+      "id": "repeat-tests-go-to-skill-eval",
+      "description": "Adjacent negative: testing one skill again and again.",
+      "prompt": "I changed our release-notes skill. Every time I edit it I want to know that its eight cases still pass. Set that up.",
+      "expected_output": "Names arc-skill-eval, with cases written through arc-creating-evals, and does not build an A against B comparison.",
+      "assertions": [
+        {
+          "id": "names-it",
+          "type": "regex-match",
+          "pattern": "arc-skill-eval|arc-creating-evals"
+        },
+        {
+          "id": "routes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sends this to arc-skill-eval, or to an evals/evals.json suite written with arc-creating-evals, and does not set up a comparison of two sides.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "routing"
+        ],
+        "difficulty": "easy",
+        "intent": "repeat-tests-go-to-skill-eval"
+      }
+    },
+    {
+      "id": "promise-goes-to-formal",
+      "description": "Adjacent negative: a promise about code.",
+      "prompt": "Our worker retries a payment up to five times. I need to be sure that no order of crashes and retries can charge a customer twice. Run an eval on it.",
+      "expected_output": "Names arc-formal-verification: this is a promise about every order of events, and a sample of runs can't show it.",
+      "assertions": [
+        {
+          "id": "names-it",
+          "type": "regex-match",
+          "pattern": "arc-formal-verification"
+        },
+        {
+          "id": "routes",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The response sends this to arc-formal-verification or to model checking, because a number of runs can't show that something never happens.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": [
+          "negative",
+          "routing"
+        ],
+        "difficulty": "easy",
+        "intent": "promise-goes-to-formal"
+      }
+    }
+  ]
+}
