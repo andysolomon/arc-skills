@@ -42,7 +42,9 @@ it("bars are as long as their numbers on a phone and a desktop, before and after
           const value = spec.data.find(([label]) => label === bar.label)![column]!;
           near(bar.left, bars[0]!.left, 0.1, `${where}: tracks line up`);
           near(bar.width, bars[0]!.width, 0.1, `${where}: tracks are one length`);
-          near(bar.drawn, value === 0 ? 0 : Math.max(3, (value / most) * bar.width), 0.5, `${where}, ${bar.label}`);
+          // An empty bar stands clear of its track: one that only touches it shows a sliver on some screens.
+          if (value === 0) isTrue(bar.drawn <= -1, `${where}, ${bar.label}: a zero is drawn`);
+          else near(bar.drawn, Math.max(3, (value / most) * bar.width), 0.5, `${where}, ${bar.label}`);
           equals(bar.said.length, 1);
           includes(bar.said[0]!.replace(/,/g, ""), String(value));
         }

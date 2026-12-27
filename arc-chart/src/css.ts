@@ -46,7 +46,7 @@ const RULES = `
 .arc-chart:has(.ac-switch :checked) .ac-before{visibility:hidden}
 .arc-chart:has(.ac-switch :checked) .ac-fill{transform:translateX(max(calc(var(--w) * 1% - 100%),calc(3px - 100%)))}
 .arc-chart:has(.ac-switch :checked) .ac-track::after{content:"";position:absolute;left:max(calc(var(--v) * 1% - 2px),0px);top:3px;bottom:3px;width:2px;background:var(--ac-ink);opacity:.6}
-.ac-bar.from-zero .ac-fill,.arc-chart:has(.ac-switch :checked) .ac-bar.to-zero .ac-fill{transform:translateX(-100%)}
+.ac-bar.from-zero .ac-fill,.arc-chart:has(.ac-switch :checked) .ac-bar.to-zero .ac-fill{transform:translateX(calc(-100% - 2px))}
 .arc-chart:has(.ac-switch :checked) .ac-bar.from-zero:not(.to-zero) .ac-fill{transform:translateX(max(calc(var(--w) * 1% - 100%),calc(3px - 100%)))}
 
 .ac-plot{position:relative;max-width:640px}
