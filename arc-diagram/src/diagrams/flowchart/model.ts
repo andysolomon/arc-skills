@@ -140,6 +140,8 @@ export interface FlowCluster {
   readonly region?: string | undefined;
   /** 1 for a top-level subgraph, 2 for one inside it. */
   readonly depth: 1 | 2;
+  /** Accented, where a subgraph is a thing of its own: a layer of an exploded stack. */
+  readonly focal?: boolean | undefined;
 }
 
 /** One of a composite state's parallel regions, set apart by dashed lines. */

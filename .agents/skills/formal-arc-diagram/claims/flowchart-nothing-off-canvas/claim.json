@@ -20,7 +20,8 @@
     "Flowcharts the normalizer hands to plain Mermaid, such as those with their own styles, other shapes or deeper nesting.",
     "Whether things overlap inside the canvas. Other properties in the same test file check that.",
     "The drawio page size, and flowcharts of more than twelve nodes.",
-    "Before/after comparisons (`%% @arc compare`). Generated ones are checked the same way in test/compare.test.ts, which this claim doesn't run."
+    "Before/after comparisons (`%% @arc compare`). Generated ones are checked the same way in test/compare.test.ts, which this claim doesn't run.",
+    "Exploded stacks (`%% @arc view: exploded`), which have a layout of their own. Generated ones are checked in test/stack.test.ts, which this claim doesn't run."
   ],
   "map": [
     {

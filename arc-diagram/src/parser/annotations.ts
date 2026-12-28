@@ -5,6 +5,8 @@ export interface ActorAnnotation {
   readonly role?: ActorRole | undefined;
   readonly tag?: string | undefined;
   readonly sublabel?: string | undefined;
+  /** `size="240 lines"`: how much there is of a layer in an exploded stack. */
+  readonly size?: string | undefined;
 }
 
 export interface BoxBoundsOverride {
@@ -25,11 +27,13 @@ export interface ArcAnnotations {
   readonly legend?: boolean | undefined;
   /** `%% @arc legend "Dotted link"="Async"`: the source's own names for legend items. */
   readonly legendNames: Readonly<Record<string, string>>;
+  /** Flowchart `%% @arc view: exploded`: its nodes as plates of a stack, pulled apart. */
+  readonly view?: "exploded" | undefined;
   /** Flowchart `%% @arc compare: before->after`: the two subgraphs to set side by side. */
   readonly compare?: FocalEdgeAnnotation | undefined;
   /** Flowchart `%% @arc match: S3=R2`: nodes that stand for each other in a comparison. */
   readonly matches: ReadonlyArray<FocalEdgeAnnotation>;
-  /** The `legend`, `compare` and `match` comments that aren't written that way, to warn about. */
+  /** The `legend`, `view`, `compare` and `match` comments that aren't written that way, to warn about. */
   readonly unread: ReadonlyArray<string>;
   /** Gantt `%% @arc today: YYYY-MM-DD` deterministic today marker date. */
   readonly today?: string | undefined;
@@ -118,11 +122,13 @@ const parseHint = (
   const kv = parseKeyValues(rest);
   const rawRole = kv["role"]?.toLowerCase();
   const role = rawRole !== undefined && VALID_ROLES.has(rawRole) ? (rawRole as ActorRole) : undefined;
+  const size = kv["size"] ?? existing?.size;
   return {
     id,
     role: role ?? existing?.role,
     tag: kv["tag"] ?? existing?.tag,
     sublabel: kv["sub"] ?? kv["sublabel"] ?? existing?.sublabel,
+    ...(size !== undefined ? { size } : {}),
   };
 };
 
@@ -161,6 +167,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
   const bands: Array<BandAnnotation> = [];
   const unreadBands: Array<string> = [];
   const legendNames: Record<string, string> = {};
+  let view: "exploded" | undefined;
   let compare: FocalEdgeAnnotation | undefined;
   const matches: Array<FocalEdgeAnnotation> = [];
   const unread: Array<string> = [];
@@ -215,6 +222,10 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
           break;
         case "legend":
           legend = parseBoolean(value);
+          break;
+        case "view":
+          if (value.toLowerCase() === "exploded") view = "exploded";
+          else unread.push(body);
           break;
         case "compare": {
           const [sides, ...more] = parseEdgeList(value);
@@ -313,6 +324,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
     dots,
     legend,
     legendNames,
+    view,
     compare,
     matches,
     unread,

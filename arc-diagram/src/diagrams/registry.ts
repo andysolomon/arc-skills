@@ -9,7 +9,7 @@ import type { Charset } from "../text/grid.ts";
 import { THEMES, type ThemeDefinition } from "../themes.ts";
 import classDiagram from "./class/extension.ts";
 import er from "./er/extension.ts";
-import flowchart from "./flowchart/extension.ts";
+import flowchart, { NOT_A_STACK } from "./flowchart/extension.ts";
 import gantt from "./gantt/extension.ts";
 import sequence from "./sequence/extension.ts";
 import type { DiagramParts } from "./shared/parts.ts";
@@ -62,7 +62,10 @@ const rendererOf = ({ name, draw }: DiagramDefinition): DiagramRenderer => ({
       const mermaidSource = prepared.source;
       const drawing = yield* draw({ ...req, showLegend: req.showLegend ?? prepared.annotations.legend });
       const { title, eyebrow, width, height, parts, text } = drawing;
-      const unread = prepared.annotations.unread.map((body) => `couldn't read "%% @arc ${body}"`);
+      const unread = [
+        ...prepared.annotations.unread.map((body) => `couldn't read "%% @arc ${body}"`),
+        ...(prepared.annotations.view !== undefined && name !== "flowchart" ? [`${NOT_A_STACK}: only a flowchart has that view`] : []),
+      ];
       if (!(width > 0 && height > 0 && width < Infinity && height < Infinity)) throw new Error(`the drawing is ${width} by ${height}`);
       if (!Array.isArray(parts?.nodes) || !Array.isArray(parts.edges)) throw new Error("the drawing doesn't list its parts");
 

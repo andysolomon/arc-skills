@@ -140,27 +140,45 @@ export const focalEdgesFrom = (
   return annotations.focalEdges.slice(0, MAX_FOCAL);
 };
 
-/** Gives the focal role to nodes with a `role=focal` hint, then to `focal-node:` ones, MAX_FOCAL_NODES at most. */
-export const withFocalNodes = (
+/**
+ * The ids to accent: those with a `role=focal` hint, then the `focal-node:` ones in the order
+ * written, MAX_FOCAL_NODES at most. `groups` are the subgraphs that can be focal, when any can.
+ */
+export const focalIdsFrom = (
   nodes: ReadonlyArray<FlowNode>,
+  groups: ReadonlyArray<string>,
   annotations: ArcAnnotations,
   warnings: Array<string>,
-): ReadonlyArray<FlowNode> => {
+): ReadonlyArray<string> => {
+  const known = new Set([...nodes.map((n) => n.id), ...groups]);
   const focalIds: Array<string> = [];
-  const wanted = [...nodes.filter((n) => n.role === "focal").map((n) => n.id), ...annotations.focalNodes];
+  const wanted = [
+    ...nodes.filter((n) => n.role === "focal").map((n) => n.id),
+    ...groups.filter((id) => annotations.nodes[id]?.role === "focal"),
+    ...annotations.focalNodes,
+  ];
   for (const id of wanted) {
-    if (focalIds.includes(id) || !nodes.some((n) => n.id === id)) continue;
+    if (focalIds.includes(id) || !known.has(id)) continue;
     if (focalIds.length >= MAX_FOCAL_NODES) {
       warnings.push(`only ${MAX_FOCAL_NODES} focal nodes are drawn; ignored ${id}`);
       continue;
     }
     focalIds.push(id);
   }
-  return nodes.map((n): FlowNode => {
+  return focalIds;
+};
+
+/** Gives the focal role to nodes with a `role=focal` hint, then to `focal-node:` ones, MAX_FOCAL_NODES at most. */
+export const withFocalNodes = (
+  nodes: ReadonlyArray<FlowNode>,
+  annotations: ArcAnnotations,
+  warnings: Array<string>,
+  focalIds: ReadonlyArray<string> = focalIdsFrom(nodes, [], annotations, warnings),
+): ReadonlyArray<FlowNode> =>
+  nodes.map((n): FlowNode => {
     if (focalIds.includes(n.id)) return n.role === "focal" ? n : { ...n, role: "focal" };
     return n.role === "focal" ? { ...n, role: defaultRole(n.shape) } : n;
   });
-};
 
 export interface NormalizeFlowchartOptions {
   readonly title?: string | undefined;
@@ -170,6 +188,11 @@ export interface NormalizeFlowchartOptions {
    * report what was dropped. Without it such a source falls back to Mermaid.
    */
   readonly forced?: boolean | undefined;
+  /**
+   * For a drawing where a subgraph is a thing of its own, as a layer of an exploded stack is: a
+   * line may end on one, and one may be focal.
+   */
+  readonly groupsAsNodes?: boolean | undefined;
 }
 
 const unsupported = (reason: string) =>
@@ -307,11 +330,11 @@ export const normalizeFlowchartModel = (
 
     const edges: Array<FlowEdge> = [];
     for (const [index, e] of (raw.edges ?? []).entries()) {
-      if (subgraphIds.has(e.start) || subgraphIds.has(e.end)) {
+      if (options.groupsAsNodes !== true && (subgraphIds.has(e.start) || subgraphIds.has(e.end))) {
         const sub = subgraphIds.has(e.start) ? e.start : e.end;
         return yield* unsupported(`an edge connects to subgraph "${sub}"`);
       }
-      if (!nodeIds.has(e.start) || !nodeIds.has(e.end)) {
+      if (![e.start, e.end].every((id) => nodeIds.has(id) || subgraphIds.has(id))) {
         return yield* unsupported(`edge ${e.start} -> ${e.end} names an unknown node`);
       }
       if (e.labelType === "markdown") {
@@ -349,7 +372,8 @@ export const normalizeFlowchartModel = (
       warnings.push(`dropped the source's own styles: ${what}`);
     }
 
-    const finalNodes = withFocalNodes(nodes, annotations, warnings);
+    const focalIds = focalIdsFrom(nodes, options.groupsAsNodes === true ? clusters.map((c) => c.id) : [], annotations, warnings);
+    const finalNodes = withFocalNodes(nodes, annotations, warnings, focalIds);
 
     const title =
       options.title ??
@@ -364,6 +388,6 @@ export const normalizeFlowchartModel = (
         ? raw.accDescr.trim()
         : `Flowchart of ${finalNodes.length} node${finalNodes.length === 1 ? "" : "s"} and ${visibleEdges} edge${visibleEdges === 1 ? "" : "s"}${clusters.length > 0 ? ` in ${clusters.length} group${clusters.length === 1 ? "" : "s"}` : ""}.`;
 
-    const model: FlowchartModel = { kind: "flowchart", title, eyebrow, description, direction, nodes: finalNodes, edges, clusters, warnings };
+    const model: FlowchartModel = { kind: "flowchart", title, eyebrow, description, direction, nodes: finalNodes, edges, clusters: clusters.map((c) => (focalIds.includes(c.id) ? { ...c, focal: true } : c)), warnings };
     return compareSides(model, annotations, warnings);
   });
