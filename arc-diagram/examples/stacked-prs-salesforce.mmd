@@ -1,0 +1,44 @@
+flowchart BT
+  %% A Salesforce feature split in the layer order of arc-stacked-prs, the first to deploy at the bottom.
+  %% @arc view: exploded
+  %% @arc title: Lead routing on Salesforce, in six pull requests
+  %% @arc focal-node: services
+  %% @arc legend "Focal"="Review first", "Part"="File", "Thicker is larger"="Thicker: more lines", "External"="Already merged"
+  %% @arc node trunk role=external
+  %% @arc node metadata tag="1 of 6 · metadata" size="150 lines"
+  %% @arc node selectors tag="2 of 6 · selectors" size="120 lines"
+  %% @arc node domain tag="3 of 6 · domain" size="210 lines"
+  %% @arc node services tag="4 of 6 · services" size="380 lines"
+  %% @arc node entry tag="5 of 6 · entry points" size="160 lines"
+  %% @arc node ui tag="6 of 6 · LWC and flow" size="340 lines"
+  trunk[main]
+  subgraph metadata [Routing rule object]
+    object["Routing_Rule__c.object-meta.xml"]
+    region["Region__c.field-meta.xml"]
+    access["Lead_Routing.permissionset-meta.xml"]
+  end
+  subgraph selectors [Rule selector]
+    selector[RoutingRulesSelector.cls]
+    selectorTest[RoutingRulesSelectorTest.cls]
+  end
+  subgraph domain [Leads domain]
+    leads[Leads.cls]
+    trigger[Leads.trigger]
+    leadsTest[LeadsTest.cls]
+  end
+  subgraph services [Routing service]
+    service[LeadRoutingService.cls]
+    serviceTest[LeadRoutingServiceTest.cls]
+  end
+  subgraph entry [Controller and action]
+    controller[RoutingRulesController.cls]
+    action[AssignLeadAction.cls]
+    entryTest[RoutingRulesControllerTest.cls]
+  end
+  subgraph ui [Rule editor]
+    html[routingRules.html]
+    js[routingRules.js]
+    jest[routingRules.test.js]
+    flow["Lead_Assignment.flow-meta.xml"]
+  end
+  trunk --> metadata --> selectors --> domain --> services --> entry --> ui

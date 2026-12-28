@@ -214,6 +214,7 @@ const textCases: ReadonlyArray<{ readonly name: string; readonly source: string;
   { name: "product-search", source: example("product-search") },
   { name: "stacked-prs", source: example("stacked-prs") },
   { name: "stacked-prs-ascii", source: example("stacked-prs"), charset: "ascii" },
+  { name: "stacked-prs-salesforce", source: example("stacked-prs-salesforce") },
   { name: "gantt-compact", source: GANTT_COMPACT },
 ];
 
