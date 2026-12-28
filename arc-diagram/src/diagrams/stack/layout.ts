@@ -1,6 +1,6 @@
 import { renameLegend, type LegendOptions } from "../shared/legend.ts";
 import type { Point } from "../shared/drawio.ts";
-import { boldTextWidth, estimateTextWidth, snap4, wrapWords } from "../shared/text.ts";
+import { boldTextWidth, estimateTextWidth, isWideChar, snap4 } from "../shared/text.ts";
 import type { ActorRole } from "../../themes.ts";
 import type { Rect } from "../flowchart/layout.ts";
 import type { StackLayer, StackModel, StackPart } from "./model.ts";
@@ -18,7 +18,7 @@ const THICKNESS = { plain: 14, least: 5, most: 40 };
 /** Shares of the plate's side, and of a block's place on it. */
 const BLOCK = { area: 0.64, fill: 0.68, height: 0.22, corner: 0.1 };
 const LEADER = { gap: 8, length: 48 };
-export const TAG = { size: 10, lineHeight: 16, spacing: 0.1 };
+export const TAG = { size: 10, lineHeight: 16, spacing: 0.1, chars: 40 };
 export const NAME = { size: 16, lineHeight: 20, chars: 30 };
 export const SUB = { size: 11, lineHeight: 16, chars: 44, gap: 2 };
 const LEGEND_MIN_ROW = 480;
@@ -108,14 +108,59 @@ const placeParts = (parts: ReadonlyArray<StackPart>, plate: Solid): ReadonlyArra
     .sort((a, b) => a.solid.center.y - b.solid.center.y || a.solid.center.x - b.solid.center.x);
 };
 
+/** The room text takes in a row, in Latin characters. */
+const roomOf = (text: string): number => [...text].reduce((n, ch) => n + (isWideChar(ch.codePointAt(0)!) ? 2 : 1), 0);
+
+/**
+ * Where a word too long for a row may go on to the next, the best places first: after a slash,
+ * after other punctuation, then between the words of a camelCase name.
+ */
+const BREAKS = [/(?<=[/\\])/u, /(?<=[._:;,=&?#@|+~-])/u, /(?<=[\p{Ll}\p{N}])(?=\p{Lu})/u];
+const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** A word in pieces that each fit a row. One that fits is left whole. */
+const piecesOf = (word: string, room: number, level = 0): ReadonlyArray<string> => {
+  if (roomOf(word) <= room) return [word];
+  const at = BREAKS[level];
+  if (at !== undefined) return word.split(at).flatMap((piece) => piecesOf(piece, room, level + 1));
+  // No good place is left, as in a hash or a name in Japanese: break between any two characters
+  const pieces: Array<string> = [];
+  let piece = "";
+  for (const { segment } of characters.segment(word)) {
+    if (piece !== "" && roomOf(piece + segment) > room) {
+      pieces.push(piece);
+      piece = segment;
+    } else piece += segment;
+  }
+  return [...pieces, piece];
+};
+
+/**
+ * Breaks text into rows with room for `room` Latin characters, at spaces where it can. A path or a
+ * name with no spaces would make the whole picture as wide as it is, so it is broken too.
+ */
+export const wrapRows = (text: string, room: number): ReadonlyArray<string> => {
+  const rows: Array<string> = [];
+  let row = "";
+  for (const word of text.split(/\s+/).filter((w) => w !== "")) {
+    piecesOf(word, room).forEach((piece, k) => {
+      const joined = row === "" ? piece : `${row}${k === 0 ? " " : ""}${piece}`;
+      if (row === "" || roomOf(joined) <= room) row = joined;
+      else {
+        rows.push(row);
+        row = piece;
+      }
+    });
+  }
+  return row === "" ? [text] : [...rows, row];
+};
+
 const rowsOf = (layer: StackLayer): ReadonlyArray<Omit<TextRow, "box"> & { readonly width: number; readonly height: number }> => {
   const mono = (kind: "sub" | "part", text: string) =>
-    text === "" ? [] : wrapWords(text, SUB.chars).map((line) => ({ kind, text: line, width: estimateTextWidth(line, SUB.size), height: SUB.lineHeight }));
+    text === "" ? [] : wrapRows(text, SUB.chars).map((line) => ({ kind, text: line, width: estimateTextWidth(line, SUB.size), height: SUB.lineHeight }));
   return [
-    ...(layer.tag !== undefined
-      ? [{ kind: "tag" as const, text: layer.tag, width: estimateTextWidth(layer.tag, TAG.size, 0.62, TAG.spacing), height: TAG.lineHeight }]
-      : []),
-    ...wrapWords(layer.label, NAME.chars).map((text) => ({ kind: "name" as const, text, width: boldTextWidth(text, NAME.size), height: NAME.lineHeight })),
+    ...(layer.tag !== undefined ? wrapRows(layer.tag, TAG.chars) : []).map((text) => ({ kind: "tag" as const, text, width: estimateTextWidth(text, TAG.size, 0.62, TAG.spacing), height: TAG.lineHeight })),
+    ...wrapRows(layer.label, NAME.chars).map((text) => ({ kind: "name" as const, text, width: boldTextWidth(text, NAME.size), height: NAME.lineHeight })),
     ...mono("sub", [layer.sublabel, layer.size?.text].filter((t) => t !== undefined && t !== "").join(" · ")),
     ...mono("part", layer.parts.map((p) => p.label).join(", ")),
   ];
@@ -123,8 +168,9 @@ const rowsOf = (layer: StackLayer): ReadonlyArray<Omit<TextRow, "box"> & { reado
 
 export const layoutStack = (model: StackModel, options: LegendOptions = {}): StackLayout => {
   const most = Math.max(...model.layers.map((l) => l.size?.value ?? 0));
+  // By the square root, so that one very large layer doesn't leave the others all as thin as each other
   const thicknessOf = (l: StackLayer): number =>
-    most === 0 ? THICKNESS.plain : Math.max(THICKNESS.least, Math.round(((l.size?.value ?? 0) / most) * THICKNESS.most));
+    most === 0 ? THICKNESS.plain : Math.max(THICKNESS.least, Math.round(Math.sqrt((l.size?.value ?? 0) / most) * THICKNESS.most));
 
   const cx = MARGIN + PLATE.half;
   const textX = cx + PLATE.half + LEADER.gap + LEADER.length + 12;
@@ -135,7 +181,7 @@ export const layoutStack = (model: StackModel, options: LegendOptions = {}): Sta
     const height = thicknessOf(layer);
     const rows = rowsOf(layer);
     // The line from the plate meets the middle of the name's first row
-    const over = (layer.tag !== undefined ? TAG.lineHeight : 0) + NAME.lineHeight / 2;
+    const over = rows.filter((r) => r.kind === "tag").length * TAG.lineHeight + NAME.lineHeight / 2;
     const y = snap4(Math.max(plateEnd + CLEAR, textEnd + 16 + over - height / 2));
     const solid: Solid = { center: { x: cx, y }, half: PLATE.half, height, corner: PLATE.corner };
     const middle = y + height / 2;

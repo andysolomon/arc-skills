@@ -9,7 +9,7 @@ import fc from "fast-check";
 import { contrastRatio } from "../src/contrast.ts";
 import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts";
 import { buildStackMxFile } from "../src/diagrams/stack/drawio.ts";
-import { layoutStack, PLATE, solidBox, type StackLayout } from "../src/diagrams/stack/layout.ts";
+import { layoutStack, NAME, PLATE, solidBox, SUB, TAG, wrapRows, type StackLayout } from "../src/diagrams/stack/layout.ts";
 import { readSize, stackOf, type StackModel } from "../src/diagrams/stack/model.ts";
 import { stackTextScene } from "../src/diagrams/stack/text.ts";
 import { solidPaint } from "../src/diagrams/stack/view.ts";
@@ -228,6 +228,34 @@ describe("the layout of a stack", () => {
     holds((_, { layers }) => {
       const sized = layers.filter((l) => l.layer.size !== undefined).sort((a, b) => a.layer.size!.value - b.layer.size!.value);
       sized.slice(1).forEach((l, i) => assert.ok(l.solid.height >= sized[i]!.solid.height));
+    }));
+
+  it("still tells the others apart when one layer is far larger", async () => {
+    const sizes = ["12 lines", "95 lines", "760 lines", "+2,400 -2,380"];
+    const model = await stack(`flowchart TB\n %% @arc view: exploded\n${sizes.map((s, i) => ` %% @arc node L${i} size="${s}"`).join("\n")}\n L0 --> L1 --> L2 --> L3`);
+    assert.deepEqual(layoutStack(model).layers.map((l) => l.solid.height), [5, 6, 16, 40]);
+  });
+
+  it("breaks a word that is longer than a row, at the best place it has", () => {
+    assert.deepEqual(wrapRows("packages/app/src/features/session/components/SessionExpiryBanner.test.tsx", 44), ["packages/app/src/features/session/", "components/SessionExpiryBanner.test.tsx"]);
+    assert.deepEqual(wrapRows("see ThisIsOneLongIdentifierWithNoSpacesInItAtAll here", 30), ["see ThisIsOneLongIdentifier", "WithNoSpacesInItAtAll here"]);
+    assert.deepEqual(wrapRows("9f86d081884c7d659a2feaa0c55ad015a3bf", 30), ["9f86d081884c7d659a2feaa0c55ad0", "15a3bf"]);
+    assert.deepEqual(wrapRows("認証".repeat(12), 30), ["認証認証認証認証認証認証認証認", "証認証認証認証認証"]);
+    assert.deepEqual(wrapRows("a.ts, sessions.test.ts", 44), ["a.ts, sessions.test.ts"]);
+  });
+
+  it("keeps every row of text to the room of a row, and loses none of it", () =>
+    holds((_, { layers }) => {
+      const room = { tag: TAG.chars, name: NAME.chars, sub: SUB.chars, part: SUB.chars };
+      const joined = (text: string) => text.replace(/\s+/g, "");
+      for (const { layer, text } of layers) {
+        for (const r of text) assert.deepEqual(wrapRows(r.text, room[r.kind]), [r.text]);
+        const said = (kind: keyof typeof room) => text.filter((r) => r.kind === kind).map((r) => joined(r.text)).join("");
+        assert.equal(said("tag"), joined(layer.tag ?? ""));
+        assert.equal(said("name"), joined(layer.label));
+        assert.equal(said("sub"), joined([layer.sublabel, layer.size?.text].filter((t) => t !== undefined && t !== "").join("·")));
+        assert.equal(said("part"), joined(layer.parts.map((p) => p.label).join(",")));
+      }
     }));
 
   it("says everything in characters", async () => {
