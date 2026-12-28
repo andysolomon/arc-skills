@@ -4,10 +4,12 @@ import { Console, Effect, FileSystem, Option, Path, Schema, Stdio, Stream } from
 import { Argument, Command, Flag } from "effect/cli";
 import { guide } from "./guide.ts";
 import { renderPng } from "./png.ts";
-import { renderGallery, renderPage, renderSvg } from "./render.ts";
-import { parseChart } from "./spec.ts";
+import { renderGallery, renderPage, renderStoryPage, renderStorySvg, renderSvg } from "./render.ts";
+import { article, parseChart } from "./spec.ts";
 import { THEME_NAMES } from "./themes.ts";
-import { renderMp4 } from "./video.ts";
+import { isStory, parseStory } from "./story.ts";
+import { renderMp4, renderStoryMp4, STORY_SCALE } from "./video.ts";
+import { runOf } from "./view.ts";
 
 const FORMATS = ["html", "svg", "png", "mp4"] as const;
 class UsageError extends Schema.TaggedError<UsageError>()("UsageError", { message: Schema.String }) {}
@@ -28,11 +30,11 @@ const render = Command.make(
     source: Argument.String("source").pipe(Argument.withDescription("The chart's .json file, or - for standard input")),
     outDir,
     name: Flag.String("name").pipe(Flag.withAlias("n"), Flag.optional, Flag.withDescription("The files' name (default: the source's)")),
-    formats: Flag.String("formats").pipe(Flag.withAlias("f"), Flag.withDefault("html,svg,png"), Flag.withDescription("html (a page with the numbers as a table), svg and png (pictures), mp4 (a tracks chart, filmed)")),
+    formats: Flag.String("formats").pipe(Flag.withAlias("f"), Flag.withDefault("html,svg,png"), Flag.withDescription("html (a page with the numbers as a table), svg and png (pictures), mp4 (a film of tracks, a surface or a story)")),
     theme,
     mode,
     width: Flag.Int("width").pipe(Flag.withDefault(640), Flag.withDescription("Width of the svg, png and mp4, 320 or more; 360 suits a phone")),
-    at: Flag.String("at").pipe(Flag.optional, Flag.withDescription("For a tracks chart: the second the svg and png show (default: the svg plays, the png shows the end)")),
+    at: Flag.String("at").pipe(Flag.optional, Flag.withDescription("For tracks, a surface or a story: the second of its film that the svg and png show")),
   },
   (args) =>
     Effect.gen(function* () {
@@ -43,30 +45,45 @@ const render = Command.make(
       if (unknown.length > 0) return yield* new UsageError({ message: `--formats takes ${FORMATS.join(", ")}, not ${unknown.join(", ")}` });
       if (args.width < 320) return yield* new UsageError({ message: "--width is 320 or more" });
       const source = yield* readSource(args.source);
-      const spec = yield* parseChart(source);
-      for (const warning of spec.warnings) yield* Console.error(`arc-sport-chart: note: ${warning}`);
-      const run = spec.kind === "tracks" ? spec.duration : undefined;
-      const at = Option.match(args.at, { onNone: () => undefined, onSome: Number });
-      if (at !== undefined && run === undefined) return yield* new UsageError({ message: `--at picks a second of a tracks chart; this is a ${spec.kind} chart` });
-      if (at !== undefined && run !== undefined && !(at >= 0 && at <= run)) return yield* new UsageError({ message: `--at is a number from 0 to ${run}, the seconds the tracks run` });
       const { theme, mode, width } = args;
       const still = mode === "dark" ? "dark" : "light";
       const name = Option.getOrElse(args.name, () => (args.source === "-" ? "chart" : stem(path, args.source)));
-      yield* fs.makeDirectory(args.outDir, { recursive: true });
+      const at = Option.match(args.at, { onNone: () => undefined, onSome: Number });
       const write = Effect.fnUntraced(function* (extension: string, body: string | Uint8Array) {
+        yield* fs.makeDirectory(args.outDir, { recursive: true });
         const file = path.join(args.outDir, `${name}.${extension}`);
         yield* typeof body === "string" ? fs.writeFileString(file, body) : fs.writeFile(file, body);
         yield* Console.log(file);
       });
+      const filmed = <E, R>(make: (file: string) => Effect.Effect<void, E, R>) =>
+        Effect.gen(function* () {
+          yield* fs.makeDirectory(args.outDir, { recursive: true });
+          const file = path.join(args.outDir, `${name}.mp4`);
+          yield* make(file);
+          yield* Console.log(file);
+        });
+      if (isStory(source)) {
+        // A story's frame has one size: 1280 by 720, and 1920 by 1080 as a png or a film.
+        const story = yield* parseStory(source);
+        if (at !== undefined && !(at >= 0 && at <= story.total)) return yield* new UsageError({ message: `--at is a number from 0 to ${story.total}, the seconds the story runs` });
+        const frame = at === undefined ? {} : { at };
+        if (wanted.includes("html")) yield* write("html", yield* renderStoryPage(source, { theme, mode }));
+        if (wanted.includes("svg")) yield* write("svg", yield* renderStorySvg(source, { theme, mode, ...frame }));
+        if (wanted.includes("png")) yield* write("png", yield* renderPng(yield* renderStorySvg(source, { theme, mode: still, ...frame }), STORY_SCALE));
+        if (wanted.includes("mp4")) yield* filmed((file) => renderStoryMp4(source, { theme, mode: still }, file));
+        return;
+      }
+      const spec = yield* parseChart(source);
+      for (const warning of spec.warnings) yield* Console.error(`arc-sport-chart: note: ${warning}`);
+      const run = runOf(spec);
+      if (at !== undefined && run === undefined) return yield* new UsageError({ message: `--at picks a second of tracks, a surface or a story; ${article(spec.kind)} chart holds still` });
+      if (at !== undefined && run !== undefined && !(at >= 0 && at <= run)) return yield* new UsageError({ message: `--at is a number from 0 to ${run}, the seconds the chart runs` });
       if (wanted.includes("html")) yield* write("html", yield* renderPage(source, { theme, mode }));
       if (wanted.includes("svg")) yield* write("svg", yield* renderSvg(source, { theme, mode, width, ...(at === undefined ? {} : { at }) }));
       // A png can't move, so without --at a tracks chart shows where everyone ended.
-      if (wanted.includes("png")) yield* write("png", yield* renderPng(yield* renderSvg(source, { theme, mode: still, width, ...(run === undefined ? {} : { at: at ?? run }) })));
-      if (wanted.includes("mp4")) {
-        const file = path.join(args.outDir, `${name}.mp4`);
-        yield* renderMp4(source, { theme, mode: still, width }, file);
-        yield* Console.log(file);
-      }
+      const frozen = at ?? (spec.kind === "tracks" ? spec.duration : undefined);
+      if (wanted.includes("png")) yield* write("png", yield* renderPng(yield* renderSvg(source, { theme, mode: still, width, ...(frozen === undefined ? {} : { at: frozen }) })));
+      if (wanted.includes("mp4")) yield* filmed((file) => renderMp4(source, { theme, mode: still, width }, file));
     }),
 ).pipe(Command.withDescription("Draw one chart into files"));
 
@@ -85,7 +102,9 @@ const gallery = Command.make(
       const path = yield* Path.Path;
       const examples = path.join(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), "../examples");
       const files = sources.length > 0 ? sources : (yield* fs.readDirectory(examples)).filter((file) => file.endsWith(".json")).sort().map((file) => path.join(examples, file));
-      const charts = yield* Effect.forEach(files, (file) => Effect.map(fs.readFileString(file), (source) => ({ name: stem(path, file), source })));
+      const read = yield* Effect.forEach(files, (file) => Effect.map(fs.readFileString(file), (source) => ({ name: stem(path, file), source })));
+      // A story is drawn on its own, so the examples' page leaves it out. One that is asked for by name is refused, and says so.
+      const charts = sources.length > 0 ? read : read.filter(({ source }) => !isStory(source));
       yield* fs.makeDirectory(outDir, { recursive: true });
       const file = path.join(outDir, "index.html");
       yield* fs.writeFileString(file, yield* renderGallery(charts, { theme, mode }, title));

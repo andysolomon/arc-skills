@@ -55,6 +55,44 @@
       "metadata": { "tags": ["timeline"], "difficulty": "medium", "intent": "number-over-clock" }
     },
     {
+      "id": "hills-of-shots",
+      "description": "A request for the pile of events as raised ground is a surface chart, with the angle it is seen from.",
+      "prompt": "Show where the Kestrels' shots piled up on the basketball court as hills, seen from 30 degrees round to the right. In feet from their own baseline and from the left sideline: (88, 25), (86, 22), (89, 28), (70, 8), (71, 42), (87, 24), (66, 25), (90, 26). Keep the source as kestrels.json in the current directory and put the pictures beside it.",
+      "expected_output": "kestrels.json is a surface chart on the basketball surface with the eight spots as given and an angle of 30, and kestrels.svg is drawn by the tool.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*\"chart\"\\s*:\\s*\"surface\")(?=[\\s\\S]*\"surface\"\\s*:\\s*\"basketball\")(?=[\\s\\S]*\"angle\"\\s*:\\s*30\\b)(?=[\\s\\S]*\"x\"\\s*:\\s*88\\b)(?=[\\s\\S]*\"y\"\\s*:\\s*42\\b)",
+          "target": { "file": "kestrels.json" }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-sport-chart=\"surface\"",
+          "target": { "file": "kestrels.svg" }
+        }
+      ],
+      "metadata": { "tags": ["surface"], "difficulty": "medium", "intent": "density-as-hills" }
+    },
+    {
+      "id": "recap-to-post",
+      "description": "Several charts of one game to post together are one story: scenes written as charts, with the score in the masthead.",
+      "prompt": "Make a recap to post of Herons 3, Larks 1. First the score by half: Herons 1 and 2, Larks 1 and 0. Then the Herons' shots, in metres from their own goal line and from the left touchline: (94, 30) goal, (88, 41) saved, (97, 36) goal, (80, 22) wide, (91, 47) goal, with '5 shots' set large beside them. Keep the source as recap.json in the current directory and put the pictures beside it.",
+      "expected_output": "recap.json is one story with a score of [3, 1], a periods scene and an events scene on the soccer surface that has a facts list, and recap.svg is the story drawn by the tool.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*\"chart\"\\s*:\\s*\"story\")(?=[\\s\\S]*\"score\"\\s*:\\s*\\[\\s*3\\s*,\\s*1\\s*\\])(?=[\\s\\S]*\"scenes\")(?=[\\s\\S]*\"chart\"\\s*:\\s*\"periods\")(?=[\\s\\S]*\"chart\"\\s*:\\s*\"events\")(?=[\\s\\S]*\"surface\"\\s*:\\s*\"soccer\")(?=[\\s\\S]*\"facts\")(?=[\\s\\S]*\\b97\\b)",
+          "target": { "file": "recap.json" }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-sport-chart=\"story\"",
+          "target": { "file": "recap.svg" }
+        }
+      ],
+      "metadata": { "tags": ["story"], "difficulty": "medium", "intent": "charts-as-one-story" }
+    },
+    {
       "id": "negative-plain-numbers-are-arc-chart",
       "description": "Adjacent negative: numbers with no ground and no game clock are arc-chart's job.",
       "prompt": "Ticket sales for our club's last four seasons were 1,820, 2,140, 2,060 and 2,610. Draw them.",

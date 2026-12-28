@@ -5,7 +5,7 @@ import { plane, SURFACE_NAMES, surfaceOf, type Pt, type Surface } from "./surfac
 
 export class ChartSourceError extends Schema.TaggedError<ChartSourceError>()("ChartSourceError", { message: Schema.String }) {}
 
-export const KINDS = ["events", "zones", "density", "tracks", "timeline", "periods", "compare"] as const;
+export const KINDS = ["events", "zones", "density", "surface", "tracks", "timeline", "periods", "compare"] as const;
 export type Kind = (typeof KINDS)[number];
 export const SHAPES = ["dot", "ring", "star", "cross", "diamond", "square"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -39,6 +39,7 @@ const Raw = Schema.Struct({
   cells: opt(Schema.Array(Schema.Struct({ col: N, row: N, value: N }))),
   max: opt(N),
   bandwidth: opt(N),
+  angle: opt(N),
   duration: opt(N),
   tracks: opt(Schema.Array(Schema.Struct({ side: opt(S), label: opt(S), ball: opt(Schema.Boolean), points: Schema.Array(Schema.Struct({ t: N, x: N, y: N })) }))),
   // over the clock
@@ -105,6 +106,8 @@ interface Common {
 export interface EventsSpec extends Common { readonly kind: "events"; readonly ground: Ground; readonly marks: ReadonlyArray<Mark>; readonly shapes: ReadonlyArray<readonly [result: string, shape: Shape]>; readonly most: number }
 export interface ZonesSpec extends Common { readonly kind: "zones"; readonly ground: Ground; readonly cols: number; readonly rows: number; readonly values: ReadonlyArray<ReadonlyArray<number>>; readonly max: number; readonly of?: Side; readonly style: NumberStyle }
 export interface DensitySpec extends Common { readonly kind: "density"; readonly ground: Ground; readonly points: ReadonlyArray<Pt>; readonly bandwidth: number; readonly of?: Side }
+/** The same count as a density chart, raised into hills and seen from `angle` degrees to one side. */
+export interface SurfaceSpec extends Common { readonly kind: "surface"; readonly ground: Ground; readonly points: ReadonlyArray<Pt>; readonly bandwidth: number; readonly of?: Side; readonly angle: number }
 export interface TracksSpec extends Common { readonly kind: "tracks"; readonly ground: Ground; readonly duration: number; readonly tracks: ReadonlyArray<Track> }
 export interface TimelineSpec extends Common {
   readonly kind: "timeline";
@@ -121,12 +124,17 @@ export interface TimelineSpec extends Common {
 }
 export interface PeriodsSpec extends Common { readonly kind: "periods"; readonly names: ReadonlyArray<string>; readonly rows: ReadonlyArray<{ readonly side: Side; readonly values: ReadonlyArray<number>; readonly total: number }> }
 export interface CompareSpec extends Common { readonly kind: "compare"; readonly stats: ReadonlyArray<{ readonly name: string; readonly values: readonly [number, number]; readonly style: NumberStyle }> }
-export type ChartSpec = EventsSpec | ZonesSpec | DensitySpec | TracksSpec | TimelineSpec | PeriodsSpec | CompareSpec;
-export type GroundSpec = EventsSpec | ZonesSpec | DensitySpec | TracksSpec;
+export type ChartSpec = EventsSpec | ZonesSpec | DensitySpec | SurfaceSpec | TracksSpec | TimelineSpec | PeriodsSpec | CompareSpec;
+export type GroundSpec = EventsSpec | ZonesSpec | DensitySpec | SurfaceSpec | TracksSpec;
 
 const MOST_EVENTS = 2000;
 const MOST_TRACKS = 60;
 const MOST_STEPS = 600;
+/** A surface is seen from in front or from one side, never from behind. */
+/** A chart kind with its article: "an events", "a zones". */
+export const article = (kind: string): string => `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
+export const WIDEST_ANGLE = 70;
+export const DEFAULT_ANGLE = -25;
 
 /** Stops with the one line the caller can act on. */
 class Stop extends Error {}
@@ -171,7 +179,7 @@ const shapesOf = (raw: Raw) => {
 };
 
 const groundOf = (raw: Raw) => {
-  const name = need(raw.surface, `a ${raw.chart} chart needs "surface": one of ${SURFACE_NAMES.join(", ")}`);
+  const name = need(raw.surface, `${article(raw.chart)} chart needs "surface": one of ${SURFACE_NAMES.join(", ")}`);
   const flip = raw.yUp ?? false;
   let surface: Surface;
   let onto: (x: number, y: number) => Pt;
@@ -210,7 +218,15 @@ const build = (raw: Raw, source: string): ChartSpec => {
   const warnings: Array<string> = [];
   const common = () => ({ ...(raw.title === undefined ? {} : { title: raw.title }), ...(raw.note === undefined ? {} : { note: raw.note }), sides, warnings, source });
   const only = raw.side === undefined ? undefined : find(raw.side);
-  const eventsOf = () => need(raw.events, `a ${raw.chart} chart needs "events": a list of {"x", "y"}`);
+  const eventsOf = () => need(raw.events, `${article(raw.chart)} chart needs "events": a list of {"x", "y"}`);
+  /** The events a chart of one side counts: that side's, and those that name no side, which the chart's "side" speaks for. */
+  const ofSide = () => {
+    const events = eventsOf();
+    if (only === undefined) return events;
+    const own = events.filter((e) => e.side === undefined || e.side === only.id);
+    if (own.length === 0 && events.length > 0) stop(`"side" is "${only.id}", and none of the ${events.length} events is that side's`);
+    return own;
+  };
   const dropped = (count: number, all: number, what: string) => { if (count > 0) warnings.push(`${count} of ${all} ${what} ${count === 1 ? "is" : "are"} outside the view and ${count === 1 ? "is" : "are"} not drawn`); };
 
   switch (raw.chart) {
@@ -240,7 +256,7 @@ const build = (raw: Raw, source: string): ChartSpec => {
           values[row - 1]![col - 1] = value;
         }
       } else {
-        const events = eventsOf().filter((e) => only === undefined || e.side === only.id);
+        const events = ofSide();
         let out = 0;
         for (const e of events) {
           const at = onto(e.x, e.y);
@@ -255,17 +271,22 @@ const build = (raw: Raw, source: string): ChartSpec => {
       if (raw.max !== undefined && raw.max < top) stop(`"max" is ${raw.max}, below the largest zone, ${top}`);
       return { kind: "zones", ...common(), ground, cols, rows, values, max: raw.max ?? (top || 1), ...(only === undefined ? {} : { of: only }), style: styleOf(raw) };
     }
-    case "density": {
+    case "density":
+    case "surface": {
       const { ground, onto, inside } = groundOf(raw);
-      const events = eventsOf().filter((e) => only === undefined || e.side === only.id);
+      const events = ofSide();
       const points = events.map((e) => onto(e.x, e.y)).filter(inside);
       dropped(events.length - points.length, events.length, "events");
-      if (points.length === 0) stop("a density chart needs at least one event inside the view");
+      if (points.length === 0) stop(`${article(raw.chart)} chart needs at least one event inside the view`);
       if (raw.bandwidth !== undefined && !(raw.bandwidth > 0)) stop('"bandwidth" is how far one event spreads, in the ground\'s units, above 0');
       const long = ground.x1 - ground.x0;
       const spread = (axis: 0 | 1) => { const mean = points.reduce((sum, p) => sum + p[axis], 0) / points.length; return Math.sqrt(points.reduce((sum, p) => sum + (p[axis] - mean) ** 2, 0) / points.length); };
       const scott = 0.9 * ((spread(0) + spread(1)) / 2) * points.length ** -0.2;
-      return { kind: "density", ...common(), ground, points, bandwidth: raw.bandwidth ?? Math.min(0.12 * long, Math.max(0.04 * long, scott)), ...(only === undefined ? {} : { of: only }) };
+      const counted = { ...common(), ground, points, bandwidth: raw.bandwidth ?? Math.min(0.12 * long, Math.max(0.04 * long, scott)), ...(only === undefined ? {} : { of: only }) };
+      if (raw.chart === "density") return { kind: "density", ...counted };
+      const angle = raw.angle ?? DEFAULT_ANGLE;
+      if (!(Math.abs(angle) <= WIDEST_ANGLE)) stop(`"angle" is how far round the ground is seen from, in degrees from -${WIDEST_ANGLE} to ${WIDEST_ANGLE}`);
+      return { kind: "surface", ...counted, angle };
     }
     case "tracks": {
       const { ground, onto } = groundOf(raw);
@@ -365,6 +386,7 @@ const shapeProblem = (error: unknown): string =>
 /** Reads a chart's JSON. Fails with one line that says what to change. */
 export const parseChart = Effect.fn("parseChart")(function* (source: string) {
   const json = yield* Effect.try({ try: (): unknown => JSON.parse(source), catch: (e) => new ChartSourceError({ message: `the source is not JSON: ${e instanceof Error ? e.message : String(e)}` }) });
+  if (typeof json === "object" && json !== null && "chart" in json && json.chart === "story") return yield* new ChartSourceError({ message: "this is a story, which is drawn on its own: give it to render, not to a page of charts or another story" });
   const raw = yield* Schema.decodeUnknownEffect(Raw)(json, { onExcessProperty: "error" }).pipe(Effect.mapError((e) => new ChartSourceError({ message: shapeProblem(e) })));
   return yield* Effect.try({ try: () => build(raw, source), catch: (e) => (e instanceof Stop ? new ChartSourceError({ message: e.message }) : e) }).pipe(
     Effect.catch((e) => (e instanceof ChartSourceError ? Effect.fail(e) : Effect.die(e))),

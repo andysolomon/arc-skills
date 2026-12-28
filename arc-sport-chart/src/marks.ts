@@ -59,7 +59,7 @@ export const boxOf = (f: Frame, a: Pt, b: Pt) => {
 };
 
 /** The edge of the drawn part of a ground. A corner is round where it is a corner of the ground itself, as on a rink, and square where the view cuts the ground. */
-const outline = ({ surface, x0, x1, y0, y1 }: Ground, f: Frame): string => {
+export const outline = ({ surface, x0, x1, y0, y1 }: Ground, f: Frame): string => {
   const corners: ReadonlyArray<Pt> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const toward = (from: Pt, to: Pt, by: number): Pt => { const long = Math.hypot(to[0] - from[0], to[1] - from[1]); return [from[0] + ((to[0] - from[0]) / long) * by, from[1] + ((to[1] - from[1]) / long) * by]; };
   const at = (p: Pt) => { const [x, y] = f.place(p); return `${n(x, 2)} ${n(y, 2)}`; };
