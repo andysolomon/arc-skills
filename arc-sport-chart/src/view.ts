@@ -1,5 +1,6 @@
 /** A whole chart: its title, its drawing and its note as one picture, and that picture with its numbers as a figure for a page. */
 import { compareBody, periodsBody, timelineBody } from "./clock.ts";
+import { drivesBody } from "./drives.ts";
 import { densityBody, eventsBody, tracksBody, zonesBody, type Body } from "./ground.ts";
 import { words, type Area, type H, type Mark, type Table } from "./marks.ts";
 import { wrap } from "./numbers.ts";
@@ -20,6 +21,7 @@ export const summary = (spec: ChartSpec): string => {
       case "density": return `where ${count(spec.points.length, "event")} lie thickest${on(spec)}`;
       case "surface": return `where ${count(spec.points.length, "event")} lie thickest${on(spec)}, raised into hills`;
       case "tracks": return `${count(spec.tracks.length, "track")} over ${count(Math.round(spec.duration * 10) / 10, "second")}${on(spec)}`;
+      case "drives": return `${count(spec.drives.length, "drive")}${on(spec)}, in order from the ${spec.ground.up ? "left" : "top"}`;
       case "timeline": return `${spec.series.map((s) => s.name).join(", ")} over ${count(spec.periods.length, "period")}`;
       case "periods": return `the score of ${spec.rows.map((row) => row.side.name).join(" and ")} by period`;
       case "compare": return `${spec.sides[0]!.name} against ${spec.sides[1]!.name} on ${count(spec.stats.length, "number")}`;
@@ -38,6 +40,7 @@ const body = (h: H, spec: ChartSpec, area: Area, id: string, time: number | unde
     case "density": return densityBody(h, spec, area, id);
     case "surface": return surfaceBody(h, spec, area, id, time !== undefined ? [poseAt(spec, time)] : turns ? turnPoses(spec) : [stillPose(spec)]);
     case "tracks": return tracksBody(h, spec, area, id, time);
+    case "drives": return drivesBody(h, spec, area, id);
     case "timeline": return timelineBody(h, spec, area, id);
     case "periods": return periodsBody(h, spec, area);
     case "compare": return compareBody(h, spec, area);

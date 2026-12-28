@@ -5,7 +5,7 @@ import { plane, SURFACE_NAMES, surfaceOf, type Pt, type Surface } from "./surfac
 
 export class ChartSourceError extends Schema.TaggedError<ChartSourceError>()("ChartSourceError", { message: Schema.String }) {}
 
-export const KINDS = ["events", "zones", "density", "surface", "tracks", "timeline", "periods", "compare"] as const;
+export const KINDS = ["events", "zones", "density", "surface", "tracks", "drives", "timeline", "periods", "compare"] as const;
 export type Kind = (typeof KINDS)[number];
 export const SHAPES = ["dot", "ring", "star", "cross", "diamond", "square"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -42,6 +42,7 @@ const Raw = Schema.Struct({
   angle: opt(N),
   duration: opt(N),
   tracks: opt(Schema.Array(Schema.Struct({ side: opt(S), label: opt(S), ball: opt(Schema.Boolean), points: Schema.Array(Schema.Struct({ t: N, x: N, y: N })) }))),
+  drives: opt(Schema.Array(Schema.Struct({ from: N, to: N, side: opt(S), result: opt(S), label: opt(S) }))),
   // over the clock
   periods: opt(Schema.Array(Schema.Union([S, Schema.Struct({ name: S, length: opt(N) })]))),
   series: opt(Schema.Array(Schema.Struct({ side: opt(S), name: opt(S), points: Schema.Array(Schema.Struct({ t: N, value: N })) }))),
@@ -92,6 +93,15 @@ export interface Track {
   readonly ball: boolean;
   readonly points: ReadonlyArray<{ readonly t: number; readonly at: Pt }>;
 }
+/** One spell with the ball: where along the length it began and where it ended. */
+export interface Drive {
+  readonly from: number;
+  readonly to: number;
+  readonly side?: Side;
+  readonly result?: string;
+  readonly shape: Shape;
+  readonly label?: string;
+}
 export interface Period { readonly name: string; readonly from: number; readonly length: number }
 export interface Moment { readonly t: number; readonly side?: Side; readonly result?: string; readonly shape: Shape; readonly label?: string }
 
@@ -109,6 +119,7 @@ export interface DensitySpec extends Common { readonly kind: "density"; readonly
 /** The same count as a density chart, raised into hills and seen from `angle` degrees to one side. */
 export interface SurfaceSpec extends Common { readonly kind: "surface"; readonly ground: Ground; readonly points: ReadonlyArray<Pt>; readonly bandwidth: number; readonly of?: Side; readonly angle: number }
 export interface TracksSpec extends Common { readonly kind: "tracks"; readonly ground: Ground; readonly duration: number; readonly tracks: ReadonlyArray<Track> }
+export interface DrivesSpec extends Common { readonly kind: "drives"; readonly ground: Ground; readonly drives: ReadonlyArray<Drive>; readonly shapes: ReadonlyArray<readonly [result: string, shape: Shape]> }
 export interface TimelineSpec extends Common {
   readonly kind: "timeline";
   readonly periods: ReadonlyArray<Period>;
@@ -124,12 +135,14 @@ export interface TimelineSpec extends Common {
 }
 export interface PeriodsSpec extends Common { readonly kind: "periods"; readonly names: ReadonlyArray<string>; readonly rows: ReadonlyArray<{ readonly side: Side; readonly values: ReadonlyArray<number>; readonly total: number }> }
 export interface CompareSpec extends Common { readonly kind: "compare"; readonly stats: ReadonlyArray<{ readonly name: string; readonly values: readonly [number, number]; readonly style: NumberStyle }> }
-export type ChartSpec = EventsSpec | ZonesSpec | DensitySpec | SurfaceSpec | TracksSpec | TimelineSpec | PeriodsSpec | CompareSpec;
-export type GroundSpec = EventsSpec | ZonesSpec | DensitySpec | SurfaceSpec | TracksSpec;
+export type ChartSpec = EventsSpec | ZonesSpec | DensitySpec | SurfaceSpec | TracksSpec | DrivesSpec | TimelineSpec | PeriodsSpec | CompareSpec;
+export type GroundSpec = EventsSpec | ZonesSpec | DensitySpec | SurfaceSpec | TracksSpec | DrivesSpec;
 
 const MOST_EVENTS = 2000;
 const MOST_TRACKS = 60;
 const MOST_STEPS = 600;
+/** Each drive has a lane of its own across the ground, and more lanes than this are too thin to tell apart. */
+export const MOST_DRIVES = 40;
 /** A surface is seen from in front or from one side, never from behind. */
 /** A chart kind with its article: "an events", "a zones". */
 export const article = (kind: string): string => `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
@@ -305,6 +318,21 @@ const build = (raw: Raw, source: string): ChartSpec => {
       const duration = raw.duration ?? last;
       if (!(duration > 0)) stop("the tracks never move: give points at more than one time");
       return { kind: "tracks", ...common(), ground, duration, tracks };
+    }
+    case "drives": {
+      const { ground, onto, inside } = groundOf(raw);
+      const given = need(raw.drives, 'a drives chart needs "drives": a list of {"from", "to"} along the length');
+      const { listed, find: shapeOf } = shapesOf(raw);
+      const along = (x: number) => onto(x, 0)[0];
+      const drives = given.flatMap((d): ReadonlyArray<Drive> => {
+        const [from, to] = [along(d.from), along(d.to)];
+        // A drive is drawn whole or not at all, so its start and its end are both in the view.
+        if (!inside([from, ground.y0]) || !inside([to, ground.y0])) return [];
+        return [{ from, to, shape: shapeOf(d.result), ...(d.side === undefined ? {} : { side: find(d.side) }), ...(d.result === undefined ? {} : { result: d.result }), ...(d.label === undefined ? {} : { label: d.label }) }];
+      });
+      dropped(given.length - drives.length, given.length, "drives");
+      if (drives.length > MOST_DRIVES) stop(`${drives.length} drives are too many to tell apart; draw ${MOST_DRIVES} at most: one period's, or one side's`);
+      return { kind: "drives", ...common(), ground, drives, shapes: listed() };
     }
     case "timeline": {
       const given = need(raw.periods, 'a timeline chart needs "periods": a list of {"name", "length"} in seconds');

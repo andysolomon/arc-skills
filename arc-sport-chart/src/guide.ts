@@ -1,5 +1,5 @@
 /** What a chart's JSON takes, as `kinds` prints it. It is here and not in the skill's text, so it is checked with the code beside it. */
-import { KINDS, SHAPES, TONES, WIDEST_ANGLE } from "./spec.ts";
+import { KINDS, MOST_DRIVES, SHAPES, TONES, WIDEST_ANGLE } from "./spec.ts";
 import { HEIGHT, MOST_FACTS, MOST_SCENES, WIDTH } from "./story.ts";
 import { STORY_SCALE } from "./video.ts";
 import { SURFACE_NAMES, SURFACE_NOTES, surfaceOf } from "./surfaces.ts";
@@ -23,6 +23,12 @@ const KIND_NOTES: Readonly<Record<(typeof KINDS)[number], ReadonlyArray<string>>
     'how players and the ball moved: "tracks": [{"side", "label", "ball": true, "points": [{"t", "x", "y"}]}], with t in seconds',
     'the html and svg play the run; --at draws one second of it, and the mp4 format films it; "duration" holds the end',
   ],
+  drives: [
+    'how far each possession went: "drives": [{"from", "to", "side", "result", "label"}], with from and to along the length',
+    `each drive has a lane of its own, in the list's order from the top, ${MOST_DRIVES} at most; "result" picks the shape at its end, as for events`,
+    '"to" may be below "from": a drive that lost ground, or a side that drives the other way',
+    '"label" is written beside its drive where the lanes are far enough apart, and is in the table under the chart either way',
+  ],
   timeline: [
     'a number over the game\'s clock: "periods": [{"name", "length"}] in seconds, "series": [{"side", "name", "points": [{"t", "value"}]}]',
     't counts seconds from the start of the game; "step": true holds each value until the next (a score, a running total)',
@@ -42,7 +48,7 @@ export const guide = (): string =>
     "Kinds",
     ...KINDS.flatMap((kind) => KIND_NOTES[kind].map((line, i) => `  ${(i === 0 ? kind : "").padEnd(10)}${line}`)),
     "",
-    'Grounds, for events, zones, density, surface and tracks: "surface" names one. x runs along the length, toward the end a side attacks,',
+    'Grounds, for events, zones, density, surface, tracks and drives: "surface" names one. x runs along the length, toward the end a side attacks,',
     "and y runs across from the top edge as the ground is drawn.",
     ...SURFACE_NAMES.map((name) => `  ${name.padEnd(12)}${SURFACE_NOTES[name]}`),
     '  "view"      "full", or "half" for the half a side attacks; or "span": [from, to] along the length, to draw that part',
@@ -54,7 +60,7 @@ export const guide = (): string =>
     `  "scenes"    [a chart, written as its own source is], ${MOST_SCENES} at most. Beside a chart's own keys a scene takes "facts": [{"value", "label"}],`,
     `              ${MOST_FACTS} at most, set large beside the chart, and "seconds" to show it for. A scene that names no sides takes the story's.`,
     '  over them   "brand", "context" (the game, the round), "sides", "score": [first side, second side], "status" ("Final"), "credit"',
-    "  each scene  events arrive in the source's order, a timeline is drawn as its clock runs, tracks play, and a surface turns.",
+    "  each scene  events arrive and drives run in the source's order, a timeline is drawn as its clock runs, tracks play, and a surface turns.",
     '              A "periods" chart of two sides is the whole frame: both scores large, and the score by period under them.',
     `  drawn as    a ${WIDTH * STORY_SCALE} by ${HEIGHT * STORY_SCALE} png of the first scene, or with --at of any second; an html of every scene; an mp4 of them all, with a wipe at each cut`,
     "",

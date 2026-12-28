@@ -1,7 +1,8 @@
 /** A story: charts set one after another in a 16:9 frame, with a masthead over them, for a picture to post or a film. */
 import { Effect, Schema } from "effect";
 import { compareBody, periodAt, periodsBody, timelineBody, valueAt } from "./clock.ts";
-import { densityBody, eventsBody, tracksBody, zonesBody, type Body, type Paints } from "./ground.ts";
+import { drivesBody, RUN } from "./drives.ts";
+import { densityBody, POP, eventsBody, tracksBody, zonesBody, type Body, type Paints } from "./ground.ts";
 import { n, paint, words, type Area, type H, type Mark, type Marks, type Table } from "./marks.ts";
 import { label, short, widthOf, wrap } from "./numbers.ts";
 import { ChartSourceError, parseChart, TONES, type ChartSpec, type PeriodsSpec, type Side } from "./spec.ts";
@@ -51,6 +52,9 @@ export const WIPE = 0.31;
 /** The seconds a play waits before it starts, so its first picture can be read. */
 export const LEAD = 0.24;
 
+/** The seconds of a drives scene that its drives do not arrive in: the breath before the first, the last one's run and its result's arrival, and the scene's end. */
+const SPENT = Math.round((0.34 + RUN + POP + SETTLE + 0.38) * 100) / 100;
+
 /** How long a scene is shown when its source does not say: long enough for its chart to finish, and to be read. */
 export const secondsFor = (spec: ChartSpec): number => {
   switch (spec.kind) {
@@ -58,6 +62,7 @@ export const secondsFor = (spec: ChartSpec): number => {
     case "surface": return TURN + 0.2;
     case "timeline": return 6;
     case "events": return 6.7;
+    case "drives": return 7.2;
     case "periods": return 4.1;
     default: return 4;
   }
@@ -142,6 +147,12 @@ const play = (h: H, { spec, seconds }: Scene, area: Area, id: string, time: numb
       const [start, gap] = [0.34, (seconds - 1.55) / Math.max(1, spec.marks.length - 1)];
       const shown = spec.marks.length === 0 ? 0 : clamp(Math.floor((time - start) / gap) + 1, 0, spec.marks.length);
       return { body: eventsBody(h, spec, area, id, (i) => time - start - i * gap), tag: `${shown} of ${spec.marks.length}`, state: `${shown}` };
+    }
+    case "drives": {
+      // The drives run in the source's order, and the last has run and its result has settled before the scene's picture is kept.
+      const [start, gap] = [0.34, (seconds - SPENT) / Math.max(1, spec.drives.length - 1)];
+      const shown = spec.drives.length === 0 ? 0 : clamp(Math.floor((time - start) / gap) + 1, 0, spec.drives.length);
+      return { body: drivesBody(h, spec, area, id, (i) => time - start - i * gap), tag: `${shown} of ${spec.drives.length}`, state: `${shown}` };
     }
     case "timeline": {
       const upTo = spec.total * ease(progress(time, 0.35, seconds - 0.94));

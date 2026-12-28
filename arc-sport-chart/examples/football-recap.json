@@ -40,6 +40,35 @@
       ]
     },
     {
+      "chart": "drives",
+      "title": "Every drive, in order",
+      "note": "Made-up game. Each side drives to the right.",
+      "surface": "football",
+      "shapes": {"Touchdown": "star", "Field goal": "dot", "Missed field goal": "ring", "Punt": "square", "Turnover": "cross", "Clock ran out": "diamond"},
+      "drives": [
+        {"side": "BAY", "from": 35, "to": 68, "result": "Punt"},
+        {"side": "LAK", "from": 28, "to": 41, "result": "Punt"},
+        {"side": "BAY", "from": 44, "to": 110, "result": "Touchdown"},
+        {"side": "LAK", "from": 35, "to": 76, "result": "Field goal"},
+        {"side": "BAY", "from": 35, "to": 57, "result": "Punt"},
+        {"side": "LAK", "from": 22, "to": 19, "result": "Punt"},
+        {"side": "BAY", "from": 58, "to": 91, "result": "Field goal"},
+        {"side": "LAK", "from": 35, "to": 63, "result": "Turnover"},
+        {"side": "BAY", "from": 51, "to": 72, "result": "Clock ran out"},
+        {"side": "LAK", "from": 35, "to": 110, "result": "Touchdown"},
+        {"side": "BAY", "from": 35, "to": 49, "result": "Punt"},
+        {"side": "LAK", "from": 30, "to": 54, "result": "Punt"},
+        {"side": "BAY", "from": 26, "to": 82, "result": "Missed field goal"},
+        {"side": "LAK", "from": 38, "to": 45, "result": "Punt"},
+        {"side": "BAY", "from": 40, "to": 110, "result": "Touchdown"},
+        {"side": "LAK", "from": 35, "to": 71, "result": "Turnover"},
+        {"side": "BAY", "from": 49, "to": 62, "result": "Punt"},
+        {"side": "LAK", "from": 18, "to": 57, "result": "Turnover"},
+        {"side": "BAY", "from": 57, "to": 54, "result": "Clock ran out"}
+      ],
+      "facts": [{"value": "19", "label": "Drives"}, {"value": "3", "label": "Ended in a touchdown"}, {"value": "75 yd", "label": "Longest, by Lakeshore"}]
+    },
+    {
       "chart": "events",
       "title": "Bay City's throws by depth and lane",
       "note": "Made-up game. The play-by-play gives a lane, so the spot inside a lane is only spacing.",
