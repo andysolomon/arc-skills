@@ -21,7 +21,8 @@ export const PLOT_HEIGHT = 200;
 /** More labelled moments than this would write over each other, so the labels then stay in the table. */
 export const MOST_MOMENT_TAGS = 8;
 
-export const timelineBody = (h: H, spec: TimelineSpec, area: Area, id: string): Body => {
+/** With `upTo`, the lines are drawn as far as that second of the game, with a mark where the first one has got to. */
+export const timelineBody = (h: H, spec: TimelineSpec, area: Area, id: string, upTo?: number): Body => {
   const { min, max, total, style, step } = spec;
   const whole = min === 0 && max === 1 && style.percent;
   const ticks = whole ? [0, 0.25, 0.5, 0.75, 1] : niceTicks(min, max);
@@ -66,6 +67,7 @@ export const timelineBody = (h: H, spec: TimelineSpec, area: Area, id: string): 
 
   const tagged = spec.moments.filter((m) => m.label !== undefined).length <= MOST_MOMENT_TAGS;
   const moments = spec.moments.flatMap((m): Marks => {
+    if (upTo !== undefined && m.t > upTo) return [];
     // A moment sits on its own side's line when that side has one.
     const value = valueAt(spec.series.find((series) => m.side !== undefined && series.side === m.side) ?? first, m.t, step);
     const [x, y] = [X(m.t), Y(value)];
@@ -83,7 +85,18 @@ export const timelineBody = (h: H, spec: TimelineSpec, area: Area, id: string): 
   const rows = spec.moments.map((m) => [clock(m.t), periodAt(spec, m.t).name, m.side?.name ?? "", m.result ?? "", m.label ?? "", ...numbers(m.t)]);
   const keep = ["Time", "Period", "Side", "Result", "Label"].map((_, i) => i < 2 || rows.some((row) => row[i] !== ""));
   return {
-    marks: [...frame, ...lines, ...moments, ...k.marks],
+    marks: [
+      ...frame,
+      ...(upTo === undefined
+        ? lines
+        : [
+            h.clipPath.attrs({ id: `${id}-so-far` }).children(h.rect.attrs({ x: n(plot.left - 3), y: n(plot.top - 4), width: n(X(upTo) - plot.left + 3), height: n(plot.bottom - plot.top + 8) })),
+            h.g.attrs({ "clip-path": `url(#${id}-so-far)` }).children(...lines),
+            h.line.attrs({ class: "sc-base sc-now", x1: n(X(upTo)), y1: n(plot.top), x2: n(X(upTo)), y2: n(plot.bottom), "data-now": `${upTo} ${valueAt(first, upTo, step)}` }),
+            h.circle.attrs({ ...paint("f", tug ? (valueAt(first, upTo, step) >= (spec.baseline ?? 0) ? over : below) : (first.side ?? { id: "", name: first.name, tone: TONES[0] }), "sc-now"), cx: n(X(upTo)), cy: n(Y(valueAt(first, upTo, step))), r: "5.5" }),
+          ]),
+      ...moments, ...k.marks,
+    ],
     bottom: Math.max(k.bottom, plot.bottom + 24),
     table:
       spec.moments.length > 0

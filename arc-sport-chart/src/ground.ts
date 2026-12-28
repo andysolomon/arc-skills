@@ -5,17 +5,28 @@ import { label, round, short, widthOf } from "./numbers.ts";
 import type { DensitySpec, EventsSpec, Ground, Side, Track, TracksSpec, ZonesSpec } from "./spec.ts";
 import type { Pt } from "./surfaces.ts";
 
+/** The colours a rule can be made of, which differ by theme and by light or dark. */
+export interface Paints {
+  readonly of: (side: Side | undefined) => string;
+  /** The ground's own colour, with nothing showing through it. */
+  readonly turf: string;
+  readonly light: string;
+  readonly shade: string;
+  readonly mix: (from: string, to: string, share: number) => string;
+}
 export interface Body extends Drawn {
   readonly table: Table;
   /** Rules that make the picture move. A still has none. */
   readonly css?: string;
+  /** Rules whose colours are mixed from the theme's, such as a surface's steps from its ground to its side. */
+  readonly paint?: (paints: Paints) => string;
 }
 
-const spot = ([x, y]: Pt): string => `${short(round(x, 2))}, ${short(round(y, 2))}`;
+export const spot = ([x, y]: Pt): string => `${short(round(x, 2))}, ${short(round(y, 2))}`;
 const under = (f: Frame) => f.top + f.height + 16;
 const span = ({ left, right }: Area) => right - left;
 /** The columns of a table that some row fills. */
-const filled = (head: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): Table => {
+export const filled = (head: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): Table => {
   const keep = head.map((_, i) => rows.length === 0 || rows.some((row) => row[i] !== ""));
   return { head: head.filter((_, i) => keep[i]), rows: rows.map((row) => row.filter((_, i) => keep[i])) };
 };
@@ -36,12 +47,18 @@ const arrow = (h: H, [ax, ay]: Pt, [bx, by]: Pt): Marks => {
   ];
 };
 
-export const eventsBody = (h: H, spec: EventsSpec, area: Area, id: string): Body => {
+/** How large a mark is drawn `since` seconds after it arrived: it grows past its size and settles, in under half a second. */
+export const POP = 0.43;
+export const popOf = (since: number): number => { const k = Math.min(1, Math.max(0, since / POP)); return 1 - (1 - k) ** 4 + 0.15 * Math.sin(k * Math.PI); };
+
+/** With `since`, only the marks that have arrived are drawn: it says how many seconds ago each one did, and a number below 0 is not yet. */
+export const eventsBody = (h: H, spec: EventsSpec, area: Area, id: string, since?: (index: number) => number): Body => {
   const f = fit(spec.ground, area.left, area.top, span(area));
   const g = drawGround(h, spec.ground, f, id);
+  const here = (i: number) => since === undefined || since(i) > 0;
   const tagged = spec.marks.filter((m) => m.label !== undefined).length <= MOST_TAGS;
-  const tags = spec.marks.flatMap((m): Marks => {
-    if (!tagged || m.label === undefined) return [];
+  const tags = spec.marks.flatMap((m, i): Marks => {
+    if (!tagged || m.label === undefined || !here(i)) return [];
     const [[x, y], r] = [f.place(m.at), radiusOf(m.value, spec.most)];
     const left = x + r + 5 + widthOf(m.label, 12) > f.left + f.width;
     return [words(h, "sc-tag", left ? x - r - 5 : x + r + 5, y + 4, m.label, left ? "end" : "start")];
@@ -51,8 +68,8 @@ export const eventsBody = (h: H, spec: EventsSpec, area: Area, id: string): Body
   return {
     marks: [
       ...g.under, ...g.lines,
-      h.g.attrs({ "clip-path": g.clip }).children(...spec.marks.flatMap((m) => (m.to === undefined ? [] : arrow(h, f.place(m.at), f.place(m.to))))),
-      ...spec.marks.map((m) => at(h, "sc-ev", f.place(m.at), glyph(h, m.shape, radiusOf(m.value, spec.most), m.side))),
+      h.g.attrs({ "clip-path": g.clip }).children(...spec.marks.flatMap((m, i) => (m.to === undefined || !here(i) ? [] : arrow(h, f.place(m.at), f.place(m.to))))),
+      ...spec.marks.flatMap((m, i) => (here(i) ? [at(h, "sc-ev", f.place(m.at), glyph(h, m.shape, radiusOf(m.value, spec.most) * (since === undefined ? 1 : popOf(since(i))), m.side))] : [])),
       ...tags, ...k.marks,
     ],
     bottom: k.bottom,
@@ -67,7 +84,7 @@ export const eventsBody = (h: H, spec: EventsSpec, area: Area, id: string): Body
 export const heat = (share: number): number => (share <= 0 ? 0 : round(0.12 + 0.73 * Math.min(1, share), 3));
 
 /** A ramp from none to the most, with the numbers at its ends. */
-const ramp = (h: H, of: Side | undefined, low: string, high: string, { left, top }: Area): Drawn => {
+export const ramp = (h: H, of: Side | undefined, low: string, high: string, { left, top }: Area): Drawn => {
   const from = left + widthOf(low, 12) + 8;
   return {
     marks: [
@@ -114,9 +131,9 @@ export interface Grid {
   readonly spot: (i: number, j: number) => Pt;
 }
 /** How thickly the events lie over the view: each spreads as a bell `bandwidth` wide, and the thickest corner is 1. */
-export const densityGrid = (ground: Ground, points: ReadonlyArray<Pt>, bandwidth: number): Grid => {
+export const densityGrid = (ground: Ground, points: ReadonlyArray<Pt>, bandwidth: number, cells = 64): Grid => {
   const [long, wide] = [ground.x1 - ground.x0, ground.y1 - ground.y0];
-  const [nx, ny] = long >= wide ? [64, Math.max(8, Math.round((64 * wide) / long))] : [Math.max(8, Math.round((64 * long) / wide)), 64];
+  const [nx, ny] = long >= wide ? [cells, Math.max(8, Math.round((cells * wide) / long))] : [Math.max(8, Math.round((cells * long) / wide)), cells];
   const spotOf = (i: number, j: number): Pt => [ground.x0 + (i * long) / nx, ground.y0 + (j * wide) / ny];
   const values = new Float64Array((nx + 1) * (ny + 1));
   let most = 0;

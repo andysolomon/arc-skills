@@ -7,6 +7,7 @@ import { tint, valueAt } from "../src/clock.ts";
 import { heat, HOLD, LEVELS, radiusOf } from "../src/ground.ts";
 import { ChartSourceError, KINDS, parseChart, renderFigure, renderGallery, renderPage, renderSvg, SHAPES, SURFACE_NAMES, surfaceOf } from "../src/index.ts";
 import { label, niceTicks, short } from "../src/numbers.ts";
+import { isStory } from "../src/story.ts";
 import { frameTimes } from "../src/video.ts";
 import { all, groundIn, header, holds, inView, it, layout, named, near, numberIn, onGround, plain, share, SIZES, spotIn, spotOf, tableOf } from "./helpers.ts";
 
@@ -337,7 +338,10 @@ it("the examples draw: every kind and every ground, as a page, a picture, a film
     const skill = path.dirname(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))));
     const out = yield* fs.makeTempDirectoryScoped({ prefix: "arc-sport-chart-" });
     const cli = (...args: ReadonlyArray<string>) => spawner.string(ChildProcess.make(process.execPath, [path.join(skill, "src/cli.ts"), ...args]), { includeStderr: true });
-    const files = (yield* fs.readDirectory(path.join(skill, "examples"))).filter((file) => file.endsWith(".json")).sort();
+    // The story among the examples is not a chart of one kind: tests/story.test.ts draws it.
+    const every = (yield* fs.readDirectory(path.join(skill, "examples"))).filter((file) => file.endsWith(".json")).sort();
+    const files = yield* Effect.filter(every, (file) => Effect.map(fs.readFileString(path.join(skill, "examples", file)), (source) => !isStory(source)));
+    equals(every.length - files.length, 1);
     const [kinds, grounds] = [new Set<string>(), new Set<string>()];
     yield* Effect.forEach(files, Effect.fnUntraced(function* (file) {
       const name = path.basename(file, ".json");
@@ -365,7 +369,7 @@ it("the examples draw: every kind and every ground, as a page, a picture, a film
 
     const guide = yield* cli("kinds");
     for (const word of [...KINDS, ...SURFACE_NAMES]) includes(guide, word);
-    match(yield* cli("render", path.join(skill, "examples/line-score.json"), "-o", out, "--at", "1"), /arc-sport-chart: --at picks a second of a tracks chart/);
+    match(yield* cli("render", path.join(skill, "examples/line-score.json"), "-o", out, "--at", "1"), /arc-sport-chart: --at picks a second of tracks, a surface or a story; a periods chart holds still/);
     yield* fs.writeFileString(path.join(out, "bad.json"), '{"chart":"events","surface":"soccer","events":[{"x":1}]}');
     match(yield* cli("render", path.join(out, "bad.json"), "-o", out), /^arc-sport-chart: .*\by\b/);
     equals(yield* spawner.exitCode(ChildProcess.make(process.execPath, [path.join(skill, "src/cli.ts"), "render", path.join(out, "bad.json"), "-o", out])), 2);
