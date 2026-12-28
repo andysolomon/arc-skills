@@ -1,0 +1,25 @@
+{
+  "name": "arc-sport-chart",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Draws a game's events on its field, court or rink and over its clock, as HTML, SVG, PNG or MP4. Built with Effect TS and Effect UI.",
+  "exports": "./src/index.ts",
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "effect": "^4.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "fast-check": "^4.11.1",
+    "typescript": "^5.9.3"
+  }
+}

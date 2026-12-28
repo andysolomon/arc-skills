@@ -1,0 +1,14 @@
+{
+  "chart": "compare",
+  "title": "Icehawks against Polar Kings",
+  "note": "Made-up game.",
+  "sides": [{"id": "ICE", "name": "Icehawks"},{"id": "POL", "name": "Polar Kings"}],
+  "stats": [
+    {"name": "Shots", "values": [45, 31]},
+    {"name": "Faceoffs won", "values": [0.56, 0.44], "percent": true},
+    {"name": "Hits", "values": [22, 34]},
+    {"name": "Blocked shots", "values": [14, 19]},
+    {"name": "Giveaways", "values": [7, 12]},
+    {"name": "Power-play time", "values": [6.5, 4], "unit": "min"}
+  ]
+}
