@@ -93,6 +93,25 @@
       "metadata": { "tags": ["story"], "difficulty": "medium", "intent": "charts-as-one-story" }
     },
     {
+      "id": "possessions-as-drives",
+      "description": "How far each possession went is a drives chart, and on the football ground a yard line counts from the goal line at x 10.",
+      "prompt": "Chart how far each of the Otters' four possessions went in the second quarter, on the football field. In yards from their own goal line: from the 25 to the 61, then a punt; from the 20 to the 100, a touchdown; from the 34 back to the 30, a fumble lost; from the 45 to the 78, then a field goal. Keep the source as otters.json in the current directory and put the pictures beside it.",
+      "expected_output": "otters.json is a drives chart on the football surface with the four drives in order, each 10 further along than its yard line because the ground includes the end zone, and otters.svg is drawn by the tool.",
+      "assertions": [
+        {
+          "type": "regex-match",
+          "pattern": "(?=[\\s\\S]*\"chart\"\\s*:\\s*\"drives\")(?=[\\s\\S]*\"surface\"\\s*:\\s*\"football\")(?=[\\s\\S]*\"from\"\\s*:\\s*35\\b)(?=[\\s\\S]*\"to\"\\s*:\\s*71\\b)(?=[\\s\\S]*\"to\"\\s*:\\s*110\\b)(?=[\\s\\S]*\"from\"\\s*:\\s*44\\b)(?=[\\s\\S]*\"to\"\\s*:\\s*40\\b)(?=[\\s\\S]*\"to\"\\s*:\\s*88\\b)",
+          "target": { "file": "otters.json" }
+        },
+        {
+          "type": "regex-match",
+          "pattern": "data-sport-chart=\"drives\"",
+          "target": { "file": "otters.svg" }
+        }
+      ],
+      "metadata": { "tags": ["drives"], "difficulty": "medium", "intent": "possessions-along-the-ground" }
+    },
+    {
       "id": "negative-plain-numbers-are-arc-chart",
       "description": "Adjacent negative: numbers with no ground and no game clock are arc-chart's job.",
       "prompt": "Ticket sales for our club's last four seasons were 1,820, 2,140, 2,060 and 2,610. Draw them.",
