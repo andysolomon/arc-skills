@@ -163,6 +163,8 @@ const cases: ReadonlyArray<{
   { name: "launch-roadmap-cobalt-auto", source: example("launch-roadmap"), options: { theme: "cobalt", mode: "auto", dots: true } },
   { name: "product-search-arc-auto", source: example("product-search"), options: { theme: "arc", mode: "auto" } },
   { name: "stacked-prs-arc-auto", source: example("stacked-prs"), options: { theme: "arc", mode: "auto", dots: true } },
+  // With no kinds, a block for each file is on the plates and not a picture
+  { name: "stacked-prs-files-chalk-light", source: example("stacked-prs").replace(/ kind=\S+/g, ""), options: { theme: "chalk", mode: "light" } },
   { name: "gantt-compact-chalk-light", source: GANTT_COMPACT, options: { theme: "chalk", mode: "light" } },
 ];
 

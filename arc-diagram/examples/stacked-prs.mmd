@@ -1,15 +1,16 @@
 flowchart BT
   %% A feature split into a stack of pull requests, the first to merge at the bottom.
+  %% `kind` puts the picture of that layer on its plate. Without it, the plate shows a block for each file.
   %% @arc view: exploded
   %% @arc title: Session expiry, in five pull requests
   %% @arc focal-node: rules
-  %% @arc legend "Focal"="Review first", "Part"="File", "Thicker is larger"="Thicker: more lines", "External"="Already merged"
+  %% @arc legend "Focal"="Review first", "Thicker is larger"="Thicker: more lines", "External"="Already merged"
   %% @arc node trunk role=external
-  %% @arc node schema tag="1 of 5" size="90 lines"
-  %% @arc node data tag="2 of 5" size="160 lines"
-  %% @arc node rules tag="3 of 5" size="310 lines"
-  %% @arc node api tag="4 of 5" size="220 lines"
-  %% @arc node ui tag="5 of 5" size="280 lines"
+  %% @arc node schema kind=schema tag="1 of 5" size="90 lines"
+  %% @arc node data kind=data tag="2 of 5" size="160 lines"
+  %% @arc node rules kind=logic tag="3 of 5" size="310 lines"
+  %% @arc node api kind=entry tag="4 of 5" size="220 lines"
+  %% @arc node ui kind=ui tag="5 of 5" size="280 lines"
   trunk[main]
   subgraph schema [Schema and flag]
     migration[expires_at.sql]

@@ -2,6 +2,7 @@ import { safeLink } from "../shared/link.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
 import type { ActorRole } from "../../themes.ts";
 import type { FlowchartModel } from "../flowchart/model.ts";
+import { motifNames, motifOf, type MotifName } from "./motifs.ts";
 
 /** A thing in a layer, such as a file: a node of the layer's subgraph. */
 export interface StackPart {
@@ -22,6 +23,8 @@ export interface StackLayer {
   /** What makes the plate thicker, as written, and the number read from it. */
   readonly size?: { readonly text: string; readonly value: number } | undefined;
   readonly parts: ReadonlyArray<StackPart>;
+  /** The picture on the plate, which says what kind of layer it is. It takes the place of the parts there. */
+  readonly motif?: MotifName | undefined;
 }
 
 export interface StackModel {
@@ -109,12 +112,20 @@ export const stackOf = (
     return value === undefined ? undefined : { text: oneLine(text), value };
   };
 
+  const motifFor = (id: string): MotifName | undefined => {
+    const kind = annotations.nodes[id]?.kind;
+    const motif = motifOf(kind);
+    if (kind !== undefined && motif === undefined) warnings.push(`there is no picture for the kind of ${id}, "${kind}": use one of ${motifNames.join(", ")}`);
+    return motif;
+  };
+
   const layers = order.map((id): StackLayer => {
     const size = sizeOf(id);
+    const motif = motifFor(id);
     const node = model.nodes.find((n) => n.id === id);
     if (node !== undefined) {
       const { label, sublabel, tag, role, link, tooltip } = node;
-      return { id, label: oneLine(label), sublabel: sublabel && oneLine(sublabel), tag, role, link, tooltip, size, parts: [] };
+      return { id, label: oneLine(label), sublabel: sublabel && oneLine(sublabel), tag, role, link, tooltip, size, parts: [], ...(motif !== undefined ? { motif } : {}) };
     }
     const hint = annotations.nodes[id];
     const group = model.clusters.find((c) => c.id === id)!;
@@ -129,9 +140,14 @@ export const stackOf = (
       link: url !== undefined ? safeLink(url, warnings) : undefined,
       tooltip: raw.tooltips?.find(([of]) => of === id)?.[1],
       size,
+      ...(motif !== undefined ? { motif } : {}),
       parts: model.nodes
         .filter((n) => n.cluster === id)
-        .map((n) => ({ id: n.id, label: oneLine([n.label, n.sublabel ?? ""].join(" ")), focal: n.role === "focal" })),
+        .map((n) => {
+          const focal = n.role === "focal";
+          if (focal && motif !== undefined) warnings.push(`${n.id} isn't marked focal: the plate of ${id} shows a picture in place of its parts`);
+          return { id: n.id, label: oneLine([n.label, n.sublabel ?? ""].join(" ")), focal: focal && motif === undefined };
+        }),
     };
   });
 

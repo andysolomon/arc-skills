@@ -11,6 +11,7 @@ import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts"
 import { buildStackMxFile } from "../src/diagrams/stack/drawio.ts";
 import { layoutStack, NAME, PLATE, solidBox, SUB, TAG, wrapRows, type StackLayout } from "../src/diagrams/stack/layout.ts";
 import { readSize, stackOf, type StackModel } from "../src/diagrams/stack/model.ts";
+import { MOTIF_NAMES, motifNames, piecesOf } from "../src/diagrams/stack/motifs.ts";
 import { stackTextScene } from "../src/diagrams/stack/text.ts";
 import { solidPaint } from "../src/diagrams/stack/view.ts";
 import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
@@ -146,6 +147,55 @@ describe("a flowchart read as a stack", () => {
       assert.deepEqual(warnings.filter((w) => w.includes("exploded")), ["didn't draw it as an exploded stack: only a flowchart has that view"], engine);
     }
   });
+
+  it("puts the picture of a layer's kind on its plate in place of its parts, and still names them", async () => {
+    const source = (kinds: string) => `flowchart TB
+      %% @arc view: exploded
+      ${kinds}
+      %% @arc node files role=focal
+      a[main] --> s --> files
+      subgraph s [Selectors]
+        one[Accounts.cls]
+        two[AccountsTest.cls]
+      end
+      subgraph files [Services]
+        three[BillingService.cls]
+      end`;
+    const model = await stack(source("%% @arc node a kind=Schema\n %% @arc node s kind=selectors\n %% @arc node files kind=services"));
+    assert.deepEqual(model.layers.map((l) => l.motif), ["schema", "selectors", "logic"]);
+    assert.deepEqual(model.warnings, []);
+    const { layers, legend } = layoutStack(model);
+    assert.deepEqual(layers.map((l) => l.parts.length), [0, 0, 0]);
+    assert.deepEqual(layers[1]!.text.filter((r) => r.kind === "part").map((r) => r.text), ["Accounts.cls, AccountsTest.cls"]);
+    assert.deepEqual(legend?.items.map((i) => i.label), ["Focal"]);
+
+    // A layer with no kind is drawn as it was, beside one with a picture
+    const mixed = layoutStack(await stack(source("%% @arc node s kind=selectors")));
+    assert.deepEqual(mixed.layers.map((l) => [l.layer.motif, l.parts.length]), [[undefined, 0], ["selectors", 0], [undefined, 1]]);
+    assert.deepEqual(mixed.legend?.items.map((i) => i.label), ["Focal", "Part"]);
+
+    const { svg } = await render(source("%% @arc node s kind=selectors"));
+    assert.equal(svg?.match(/data-motif="selectors"/g)?.length, 1);
+    assert.ok(!svg!.includes('data-node-id="one"') && svg!.includes('data-node-id="three"'));
+  });
+
+  it("warns about a kind it has no picture for, and about a focal part that a picture hides", async () => {
+    const model = await stack(`flowchart TB
+      %% @arc view: exploded
+      %% @arc focal-node: one
+      %% @arc node a kind=constructor
+      %% @arc node s kind=data
+      a --> s
+      subgraph s
+        one
+      end`);
+    assert.deepEqual(model.layers.map((l) => l.motif), [undefined, "data"]);
+    assert.deepEqual(model.warnings, [
+      `there is no picture for the kind of a, "constructor": use one of ${motifNames.join(", ")}`,
+      "one isn't marked focal: the plate of s shows a picture in place of its parts",
+    ]);
+    assert.equal(layoutStack(model).legend, undefined);
+  });
 });
 
 // ---------------------------------------------------------------- properties
@@ -163,6 +213,7 @@ const layer = fc.record({
   sub: fc.option(text(14), { nil: undefined }),
   size: fc.option(fc.nat(5000), { nil: undefined }),
   role: fc.constantFrom("backend", "focal", "store", "external", "input", "optional", "security"),
+  kind: fc.option(fc.constantFrom(...motifNames), { nil: undefined }),
 });
 const source = fc
   .record({ layers: fc.array(layer, { minLength: 2, maxLength: 8 }), up: fc.boolean() })
@@ -172,7 +223,7 @@ const source = fc
       `flowchart ${up ? "BT" : "TB"}`,
       "%% @arc view: exploded",
       ...layers.flatMap((l, i) => [
-        `%% @arc node L${i} role=${l.role}${l.tag !== undefined ? ` tag="${l.tag}"` : ""}${l.sub !== undefined ? ` sub="${l.sub}"` : ""}${l.size !== undefined ? ` size="${l.size} lines"` : ""}`,
+        `%% @arc node L${i} role=${l.role}${l.tag !== undefined ? ` tag="${l.tag}"` : ""}${l.sub !== undefined ? ` sub="${l.sub}"` : ""}${l.size !== undefined ? ` size="${l.size} lines"` : ""}${l.kind !== undefined ? ` kind=${l.kind}` : ""}`,
         ...(l.parts === undefined ? [`L${i}["${l.label}"]`] : [`subgraph L${i} ["${l.label}"]`, ...l.parts.map((p, k) => `P${i}x${k}["${p}"]`), "end"]),
       ]),
       layers.map((_, i) => `L${i}`).join(" --> "),
@@ -223,6 +274,29 @@ describe("the layout of a stack", () => {
         });
       });
     }));
+
+  it("keeps every piece of a picture on its plate, and clear of the plate above", async () => {
+    for (const name of MOTIF_NAMES) {
+      const { layers } = layoutStack(await stack(`flowchart TB\n %% @arc view: exploded\n %% @arc node b kind=${name}\n a --> b`));
+      const [above, { solid }] = [layers[0]!, layers[1]!];
+      const round = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)] as const);
+      for (const p of piecesOf(name)) {
+        const top = p.is === "line" ? (p.z ?? 0) : (p.z ?? 0) + p.height;
+        const points =
+          p.is === "line" ? p.through
+          : p.is === "drum" ? round.map(([c, s]) => [p.at[0] + c * p.radius, p.at[1] + s * p.radius] as const)
+          : [p.from, p.to, [p.from[0], p.to[1]] as const, [p.to[0], p.from[1]] as const];
+        if (p.is === "slab") assert.ok(p.from[0] < p.to[0] && p.from[1] < p.to[1], `${name}: a slab goes from its far corner to its near one`);
+        for (const [u, v] of points) {
+          assert.ok(Math.min(u, v) >= 14 && Math.max(u, v) <= 86, `${name}: ${u}, ${v} is at the plate's edge`);
+          const [x, y] = [solid.center.x + ((u - v) * solid.half) / 100, solid.center.y + ((u + v - 100) * solid.half) / 200 - top];
+          // Under the plate above when it is inside the foot of that plate
+          const inside = Math.abs(x - above.solid.center.x) / above.solid.half + Math.abs(y - above.solid.center.y - above.solid.height) / (above.solid.half / 2);
+          assert.ok(inside > 1, `${name}: ${u}, ${v} at ${top} is under the plate above`);
+        }
+      }
+    }
+  });
 
   it("makes a plate thicker the larger its size", () =>
     holds((_, { layers }) => {
@@ -276,6 +350,13 @@ describe("the layout of a stack", () => {
           assert.ok(cell !== undefined && cell.style.includes("isoCube2"), id);
           assert.ok(Math.abs(cell.x - solidBox(solid).x) < 0.01 && Math.abs(cell.y - solidBox(solid).y) < 0.01, id);
         }
+        // A picture is an image that covers the top of its plate
+        const picture = cells.get(`picture-${i}`);
+        assert.equal(picture !== undefined, l.layer.motif !== undefined, `picture-${i}`);
+        if (picture === undefined) return;
+        assert.ok(Math.abs(picture.x - (l.solid.center.x - PLATE.half)) < 0.01 && Math.abs(picture.y - (l.solid.center.y - PLATE.depth)) < 0.01, `picture-${i}`);
+        const image = /image=data:image\/svg\+xml,([A-Za-z0-9+/=]+);/.exec(picture.style)?.[1];
+        assert.ok(image !== undefined && /^<svg [^>]*viewBox="[-\d. ]+">(<path [^>]*\/>)+<\/svg>$/.test(atob(image)), `picture-${i}`);
       });
     });
   });
@@ -287,7 +368,7 @@ it("outlines every plate at 3:1 on the paper and every part at 3:1 on its plate,
       const theme = await Effect.runPromise(resolveTheme(name, mode, "system"));
       for (const role of ACTOR_ROLES) {
         const plate = solidPaint(theme, role);
-        const parts = role === "focal" ? (["part-tinted", "part-focal"] as const) : (["part", "part-focal"] as const);
+        const parts = role === "focal" ? (["part-tinted", "part-focal"] as const) : (["part", "part-strong", "part-focal"] as const);
         const pairs = [[role, plate.stroke, theme.tokens.paper] as const, ...parts.map((look) => [`${look} on ${role}`, solidPaint(theme, look).stroke, plate.top] as const)];
         for (const [what, line, under] of pairs) {
           const ratio = contrastRatio(line, under);

@@ -58,7 +58,7 @@ Write the layer list first, bottom (closest to trunk) to top. Each layer must:
 Skip layers the change leaves empty.
 
 ### Show the plan
-Draw the layer list as an exploded stack and show it before you build. Copy [the example](../arc-diagram/examples/stacked-prs.mmd): a layer per PR on top of `main`, tagged `1 of 5`, with its lines as `size` and its files as parts. Make the one that needs the closest review focal. Render it by `../arc-diagram/SKILL.md`, and again when the layers change. Without `arc-diagram`, show the list.
+Draw the layer list as an exploded stack and show it before you build. Copy [the example](../arc-diagram/examples/stacked-prs.mmd), or [the Salesforce one](../arc-diagram/examples/stacked-prs-salesforce.mmd): a layer per PR on top of `main`, tagged `1 of 5`, with its layer as `kind`, its lines as `size` and its files as parts. Make the one that needs the closest review focal. Render it by `../arc-diagram/SKILL.md`, and again when the layers change. Without `arc-diagram`, show the list.
 
 ## 4. Build the Stack
 

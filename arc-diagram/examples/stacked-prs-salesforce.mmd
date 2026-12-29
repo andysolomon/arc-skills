@@ -3,14 +3,14 @@ flowchart BT
   %% @arc view: exploded
   %% @arc title: Lead routing on Salesforce, in six pull requests
   %% @arc focal-node: services
-  %% @arc legend "Focal"="Review first", "Part"="File", "Thicker is larger"="Thicker: more lines", "External"="Already merged"
+  %% @arc legend "Focal"="Review first", "Thicker is larger"="Thicker: more lines", "External"="Already merged"
   %% @arc node trunk role=external
-  %% @arc node metadata tag="1 of 6 · metadata" size="150 lines"
-  %% @arc node selectors tag="2 of 6 · selectors" size="120 lines"
-  %% @arc node domain tag="3 of 6 · domain" size="210 lines"
-  %% @arc node services tag="4 of 6 · services" size="380 lines"
-  %% @arc node entry tag="5 of 6 · entry points" size="160 lines"
-  %% @arc node ui tag="6 of 6 · LWC and flow" size="340 lines"
+  %% @arc node metadata kind=metadata tag="1 of 6 · metadata" size="150 lines"
+  %% @arc node selectors kind=selectors tag="2 of 6 · selectors" size="120 lines"
+  %% @arc node domain kind=domain tag="3 of 6 · domain" size="210 lines"
+  %% @arc node services kind=services tag="4 of 6 · services" size="380 lines"
+  %% @arc node entry kind=entry tag="5 of 6 · entry points" size="160 lines"
+  %% @arc node ui kind=ui tag="6 of 6 · LWC and flow" size="340 lines"
   trunk[main]
   subgraph metadata [Routing rule object]
     object["Routing_Rule__c.object-meta.xml"]

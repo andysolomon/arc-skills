@@ -7,6 +7,8 @@ export interface ActorAnnotation {
   readonly sublabel?: string | undefined;
   /** `size="240 lines"`: how much there is of a layer in an exploded stack. */
   readonly size?: string | undefined;
+  /** `kind=schema`: what a layer of an exploded stack holds, which picks the picture on its plate. */
+  readonly kind?: string | undefined;
 }
 
 export interface BoxBoundsOverride {
@@ -123,12 +125,14 @@ const parseHint = (
   const rawRole = kv["role"]?.toLowerCase();
   const role = rawRole !== undefined && VALID_ROLES.has(rawRole) ? (rawRole as ActorRole) : undefined;
   const size = kv["size"] ?? existing?.size;
+  const kind = kv["kind"] ?? existing?.kind;
   return {
     id,
     role: role ?? existing?.role,
     tag: kv["tag"] ?? existing?.tag,
     sublabel: kv["sub"] ?? kv["sublabel"] ?? existing?.sublabel,
     ...(size !== undefined ? { size } : {}),
+    ...(kind !== undefined ? { kind } : {}),
   };
 };
 

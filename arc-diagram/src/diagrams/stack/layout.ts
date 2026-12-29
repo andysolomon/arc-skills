@@ -195,7 +195,7 @@ export const layoutStack = (model: StackModel, options: LegendOptions = {}): Sta
     plateEnd = y + height;
     textEnd = at;
     const from = { x: cx + reach(solid), y: middle };
-    return { layer, solid, parts: placeParts(layer.parts, solid), leader: { from, to: { x: textX - 12, y: middle } }, text };
+    return { layer, solid, parts: layer.motif === undefined ? placeParts(layer.parts, solid) : [], leader: { from, to: { x: textX - 12, y: middle } }, text };
   });
 
   const links = model.links.map((l, i): PlacedStackLink => {
@@ -215,7 +215,7 @@ export const layoutStack = (model: StackModel, options: LegendOptions = {}): Sta
   const has = (role: ActorRole): boolean => model.layers.some((l) => l.role === role);
   const entries: ReadonlyArray<Pick<StackLegendItem, "kind" | "label">> = [
     ...(has("focal") || model.layers.some((l) => l.parts.some((p) => p.focal)) ? [{ kind: "focal" as const, label: "Focal" }] : []),
-    ...(model.layers.some((l) => l.parts.length > 0) ? [{ kind: "part" as const, label: "Part" }] : []),
+    ...(layers.some((l) => l.parts.length > 0) ? [{ kind: "part" as const, label: "Part" }] : []),
     ...(most > 0 ? [{ kind: "size" as const, label: "Thicker is larger" }] : []),
     ...(has("optional") ? [{ kind: "optional" as const, label: "Optional" }] : []),
     ...(has("external") ? [{ kind: "external" as const, label: "External" }] : []),

@@ -5,12 +5,13 @@ import { num, type Point } from "../shared/drawio.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
 import { NAME, SUB, TAG, type PlacedLayer, type Solid, type StackLayout, type StackLegendItem, type TextRow } from "./layout.ts";
 import type { StackModel } from "./model.ts";
+import { piecesOf, type MotifName } from "./motifs.ts";
 
 // ---------------------------------------------------------------- paint
 
 /** What a solid is painted as: a plate by its role, a part by whether it or its plate is focal. */
-export type SolidLook = ActorRole | "part" | "part-tinted" | "part-focal";
-const LOOKS: ReadonlyArray<SolidLook> = ["focal", "backend", "store", "external", "input", "optional", "security", "part", "part-tinted", "part-focal"];
+export type SolidLook = ActorRole | "part" | "part-strong" | "part-tinted" | "part-focal";
+const LOOKS: ReadonlyArray<SolidLook> = ["focal", "backend", "store", "external", "input", "optional", "security", "part", "part-strong", "part-tinted", "part-focal"];
 
 export interface SolidPaint {
   readonly top: string;
@@ -34,6 +35,8 @@ export const solidPaint = (theme: ResolvedTheme, look: SolidLook): SolidPaint =>
   switch (look) {
     case "part":
       return { ...of(ink, dark ? [0.42, 0.24, 0.12, 0.6] : [0.1, 0.26, 0.42, 0.4]), stroke: ink(dark ? 0.7 : 0.6) };
+    case "part-strong":
+      return { ...of(ink, dark ? [0.92, 0.64, 0.44, 1] : [0.78, 0.88, 0.96, 0.5]), stroke: ink(1) };
     case "part-tinted":
       return { ...of(accent, dark ? [0.5, 0.32, 0.2, 0.7] : [0.24, 0.42, 0.58, 0.6]), stroke: t.accent };
     case "part-focal":
@@ -56,21 +59,36 @@ export const partLook = (layer: PlacedLayer["layer"], focal: boolean): SolidLook
 
 // ---------------------------------------------------------------- shape
 
-/** The outline of a solid's top from its left corner on, with the points halfway round each corner. */
-const outline = (s: Solid) => {
-  const at = (u: number, v: number): Point => ({ x: s.center.x + (u - v) * s.half, y: s.center.y + ((u + v - 1) * s.half) / 2 });
-  const r = s.corner;
-  // Each corner is two curves that meet halfway round it, where the solid's sides meet
-  const [near, mid] = [r / 2, r / 4];
+/**
+ * A solid whose top needn't be square. `a` is how far the side that runs to the right corner
+ * reaches across the page, and `b` the side that runs to the left one.
+ */
+interface Block {
+  readonly center: Point;
+  readonly a: number;
+  readonly b: number;
+  readonly height: number;
+  readonly corner: number;
+}
+const blockOf = (s: Solid): Block => ({ center: s.center, a: s.half, b: s.half, height: s.height, corner: s.corner });
+
+/** The outline of a block's top from its left corner on, with the points halfway round each corner. */
+const outline = (s: Block) => {
+  const at = (u: number, v: number): Point => ({ x: s.center.x + (u - 0.5) * s.a - (v - 0.5) * s.b, y: s.center.y + ((u - 0.5) * s.a + (v - 0.5) * s.b) / 2 });
+  // A corner is as round along one side as along the other, so it takes a larger share of the shorter side
+  const round = s.corner * Math.min(s.a, s.b);
+  const [r, q] = [round / s.a, round / s.b];
+  // Each corner is two curves that meet halfway round it, where the block's sides meet
+  const [near, mid, nearQ, midQ] = [r / 2, r / 4, q / 2, q / 4];
   return {
-    left: at(mid, 1 - mid),
+    left: at(mid, 1 - midQ),
     /** Along the two near sides, from the left corner to the front one, and on to the right one. */
-    leftToFront: [["Q", at(near, 1), at(r, 1)], ["L", at(1 - r, 1)], ["Q", at(1 - near, 1), at(1 - mid, 1 - mid)]],
-    frontToRight: [["Q", at(1, 1 - near), at(1, 1 - r)], ["L", at(1, r)], ["Q", at(1, near), at(1 - mid, mid)]],
+    leftToFront: [["Q", at(near, 1), at(r, 1)], ["L", at(1 - r, 1)], ["Q", at(1 - near, 1), at(1 - mid, 1 - midQ)]],
+    frontToRight: [["Q", at(1, 1 - nearQ), at(1, 1 - q)], ["L", at(1, q)], ["Q", at(1, nearQ), at(1 - mid, midQ)]],
     /** Back round the far corner. */
-    rightToLeft: [["Q", at(1 - near, 0), at(1 - r, 0)], ["L", at(r, 0)], ["Q", at(near, 0), at(mid, mid)], ["Q", at(0, near), at(0, r)], ["L", at(0, 1 - r)], ["Q", at(0, 1 - near), at(mid, 1 - mid)]],
-    front: at(1 - mid, 1 - mid),
-    right: at(1 - mid, mid),
+    rightToLeft: [["Q", at(1 - near, 0), at(1 - r, 0)], ["L", at(r, 0)], ["Q", at(near, 0), at(mid, midQ)], ["Q", at(0, nearQ), at(0, q)], ["L", at(0, 1 - q)], ["Q", at(0, 1 - nearQ), at(mid, 1 - midQ)]],
+    front: at(1 - mid, 1 - midQ),
+    right: at(1 - mid, midQ),
   } as const;
 };
 type Step = readonly ["Q", Point, Point] | readonly ["L", Point];
@@ -87,7 +105,9 @@ const back = (start: Point, steps: ReadonlyArray<Step>, dy: number): string => {
 };
 
 /** The paths that draw a solid: its three sides, the near edge of its top, and the line around it. */
-export const solidPaths = (s: Solid) => {
+export const solidPaths = (s: Solid) => blockPaths(blockOf(s));
+
+const blockPaths = (s: Block) => {
   const o = outline(s);
   const h = s.height;
   return {
@@ -99,13 +119,29 @@ export const solidPaths = (s: Solid) => {
   };
 };
 
-const renderSolid = <M>(h: Html.H<M>, s: Solid, look: SolidLook, theme: ResolvedTheme, width: number) => {
-  const d = solidPaths(s);
+/** The same for a round one: `center` is the middle of its top, and `rx` half its width on the page. */
+const drumPaths = ({ x, y }: Point, rx: number, h: number) => {
+  const ry = rx / 2;
+  const arc = (toX: number, toY: number, sweep: 0 | 1) => `A ${num(rx)} ${num(ry)} 0 0 ${sweep} ${num(toX)} ${num(toY)}`;
+  const [left, right] = [x - rx, x + rx];
+  return {
+    top: `M ${num(left)} ${num(y)} ${arc(right, y, 0)} ${arc(left, y, 0)} Z`,
+    left: `M ${num(left)} ${num(y)} ${arc(x, y + ry, 0)} L ${num(x)} ${num(y + ry + h)} ${arc(left, y + h, 1)} Z`,
+    right: `M ${num(x)} ${num(y + ry)} ${arc(right, y, 0)} L ${num(right)} ${num(y + h)} ${arc(x, y + ry + h, 1)} Z`,
+    edge: `M ${num(left)} ${num(y)} ${arc(right, y, 0)}`,
+    around: `M ${num(left)} ${num(y)} L ${num(left)} ${num(y + h)} ${arc(right, y + h, 0)} L ${num(right)} ${num(y)} ${arc(left, y, 0)} Z`,
+  };
+};
+
+/** The attributes of one `<path>`, in the order they are written. */
+export type PathAttrs = Readonly<Record<string, string>>;
+
+const pathsOf = (d: ReturnType<typeof blockPaths>, look: SolidLook, theme: ResolvedTheme, width: number): ReadonlyArray<PathAttrs> => {
   const p = solidPaint(theme, look);
   return [
-    ...(["left", "right", "top"] as const).map((side) => h.path.attrs({ class: `arc-solid-${look}-${side}`, d: d[side], fill: p[side] })),
-    h.path.attrs({ class: `arc-solid-${look}-edge`, d: d.edge, fill: "none", stroke: p.edge, "stroke-width": "0.8" }),
-    h.path.attrs({
+    ...(["left", "right", "top"] as const).map((side) => ({ class: `arc-solid-${look}-${side}`, d: d[side], fill: p[side] })),
+    { class: `arc-solid-${look}-edge`, d: d.edge, fill: "none", stroke: p.edge, "stroke-width": "0.8" },
+    {
       class: `arc-solid-${look}-line`,
       d: d.around,
       fill: "none",
@@ -113,8 +149,32 @@ const renderSolid = <M>(h: Html.H<M>, s: Solid, look: SolidLook, theme: Resolved
       "stroke-width": String(width),
       "stroke-linejoin": "round",
       ...(p.dash !== undefined ? { "stroke-dasharray": p.dash } : {}),
-    }),
+    },
   ];
+};
+
+const renderSolid = <M>(h: Html.H<M>, s: Solid, look: SolidLook, theme: ResolvedTheme, width: number) => pathsOf(solidPaths(s), look, theme, width).map((a) => h.path.attrs(a));
+
+/** How a piece of a picture is painted: as a part of its plate, and the one to look at first as a focal part. */
+export const pieceLook = (tinted: boolean, strong: boolean): SolidLook => (tinted ? (strong ? "part-focal" : "part-tinted") : strong ? "part-strong" : "part");
+
+/** The picture on a plate as paths, each piece in front of the ones before it. */
+export const motifPaths = (motif: MotifName, plate: Solid, tinted: boolean, theme: ResolvedTheme): ReadonlyArray<PathAttrs> => {
+  const unit = plate.half / 100;
+  const at = ([u, v]: readonly [number, number], z = 0): Point => ({ x: plate.center.x + (u - v) * unit, y: plate.center.y + ((u + v - 100) * unit) / 2 - z });
+  return piecesOf(motif).flatMap((p): ReadonlyArray<PathAttrs> => {
+    const look = pieceLook(tinted, p.strong === true);
+    if (p.is === "line") {
+      const d = `M ${p.through.map((to) => move(at(to, p.z))).join(" L ")}${p.closed === true ? " Z" : ""}`;
+      const stroke = solidPaint(theme, look).stroke;
+      const filled = p.filled === true;
+      return [{ class: `arc-mark-${look}${filled ? "-fill" : ""}`, d, fill: filled ? stroke : "none", stroke, "stroke-width": "1.1", "stroke-linecap": "round", "stroke-linejoin": "round", ...(p.dashed === true ? { "stroke-dasharray": "3,3" } : {}) }];
+    }
+    const top = (p.z ?? 0) + p.height;
+    if (p.is === "drum") return pathsOf(drumPaths(at(p.at, top), Math.SQRT2 * p.radius * unit, p.height), look, theme, 1);
+    const [[u0, v0], [u1, v1]] = [p.from, p.to];
+    return pathsOf(blockPaths({ center: at([(u0 + u1) / 2, (v0 + v1) / 2], top), a: (u1 - u0) * unit, b: (v1 - v0) * unit, height: p.height, corner: p.corner ?? 0.14 }), look, theme, 1);
+  });
 };
 
 // ---------------------------------------------------------------- pieces
@@ -147,6 +207,7 @@ const renderLayer = <M>(h: Html.H<M>, { layer, solid, parts, leader, text }: Pla
   const tone = isAccented(layer.role) ? "accent" : "muted";
   const group = h.g.attrs({ "data-node-id": layer.id, "data-node-role": layer.role, ...(layer.tooltip !== undefined ? { "aria-label": layer.tooltip } : {}) }).children(
     ...renderSolid(h, solid, layer.role, theme, 1.4),
+    ...(layer.motif !== undefined ? [h.g.attrs({ "data-motif": layer.motif }).children(...motifPaths(layer.motif, solid, layer.role === "focal", theme).map((a) => h.path.attrs(a)))] : []),
     ...parts.map((p) => h.g.attrs({ "data-node-id": p.part.id }).children(...renderSolid(h, p.solid, partLook(layer, p.part.focal), theme, 1))),
     h.line.attrs({ class: `arc-leader-${tone}`, x1: num(leader.from.x + 8), y1: num(leader.from.y), x2: num(leader.to.x), y2: num(leader.to.y), stroke: t[tone], "stroke-width": "0.9", opacity: "0.7" }),
     h.circle.attrs({ class: `arc-layer-${tone}`, cx: num(leader.from.x), cy: num(leader.from.y), r: "2.4", fill: t[tone] }),
@@ -172,7 +233,7 @@ const darkCss = (theme: ResolvedTheme): string => {
   const solids = LOOKS.map((look) => {
     const p = solidPaint(theme, look);
     const sides = (["top", "left", "right"] as const).map((side) => `  .arc-solid-${look}-${side} { fill: ${p[side]}; }`);
-    return [...sides, `  .arc-solid-${look}-edge { stroke: ${p.edge}; }`, `  .arc-solid-${look}-line { stroke: ${p.stroke}; }`].join("\n");
+    return [...sides, `  .arc-solid-${look}-edge { stroke: ${p.edge}; }`, `  .arc-solid-${look}-line { stroke: ${p.stroke}; }`, `  .arc-mark-${look} { stroke: ${p.stroke}; }`, `  .arc-mark-${look}-fill { stroke: ${p.stroke}; fill: ${p.stroke}; }`].join("\n");
   });
   return `@media (prefers-color-scheme: dark) {
   .arc-bg { fill: ${t.paper}; }
