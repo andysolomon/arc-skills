@@ -11,7 +11,7 @@ import { normalizeFlowchartModel } from "../src/diagrams/flowchart/normalize.ts"
 import { buildStackMxFile } from "../src/diagrams/stack/drawio.ts";
 import { layoutStack, NAME, PLATE, solidBox, SUB, TAG, wrapRows, type StackLayout } from "../src/diagrams/stack/layout.ts";
 import { readSize, stackOf, type StackModel } from "../src/diagrams/stack/model.ts";
-import { MOTIF_NAMES, motifNames, piecesOf } from "../src/diagrams/stack/motifs.ts";
+import { MOTIF_NAMES, motifNames, motifSaidBy, piecesOf } from "../src/diagrams/stack/motifs.ts";
 import { stackTextScene } from "../src/diagrams/stack/text.ts";
 import { solidPaint } from "../src/diagrams/stack/view.ts";
 import { estimateTextWidth } from "../src/diagrams/shared/text.ts";
@@ -191,10 +191,35 @@ describe("a flowchart read as a stack", () => {
       end`);
     assert.deepEqual(model.layers.map((l) => l.motif), [undefined, "data"]);
     assert.deepEqual(model.warnings, [
-      `there is no picture for the kind of a, "constructor": use one of ${motifNames.join(", ")}`,
+      `there is no picture for the kind of a, "constructor": use one of ${motifNames.join(", ")}, or none`,
       "one isn't marked focal: the plate of s shows a picture in place of its parts",
     ]);
     assert.equal(layoutStack(model).legend, undefined);
+  });
+
+  it("says which layers could have a picture, until each has a kind or says it wants none", async () => {
+    const source = (hints: string) => `flowchart BT
+      %% @arc view: exploded
+      %% @arc node api role=external
+      ${hints}
+      api[Partner API] --> tables[Schema] --> expiry --> web[Session routes] --> rest[Schema and routes]
+      subgraph expiry [Expiry rules]
+        expiry.ts
+      end`;
+    const hint = async (hints: string) => (await stack(source(hints))).warnings;
+    assert.deepEqual(await hint(""), ["a layer can show a picture of its kind: set kind=entry on web, kind=logic on expiry, kind=schema on tables, or kind=none to leave a layer as it is"]);
+    assert.deepEqual(await hint("%% @arc node web kind=api\n %% @arc node expiry kind=none"), ["a layer can show a picture of its kind: set kind=schema on tables, or kind=none to leave a layer as it is"]);
+    const plain = await stack(source("%% @arc node web kind=none\n %% @arc node expiry kind=none\n %% @arc node tables kind=None"));
+    assert.deepEqual([plain.warnings, plain.layers.map((l) => l.motif)], [[], [undefined, undefined, undefined, undefined, undefined]]);
+  });
+
+  it("knows the layers that arc-stacked-prs names, and not a name that only looks like one", () => {
+    const named = {
+      "Prep refactors": "prep", "Schema and config": "schema", "Data access": "data", "Business logic": "logic", "Entry points": "entry", UI: "ui", Cleanup: "cleanup",
+      Metadata: "schema", Selectors: "selectors", Domain: "domain", "Unit of Work and Services": "logic", "LWC / Flow / UI": "ui",
+    };
+    for (const [label, kind] of Object.entries(named)) assert.equal(motifSaidBy(label), kind, label);
+    for (const label of ["main", "Billing", "Data science", "Build", "Capital", "Cruise", "Domain rules"]) assert.equal(motifSaidBy(label), undefined, label);
   });
 });
 

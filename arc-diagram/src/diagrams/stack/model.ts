@@ -2,7 +2,7 @@ import { safeLink } from "../shared/link.ts";
 import type { ArcAnnotations } from "../../parser/annotations.ts";
 import type { ActorRole } from "../../themes.ts";
 import type { FlowchartModel } from "../flowchart/model.ts";
-import { motifNames, motifOf, type MotifName } from "./motifs.ts";
+import { motifNames, motifOf, motifSaidBy, NO_MOTIF, type MotifName } from "./motifs.ts";
 
 /** A thing in a layer, such as a file: a node of the layer's subgraph. */
 export interface StackPart {
@@ -115,7 +115,9 @@ export const stackOf = (
   const motifFor = (id: string): MotifName | undefined => {
     const kind = annotations.nodes[id]?.kind;
     const motif = motifOf(kind);
-    if (kind !== undefined && motif === undefined) warnings.push(`there is no picture for the kind of ${id}, "${kind}": use one of ${motifNames.join(", ")}`);
+    if (kind !== undefined && motif === undefined && kind.trim().toLowerCase() !== NO_MOTIF) {
+      warnings.push(`there is no picture for the kind of ${id}, "${kind}": use one of ${motifNames.join(", ")}, or ${NO_MOTIF}`);
+    }
     return motif;
   };
 
@@ -150,6 +152,13 @@ export const stackOf = (
         }),
     };
   });
+
+  // One line for them all, and none for a faded layer, which is there for context
+  const could = layers.flatMap(({ id, label, role }) => {
+    const said = annotations.nodes[id]?.kind === undefined && role !== "external" && role !== "optional" ? motifSaidBy(label) : undefined;
+    return said === undefined ? [] : [`kind=${said} on ${id}`];
+  });
+  if (could.length > 0) warnings.push(`a layer can show a picture of its kind: set ${could.join(", ")}, or kind=${NO_MOTIF} to leave a layer as it is`);
 
   const own = options.title ?? annotations.title ?? (raw.accTitle?.trim() || undefined);
   return {
