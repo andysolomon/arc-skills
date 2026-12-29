@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 **Handoffs:** arc skills are manual-only, so the Skill tool refuses them. When a step here hands work to another arc skill, read `../<skill>/SKILL.md` and follow it: starting this skill is the user's go-ahead for that. For work outside this skill, name the skill and let the user start it.
 
-Split large work into a chain of small, reviewable pull requests that build on each other, using GitHub's official stacked PR CLI (`gh stack`). Each PR holds one concern, so reviewers see only that layer's diff.
+Split large work into a chain of small, reviewable pull requests that build on each other, using GitHub's official stacked PR CLI (`gh stack`).
 
 ## 1. When to Stack
 
@@ -26,7 +26,7 @@ gh extension install github/gh-stack   # once per machine (needs gh 2.0+, git 2.
 gh extension upgrade stack            # keep current
 ```
 
-`gh stack init` turns on `git rerere` so conflict resolutions are reused across rebases. In scripts or CI, set `GH_STACK_NO_UPDATE_NOTIFIER=1`.
+`gh stack init` turns on `git rerere` so conflict resolutions are reused across rebases.
 
 ## 3. Plan the Stack Before Coding
 
@@ -38,7 +38,7 @@ Write the layer list first, bottom (closest to trunk) to top. Each layer must:
 - Aim for about 100 to 400 changed lines.
 
 ### Generic layer order
-1. **Prep refactors with no behavior change:** renames, moves, extracted helpers, formatting. Keep these out of behavior PRs.
+1. **Prep refactors with no behavior change:** renames, moves, extracted helpers, formatting.
 2. **Schema and config:** migrations, metadata, types, feature flags (default off).
 3. **Data access:** queries, repositories, clients.
 4. **Business logic:** domain rules and services.
@@ -55,7 +55,10 @@ Write the layer list first, bottom (closest to trunk) to top. Each layer must:
 6. **LWC / Flow / UI:** components, flows, page layouts, Jest tests.
 7. **Cleanup:** delete replaced legacy code, deactivate old automation, update docs.
 
-Merge or skip layers that are empty for the change. Don't create empty PRs.
+Skip layers the change leaves empty.
+
+### Show the plan
+Draw the layer list as an exploded stack and show it before you build. Copy [the example](../arc-diagram/examples/stacked-prs.mmd), or [the Salesforce one](../arc-diagram/examples/stacked-prs-salesforce.mmd): a layer per PR on top of `main`, tagged `1 of 5`, with its layer as `kind`, its lines as `size` and its files as parts. Make the one that needs the closest review focal. Render it by `../arc-diagram/SKILL.md`, and again when the layers change. Without `arc-diagram`, show the list.
 
 ## 4. Build the Stack
 
@@ -70,7 +73,7 @@ gh stack add -Am "Add service layer" <prefix>-<layer3>   # stage + commit + bran
 
 - To adopt existing branches, run `gh stack init branch-a branch-b branch-c`.
 - To split an existing large branch, rebuild it layer by layer from trunk: check out each concern's files or hunks (`git checkout <big-branch> -- <paths>` or `git add -p`) onto each new layer, then confirm the top of the stack matches the original branch (`git diff <big-branch> <top-branch>` should be empty).
-- To get around, use `gh stack up`, `down`, `top`, `bottom`, and `gh stack view`.
+- To get around, use `gh stack up`, `down`, `top`, `bottom` and `view`.
 
 ## 5. Verify Each Layer
 
@@ -86,13 +89,13 @@ gh stack submit --auto        # non-interactive: auto titles, PRs created as dra
 
 Each PR description should cover:
 - This layer's single concern, and what is deliberately left to later layers.
-- Its position (for example, "2 of 5"), with links to the PRs below and above.
+- Its position (such as "2 of 5"), with links to the PRs below and above.
 - How to test this layer on its own.
 
 ## 7. Keep the Stack Healthy
 
-- **Review feedback on a lower layer:** check out that branch, commit the fix, then `gh stack rebase` (resume with `gh stack rebase --continue` after resolving conflicts) and `gh stack push`.
-- **Trunk moved or PRs merged:** `gh stack sync` (fetch, cascade rebase, push, reconcile with GitHub; add `--prune` to delete merged local branches). It's safe to run in automation and aborts instead of guessing when local and remote have diverged.
+- **Review feedback on a lower layer:** check out that branch, commit the fix, then `gh stack rebase` (`--continue` after resolving conflicts) and `gh stack push`.
+- **Trunk moved or PRs merged:** `gh stack sync` (fetch, cascade rebase, push, reconcile with GitHub; `--prune` deletes merged local branches). It aborts when local and remote have diverged.
 - **Restructure** (reorder, fold, drop, rename): `gh stack modify`.
 - **Pull down someone else's stack:** `gh stack checkout <stack-number | pr-number | branch>`.
 - **Remove the stack link:** `gh stack unstack`.
@@ -101,16 +104,8 @@ Each PR description should cover:
 
 - Never merge without an explicit go-ahead from the repo owner.
 - When approved, merge from the bottom up: `gh stack merge <pr-number>` merges every PR up to and including that one, all or nothing. Choose the method with `--squash`, `--rebase`, or `--merge`; `--yes` skips the prompts.
-- Branch protection and required checks still apply; stacked merges cannot bypass them. On a merge-queue branch, the stack joins the queue instead of merging directly.
-- After merging, run `gh stack sync --prune` to clean up local branches.
+- Branch protection and required checks still apply. On a merge-queue branch, the stack joins the queue instead of merging directly.
 
-## 9. Checklist
+## 9. Done when
 
-- [ ] Layer plan written before coding: one concern per layer, bottom to top.
-- [ ] No layer depends on a layer above it, and refactors are kept apart from behavior changes.
-- [ ] Every layer builds and passes its own tests.
-- [ ] Each PR is about 100 to 400 lines, and each description says its concern and its position in the stack.
-- [ ] Top of the stack matches the intended final state.
-- [ ] Nothing is merged without the owner's explicit approval.
-
-Done when every item in the checklist passes.
+Every layer passes its own tests, each PR says its concern and position, and the top of the stack matches the intended final state.

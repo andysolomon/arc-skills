@@ -46,7 +46,8 @@ export const decodeEntities = (text: string): string =>
       )
     : text;
 
-const isWideChar = (cp: number): boolean =>
+/** True for a character of Chinese, Japanese or Korean, which is about as wide as two Latin ones. */
+export const isWideChar = (cp: number): boolean =>
   (cp >= 0x1100 && cp <= 0x115f) ||
   (cp >= 0x2e80 && cp <= 0xa4cf) ||
   (cp >= 0xac00 && cp <= 0xd7a3) ||

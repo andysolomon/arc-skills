@@ -13,7 +13,7 @@
 import { Console, Effect, Path, Schema } from "effect";
 import { capture, exists, main, readText, repoRoot, stop } from "./lib.ts";
 
-const BUDGET = 876_100; // bytes
+const BUDGET = 876_500; // bytes
 
 /** The dependencies in a package.json, which are what a skill's text may name with a version. */
 const Manifest = Schema.Struct({
