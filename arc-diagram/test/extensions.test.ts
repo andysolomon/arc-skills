@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -119,6 +120,21 @@ describe("extensions", () => {
     const faint = cli(["check-contrast"]);
     assert.notEqual(faint.status, 0);
     assert.match(faint.stdout, /FAIL midnight +dark +muted /);
+  });
+
+  it("say all of a failed run to a reader that is slow to take it", async () => {
+    // Themes enough to print more than a pipe or a socket holds
+    const midnight = readFileSync(fixture("midnight.ts"), "utf8").replace('muted: "#a3acd0"', 'muted: "#2a3050"');
+    writeFileSync(join(mine, "midnights.ts"), midnight.replace("arc.registerTheme({", "for (let n = 0; n < 80; n++) arc.registerTheme({").replace('name: "midnight"', "name: `midnight-${n}`"));
+    const run = spawn(process.execPath, [join(root, "src/cli.ts"), "check-contrast"], { cwd: dirname(project), env: { ...process.env, XDG_CONFIG_HOME: join(mine, "../..") }, stdio: ["ignore", "pipe", "ignore"] });
+    let out = "";
+    run.stdout.setEncoding("utf8").on("data", (part: string) => void (out += part));
+    const closed = once(run, "close");
+    // Nothing is read while this thread is stopped
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+    assert.deepEqual(await closed, [1, null]);
+    for (let n = 0; n < 80; n++) assert.match(out, new RegExp(`FAIL midnight-${n} +dark +muted `));
+    assert.match(out, /contrast check\(s\) failed/);
   });
 
   it("are missed by name: a theme that isn't there", () => {

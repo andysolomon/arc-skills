@@ -1,4 +1,4 @@
-import { Console, Effect, FileSystem, Option, Path } from "effect";
+import { Console, Effect, FileSystem, Option, Path, Runtime } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { checkAllThemesContrast } from "./contrast.ts";
@@ -380,4 +380,14 @@ const program = Command.run(rootCommand, {
   version: "0.1.0",
 });
 
-program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+/**
+ * A run that fails ends with `process.exit`, which drops what a slow reader of a pipe hasn't taken
+ * yet, such as the failed lines of `check-contrast`. So wait for both streams first.
+ */
+const teardown: Runtime.Teardown = (exit, onExit) =>
+  Runtime.defaultTeardown(exit, (code) => {
+    if (code === 0) onExit(code);
+    else process.stdout.write("", () => process.stderr.write("", () => onExit(code)));
+  });
+
+program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain({ teardown }));
