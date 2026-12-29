@@ -112,4 +112,26 @@ export const motifOf = (kind: string | undefined): MotifName | undefined => {
   return isMotifName(name) ? name : ALSO.get(name ?? "");
 };
 
+/** The kind that says a layer is meant to have no picture. */
+export const NO_MOTIF = "none";
+
+/** Words in a layer's name that say what kind it is, as the layers of a stack of pull requests are named. */
+const SAYS: ReadonlyArray<readonly [MotifName, RegExp]> = [
+  ["prep", /\b(prep|preparation|refactors?|refactoring)\b/i],
+  ["schema", /\b(schemas?|metadata|config|configuration|migrations?)\b/i],
+  ["data", /^data$|\b(data[ -](access|layer)|repository|repositories|queries)\b/i],
+  ["logic", /\b(logic|rules|services?)\b/i],
+  ["entry", /\b(entry points?|apis?|routes?|controllers?|endpoints?|handlers?)\b/i],
+  ["ui", /\b(ui|lwc|components|pages)\b/i],
+  ["cleanup", /\b(clean[ -]?up)\b/i],
+  ["selectors", /\bselectors?\b/i],
+  ["domain", /\bdomain\b/i],
+];
+
+/** The kind a layer's name says it is, or none when it says nothing, or more than one. */
+export const motifSaidBy = (label: string): MotifName | undefined => {
+  const said = SAYS.filter(([, words]) => words.test(label));
+  return said.length === 1 ? said[0]![0] : undefined;
+};
+
 export const piecesOf = (motif: MotifName): ReadonlyArray<Piece> => MOTIFS[motif];

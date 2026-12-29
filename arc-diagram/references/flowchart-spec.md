@@ -71,7 +71,7 @@ flowchart BT
 - One chain of layers, `BT` (first at the bottom) or `TB`, with no line labels. Anything else is drawn as a flowchart, with a warning.
 - A node is a plain plate; a subgraph's nodes are blocks on its plate.
 - `size` starts with a number, which sets the thickness; `+240 -12` counts as 252.
-- Set `kind` on every layer that fits one, to draw its picture in place of the blocks: `prep`, `schema`, `data`, `logic`, `entry`, `ui` or `cleanup`, and for Salesforce `metadata`, `selectors`, `domain` or `services`. Leave it out for any other layer.
+- Set `kind` on every layer that fits one: `prep`, `schema`, `data`, `logic`, `entry`, `ui` or `cleanup`, and for Salesforce `metadata`, `selectors`, `domain` or `services`. The picture replaces the blocks; the label still names them. Leave it out elsewhere.
 - `role=external` or `optional` fades a layer, such as the trunk. The legend adds "Focal", "Part" and "Thicker is larger".
 
 ## What falls back to Mermaid
