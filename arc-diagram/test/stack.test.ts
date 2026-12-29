@@ -207,8 +207,8 @@ describe("a flowchart read as a stack", () => {
         expiry.ts
       end`;
     const hint = async (hints: string) => (await stack(source(hints))).warnings;
-    assert.deepEqual(await hint(""), ["a layer can show a picture of its kind: set kind=entry on web, kind=logic on expiry, kind=schema on tables, or kind=none to leave a layer as it is"]);
-    assert.deepEqual(await hint("%% @arc node web kind=api\n %% @arc node expiry kind=none"), ["a layer can show a picture of its kind: set kind=schema on tables, or kind=none to leave a layer as it is"]);
+    assert.deepEqual(await hint(""), ["a layer can show a picture of its kind, and its label still names its parts: set kind=entry on web, kind=logic on expiry, kind=schema on tables, or kind=none to leave a layer as it is"]);
+    assert.deepEqual(await hint("%% @arc node web kind=api\n %% @arc node expiry kind=none"), ["a layer can show a picture of its kind, and its label still names its parts: set kind=schema on tables, or kind=none to leave a layer as it is"]);
     const plain = await stack(source("%% @arc node web kind=none\n %% @arc node expiry kind=none\n %% @arc node tables kind=None"));
     assert.deepEqual([plain.warnings, plain.layers.map((l) => l.motif)], [[], [undefined, undefined, undefined, undefined, undefined]]);
   });

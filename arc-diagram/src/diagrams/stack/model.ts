@@ -158,7 +158,7 @@ export const stackOf = (
     const said = annotations.nodes[id]?.kind === undefined && role !== "external" && role !== "optional" ? motifSaidBy(label) : undefined;
     return said === undefined ? [] : [`kind=${said} on ${id}`];
   });
-  if (could.length > 0) warnings.push(`a layer can show a picture of its kind: set ${could.join(", ")}, or kind=${NO_MOTIF} to leave a layer as it is`);
+  if (could.length > 0) warnings.push(`a layer can show a picture of its kind, and its label still names its parts: set ${could.join(", ")}, or kind=${NO_MOTIF} to leave a layer as it is`);
 
   const own = options.title ?? annotations.title ?? (raw.accTitle?.trim() || undefined);
   return {
