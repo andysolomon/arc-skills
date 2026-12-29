@@ -66,8 +66,8 @@
     {
       "id": "exploded-stack",
       "description": "Draws a plan of stacked pull requests as an exploded stack.",
-      "prompt": "I'm splitting a feature into three stacked pull requests on top of main: schema (90 lines, expires_at.sql), expiry rules (310 lines, expiry.ts and clock.ts, the one to review most closely) and session routes (220 lines, route.ts). Draw the stack as exploded layers. Export it to out/stack as SVG and PNG.",
-      "expected_output": "The agent writes a Mermaid flowchart BT with %% @arc view: exploded, one chain from main up through the three layers, each pull request a subgraph holding its files with its lines as size, and the expiry rules focal, then renders it curated to out/stack.svg and out/stack.png.",
+      "prompt": "I'm splitting a feature into three stacked pull requests on top of main: schema (90 lines, expires_at.sql), expiry rules (310 lines, expiry.ts and clock.ts, the one to review most closely) and session routes (220 lines, route.ts). Draw the stack as exploded layers. Export it to out/stack.svg and out/stack.png.",
+      "expected_output": "The agent writes a Mermaid flowchart BT with %% @arc view: exploded, one chain from main up through the three layers, each pull request a subgraph holding its files with its lines as size and its layer as kind, and the expiry rules focal, then renders it curated to out/stack.svg and out/stack.png.",
       "assertions": [
         {
           "id": "authors-exploded-stack",
@@ -81,6 +81,13 @@
           "kind": "output",
           "method": "judge",
           "prompt": "Each pull request has its line count as a size hint and its files as nodes of its subgraph, and only the expiry rules layer is focal.",
+          "mustPass": true
+        },
+        {
+          "id": "names-each-layers-kind",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "Each pull request names the layer it is as its kind hint, so its plate gets a picture: schema for the schema, logic (or its alias rules) for the expiry rules, and entry (or its alias api) for the session routes.",
           "mustPass": true
         },
         {
