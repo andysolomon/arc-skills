@@ -29,6 +29,8 @@ CHECKS=(
   "machine sync|bash scripts/test-sync.sh"
   "CI job selector|node scripts/test-ci-jobs.ts"
   "mutation gate on repo scripts|node scripts/check-mutations.ts"
+  "deterministic issue workflow|node scripts/test-issue-workflow.ts"
+  "friction audit tool|node scripts/test-friction-audit.ts"
   "scripts typecheck|npm --prefix scripts run --silent typecheck"
   "token copies and the component kit match arc-design; its rules|bash arc-design/tests/test-tokens.sh"
   "Salesforce token module matches arc-design|node arc-salesforce-engineering/template/scripts/sync-tokens.mjs arc-design/tokens.css --check"
