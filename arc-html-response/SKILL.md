@@ -23,7 +23,7 @@ node <skill-dir>/scripts/figure.ts <page.html> --diagram <source.mmd> --chart <s
 Other pages are done when both of these pass:
 
 ```sh
-bash <skill-dir>/scripts/lint.sh <page>              # --scripted for a page with a script
+node <skill-dir>/scripts/lint.ts <page>              # --scripted for a page with a script
 node <skill-dir>/scripts/check-layout.ts <page>     # --shots <dir> to look at it
 ```
 

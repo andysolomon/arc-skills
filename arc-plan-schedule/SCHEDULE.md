@@ -23,7 +23,7 @@ Read this at step 5. The generator is one TypeScript file that Node 24 runs as i
 
    ```sh
    node scripts/<slug>-schedule/build.mts
-   bash <arc-html-response>/scripts/lint.sh dist/<slug>-schedule/index.html
+   node <arc-html-response>/scripts/lint.ts dist/<slug>-schedule/index.html
    node <arc-design>/scripts/check-tokens.ts dist/<slug>-schedule/index.html
    node <arc-html-response>/scripts/check-layout.ts dist/<slug>-schedule/index.html
    ```

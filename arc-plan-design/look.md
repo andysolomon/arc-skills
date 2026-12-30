@@ -104,7 +104,7 @@ Each colour is written once as `light-dark(light, dark)`. The page follows the r
 
 ### The same look on other pages
 
-`arc-html-response` has this look as its `paper` theme (`arc-html-response/themes/paper.css`): the slide tokens above, value for value, mapped onto that skill's component kit, so a write-up next to a plan page reads as one family. When you change a token in `themes/paper.css`, change it there too; `arc-html-response/tests/test-themes.sh` fails when they differ.
+`arc-html-response` has this look as its `paper` theme (`arc-html-response/themes/paper.css`): the slide tokens above, value for value, mapped onto that skill's component kit, so a write-up next to a plan page reads as one family. When you change a token in `themes/paper.css`, change it there too; `arc-html-response/tests/test-themes.ts` fails when they differ.
 
 ### Fonts
 

@@ -21,7 +21,7 @@ How success is measured in arc-skills and what outranks what.
 | `scripts/` & rules | `bash scripts/ci.sh checks` passes with 0 failures and 0 skips on Linux and macOS. |
 | Templates & overlays | Selected `scripts/ci.sh templates` jobs build, lint, and pass real checks. |
 | `arc-diagram` / `arc-chart` | `formal-arc-diagram` and `arc-diagram/test/test-ci.sh` pass with nothing off-canvas. |
-| `arc-html-response` | `lint.sh` and `check-layout.ts` (or `figure.ts`) pass at desktop and phone widths, dark and light. |
+| `arc-html-response` | `lint.ts` and `check-layout.ts` (or `figure.ts`) pass at desktop and phone widths, dark and light. |
 | Behavioral prose | Blinded A/B eval beats baseline on real tasks, or deferral is explicitly justified. |
 
 ## Out of scope

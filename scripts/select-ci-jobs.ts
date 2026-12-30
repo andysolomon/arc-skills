@@ -50,7 +50,7 @@ export const JOBS: ReadonlyArray<Job> = [
       'arc-design/tokens.css',
       'arc-design/scripts/check-tokens.ts',
       'arc-design/package-lock.json',
-      'arc-html-response/scripts/lint.sh',
+      'arc-html-response/scripts/lint.ts',
     ],
   },
   {

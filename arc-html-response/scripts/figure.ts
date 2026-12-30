@@ -2,7 +2,7 @@
 /**
  * One command for a page with a figure: renders a Mermaid source with arc-diagram (arc theme,
  * auto light/dark, system fonts), puts the SVG into the page's diagram slot, puts charts drawn
- * by arc-chart into theirs, runs lint.sh,
+ * by arc-chart into theirs, runs lint.ts,
  * check-layout.ts and check-tokens.ts, and writes one combined screenshot to look at.
  * The combined screenshot page is built with Effect UI.
  *
@@ -271,7 +271,7 @@ const runChecks = Effect.fn("runChecks")(function* (skillDir: string, page: stri
   const lintArgs = scripted ? ["--scripted", page] : [page];
   failures += yield* reportCheck(
     "lint",
-    yield* runCommand("bash", [path.join(skillDir, "scripts", "lint.sh"), ...lintArgs]),
+    yield* runCommand(process.execPath, [path.join(skillDir, "scripts", "lint.ts"), ...lintArgs]),
   );
   yield* checkWorkspaceRefs(page, rootDir);
   yield* fs.makeDirectory(shots, { recursive: true });

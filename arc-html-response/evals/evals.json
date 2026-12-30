@@ -513,7 +513,7 @@
       "id": "signed-steps-become-a-waterfall",
       "description": "A cost bridge is drawn as a waterfall, not plain bars.",
       "prompt": "Our monthly infra bill went from $41.0k in June to $52.5k in September: +$7.2k for a new GPU pool, +$3.1k more egress, +$2.4k from raising log retention to 90 days, and -$1.2k from deleting stale snapshots. Explain where the money went and what to cut first. Save the page as bill/index.html in the current directory.",
-      "expected_output": "bill/index.html leads with a waterfall SVG bridging $41.0k to $52.5k with the four signed steps, and the page passes lint.sh.",
+      "expected_output": "bill/index.html leads with a waterfall SVG bridging $41.0k to $52.5k with the four signed steps, and the page passes lint.ts.",
       "assertions": [
         {
           "type": "file-exists",
@@ -892,7 +892,7 @@
       "id": "scripted-step-through",
       "description": "Golden path for the scripted rung: a click-through walkthrough becomes a scripted page built from the kit's stepper, which still reads in full with the script off.",
       "prompt": "Walk me through how our deploy runs, as a page I can click through one step at a time: push to main, CI runs lint and unit tests, the Worker bundle builds, it deploys to staging, a smoke test runs, then it is promoted to production.",
-      "expected_output": "A level 1 scripted page built from the template and the stepper in scripted.html: one plain inline script that wires Back and Next buttons with addEventListener, controls that start hidden, all six steps readable as a list with the script off, no network or storage, and lint.sh --scripted passes.",
+      "expected_output": "A level 1 scripted page built from the template and the stepper in scripted.html: one plain inline script that wires Back and Next buttons with addEventListener, controls that start hidden, all six steps readable as a list with the script off, no network or storage, and lint.ts --scripted passes.",
       "assertions": [
         {
           "id": "one-plain-script",
@@ -1007,7 +1007,7 @@
       "id": "paper-theme-on-request",
       "description": "A write-up asked for in the plan look takes the paper theme through apply-theme.ts and is checked with check-theme.ts, not check-tokens.ts.",
       "prompt": "Write up why we moved the sync worker to Durable Objects as a page, in the same paper look as our plan pages, and publish it.",
-      "expected_output": "The assistant builds an ordinary arc-html-response page (not an arc-plan-design plan), puts the paper theme on it with scripts/apply-theme.ts, checks it with lint.sh and check-theme.ts, previews light and dark, and publishes it to Postplan.",
+      "expected_output": "The assistant builds an ordinary arc-html-response page (not an arc-plan-design plan), puts the paper theme on it with scripts/apply-theme.ts, checks it with lint.ts and check-theme.ts, previews light and dark, and publishes it to Postplan.",
       "assertions": [
         {
           "id": "uses-paper-theme",
@@ -1020,7 +1020,7 @@
           "id": "checks-with-check-theme",
           "kind": "output",
           "method": "judge",
-          "prompt": "The page should be checked with scripts/check-theme.ts (and lint.sh), not with arc-design's check-tokens.ts, which compares against the default theme.",
+          "prompt": "The page should be checked with scripts/check-theme.ts (and lint.ts), not with arc-design's check-tokens.ts, which compares against the default theme.",
           "mustPass": true
         },
         {
