@@ -5,7 +5,7 @@ SCRIPT_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../bin" && pwd -P)/run.s
 FIXTURE_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/fixtures" && pwd -P)"
 DOC_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ORIGINAL_PATH="$PATH"
-TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/arc-git-pr-check-test.XXXXXX")"
+TEST_ROOT="$(cd -- "$(mktemp -d "${TMPDIR:-/tmp}/arc-git-pr-check-test.XXXXXX")" && pwd -P)"
 CASE_ROOT=""
 MAIN_WORKTREE=""
 FEATURE_WORKTREE=""
@@ -14,7 +14,7 @@ GH_MODE="normal"
 
 cleanup() {
   if [ -n "${TEST_ROOT:-}" ] && [ -d "$TEST_ROOT" ]; then
-    rm -r -- "$TEST_ROOT"
+    rm -rf -- "$TEST_ROOT"
   fi
 }
 trap cleanup EXIT
@@ -361,8 +361,49 @@ test_rest_creation_after_rate_limit() {
   assert_contains "$output" "created PR via REST: https://example.test/pull/42"
 }
 
+test_ship_queue_modes() {
+  local output
+
+  new_repo ship-queue-auto
+  printf 'queue auto\n' >"$FEATURE_WORKTREE/queue-auto.txt"
+  output="$(run_feature --base main --type feat --summary 'queue with auto' --ship queue 2>&1)"
+  assert_contains "$output" "queued PR #42 for exact-SHA auto-merge"
+  assert_contains "$(cat "$CASE_ROOT/gh-state")" "auto=true"
+
+  new_repo ship-queue-fallback
+  GH_MODE="no-auto-merge"
+  printf 'queue fallback\n' >"$FEATURE_WORKTREE/queue-fallback.txt"
+  output="$(run_feature --base main --type feat --summary 'queue fallback' --ship queue 2>&1)"
+  assert_contains "$output" "squash-merged PR #42 on exact SHA (auto-merge unavailable)"
+  assert_contains "$(cat "$CASE_ROOT/gh-state")" "state=MERGED"
+
+  new_repo ship-queue-behind
+  git -C "$MAIN_WORKTREE" commit -q --allow-empty -m 'advance base'
+  git -C "$MAIN_WORKTREE" push -q
+  printf 'queue behind\n' >"$FEATURE_WORKTREE/queue-behind.txt"
+  if output="$(run_feature --base main --type feat --summary 'queue behind' --ship queue 2>&1)"; then
+    fail "queued a branch behind its base"
+  fi
+  assert_contains "$output" "update the branch and retry"
+
+  new_repo ship-queue-blocked
+  GH_MODE="queue-blocked"
+  printf 'queue blocked\n' >"$FEATURE_WORKTREE/queue-blocked.txt"
+  if output="$(run_feature --base main --type feat --summary 'queue blocked' --ship queue 2>&1)"; then
+    fail "queued a blocked PR"
+  fi
+  assert_contains "$output" "could not enqueue or squash-merge PR #42"
+
+  new_repo ship-queue-dry-run
+  printf 'queue dry\n' >"$FEATURE_WORKTREE/queue-dry.txt"
+  output="$(run_feature --base main --type feat --summary 'queue dry' --ship queue --dry-run 2>&1)"
+  assert_contains "$output" "would enqueue PR after creation"
+  assert_missing "$CASE_ROOT/gh-state"
+}
+
 test_rest_creation_after_rate_limit
 test_behind_branch_refuses_merge
+test_ship_queue_modes
 
 test_requires_merge_mode
 test_documentation_describes_update_main
