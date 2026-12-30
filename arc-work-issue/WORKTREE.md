@@ -13,26 +13,7 @@ Load this when creating or cleaning up a worktree for `arc-work-issue` or `arc-p
 
 ## Arc Pi cwd safety
 
-Arc Pi's native `subagent_spawn` accepts a requested `cwd` only when it is an
-existing directory relative to the current project and its resolved path stays
-inside that project. Keep parallel story worktrees under the repository-local
-`.arc/worktrees/` root, start Arc Pi from the repository root, and pass a child
-path such as `.arc/worktrees/W-000014` as the relative `cwd`. Do not pass an
-absolute path, `../` escape, missing directory, or symlink that resolves outside
-the project.
-
-`.arc/worktrees/` is local runtime state, not a tracked repository change. Add
-it to the clone-local `.git/info/exclude` before creating worktrees; this keeps
-the worktree contents out of status while leaving the repository's tracked
-ignore policy unchanged.
-
-Validate the story key before constructing a worktree path. Accept only
-`W-[0-9]{6}` or `issue-[0-9]+`; reject absolute paths, path separators, `..`,
-whitespace, and other characters. Canonicalize the project, worktree root, and
-target with `realpath`; use `realpath -e` for an existing target and require both
-the root and target to remain inside the project before running
-`git worktree add`. Re-check the root after creating it so a symlink or other
-path change cannot bypass the containment check.
+Keep parallel worktrees under repo-local `.arc/worktrees/` and pass relative paths (e.g. `.arc/worktrees/W-000014`) as child `cwd`, never absolute paths, `..`, or symlinks escaping the repo. Add `.arc/worktrees/` to clone-local `.git/info/exclude`, validate `STORY_KEY` against `^(W-[0-9]{6}|issue-[0-9]+)$`, and verify containment with `realpath` before and after creating the root.
 
 ## Resolve W- ID to issue number
 

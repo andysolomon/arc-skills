@@ -41,7 +41,7 @@ Put the file, number, or command next to any claim a reader could challenge. Com
 
 Proceed without asking on anything reversible. Show the result and let the human redirect afterward.
 
-Stop and ask for these only: commits, pushes, merges, deploys, edits to secrets or env, deletion of data or branches, and anything that reaches a third party.
+On solo repos where exact-SHA CI and required live proof pass, commit, push, and queue or auto-merge without stopping. Stop and ask for deploys, edits to secrets or env, deletion of data or branches, anything that reaches a third party, and merges that touch auth, billing, data schemas, prod infra, or multi-person repos.
 
 If running something would answer the question, run it. Asking is the slow path. Completion: every question put to the human is one no experiment could settle.
 
@@ -55,7 +55,7 @@ Climb as high as the repo allows:
 2. the real surface driven end to end, with the observed end state written down
 3. CI green, plus the changed behavior exercised by hand
 
-CI green on its own is not a verdict. Name the rung you reached. When you cannot reach rung 1 or 2, say so rather than wording the reply so it sounds like you did. Completion: the reply names both the rung and the evidence.
+For UI or user-visible fixes, attach before and after proof on the live app (screenshot, video, or command output). No proof, no merge. CI green on its own is not a verdict. Name the rung you reached; when you cannot reach rung 1 or 2, say so plainly. Completion: the reply names both the rung and the evidence.
 
 ## Context
 
@@ -69,9 +69,9 @@ Write large results to disk and carry the path forward. Completion: no raw dump 
 
 The same correction twice means a rule is missing, not that the agent needs reminding.
 
-On the second occurrence, stop and propose the durable fix: a skill edit, a lint rule, a type, or a check. Show the diff. Do not apply it mid task unless asked.
+On the second occurrence, stop and propose the durable fix: a lint rule, a type, a test, or a skill edit. Show the diff. Do not apply it mid task unless asked.
 
-Prefer a mechanism over more prose. A rule a tool can enforce beats a sentence asking an agent to remember. Completion: the proposal names the file it would change.
+Prefer a mechanism over prose, and never add lint warnings: allow or block. Gate behavioral prose edits behind a blinded A/B check in `arc-eval` and drop rules with zero lift. Completion: the proposal names the file it would change.
 
 ## Prose
 

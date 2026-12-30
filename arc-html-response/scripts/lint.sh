@@ -124,8 +124,8 @@ lint_file() {
       fail "theme \"$theme\" has no themes/$theme.css"
     fi
   fi
-  at=$(awk -v allowed="$allowed" '
-    BEGIN { n = split(allowed, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") ok[a[i]] = 1 }
+  at=$(ALLOWED="$allowed" awk '
+    BEGIN { n = split(ENVIRON["ALLOWED"], a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") ok[a[i]] = 1 }
     { l = $0
       while (match(tolower(l), /<link[[:space:]>\/]/)) {
         l = substr(l, RSTART); e = index(l, ">"); tag = e ? substr(l, 1, e) : l
