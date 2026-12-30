@@ -1,49 +1,50 @@
 Lead routing on Salesforce, in six pull requests
 
-┌─ 6 OF 6 · LWC AND FLOW ─────────────────┐
-│ Rule editor                             │
-│ 340 lines                               │
-│ routingRules.html, routingRules.js,     │
-│ routingRules.test.js,                   │
-│ Lead_Assignment.flow-meta.xml           │
-└─────────────────────────────────────────┘
+┌─ 6 OF 6 · LWC AND FLOW ─────────────┐
+│ Rule editor                         │
+│ 340 lines                           │
+│ routingRules.html, routingRules.js, │
+│ routingRules.test.js,               │
+│ Lead_Assignment.flow-meta.xml       │
+└─────────────────────────────────────┘
       ┆
-┌─ 5 OF 6 · ENTRY POINTS ─────────────────┐
-│ Controller and action                   │
-│ 160 lines                               │
-│ RoutingRulesController.cls,             │
-│ AssignLeadAction.cls,                   │
-│ RoutingRulesControllerTest.cls          │
-└─────────────────────────────────────────┘
+┌─ 5 OF 6 · ENTRY POINTS ─────────────┐
+│ Controller and action               │
+│ 160 lines                           │
+│ RoutingRulesController.cls,         │
+│ AssignLeadAction.cls,               │
+│ RoutingRulesControllerTest.cls      │
+└─────────────────────────────────────┘
       ┆
-┏━ 4 OF 6 · SERVICES ━━━━━━━━━━━━━━━━━━━━━┓
-┃ Routing service                         ┃
-┃ 380 lines                               ┃
-┃ LeadRoutingService.cls,                 ┃
-┃ LeadRoutingServiceTest.cls              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┏━ 4 OF 6 · SERVICES ━━━━━━━━━━━━━━━━━┓
+┃ Routing service                     ┃
+┃ 380 lines                           ┃
+┃ LeadRoutingService.cls,             ┃
+┃ LeadRoutingServiceTest.cls          ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
       ┆
-┌─ 3 OF 6 · DOMAIN ───────────────────────┐
-│ Leads domain                            │
-│ 210 lines                               │
-│ Leads.cls, Leads.trigger, LeadsTest.cls │
-└─────────────────────────────────────────┘
+┌─ 3 OF 6 · DOMAIN ───────────────────┐
+│ Leads domain                        │
+│ 210 lines                           │
+│ Leads.cls, Leads.trigger,           │
+│ LeadsTest.cls                       │
+└─────────────────────────────────────┘
       ┆
-┌─ 2 OF 6 · SELECTORS ────────────────────┐
-│ Rule selector                           │
-│ 120 lines                               │
-│ RoutingRulesSelector.cls,               │
-│ RoutingRulesSelectorTest.cls            │
-└─────────────────────────────────────────┘
+┌─ 2 OF 6 · SELECTORS ────────────────┐
+│ Rule selector                       │
+│ 120 lines                           │
+│ RoutingRulesSelector.cls,           │
+│ RoutingRulesSelectorTest.cls        │
+└─────────────────────────────────────┘
       ┆
-┌─ 1 OF 6 · METADATA ─────────────────────┐
-│ Routing rule object                     │
-│ 150 lines                               │
-│ Routing_Rule__c.object-meta.xml,        │
-│ Region__c.field-meta.xml,               │
-│ Lead_Routing.permissionset-meta.xml     │
-└─────────────────────────────────────────┘
+┌─ 1 OF 6 · METADATA ─────────────────┐
+│ Routing rule object                 │
+│ 150 lines                           │
+│ Routing_Rule__c.object-meta.xml,    │
+│ Region__c.field-meta.xml,           │
+│ Lead_Routing.permissionset-meta.xml │
+└─────────────────────────────────────┘
       ┆
-┌─────────────────────────────────────────┐
-│ main                                    │
-└─────────────────────────────────────────┘
+┌─────────────────────────────────────┐
+│ main                                │
+└─────────────────────────────────────┘

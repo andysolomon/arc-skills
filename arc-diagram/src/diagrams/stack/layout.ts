@@ -9,18 +9,18 @@ import type { StackLayer, StackModel, StackPart } from "./model.ts";
  * A plate is a square seen from above a corner, twice as wide as it is deep. Places on it are
  * `u` and `v`, from 0 at the far corner to 1 at the near one.
  */
-const MARGIN = 48;
+const MARGIN = 32;
 /** Half of a plate's width and of its depth on the page. */
-export const PLATE = { half: 168, depth: 84, corner: 0.09 };
+export const PLATE = { half: 140, depth: 70, corner: 0.09 };
 /** From the bottom of a plate to the top of the next. All but the far sixth of the lower one shows. */
-const CLEAR = 140;
+const CLEAR = 120;
 const THICKNESS = { plain: 14, least: 5, most: 40 };
 /** Shares of the plate's side, and of a block's place on it. */
 const BLOCK = { area: 0.64, fill: 0.68, height: 0.22, corner: 0.1 };
-const LEADER = { gap: 8, length: 48 };
-export const TAG = { size: 10, lineHeight: 16, spacing: 0.1, chars: 40 };
-export const NAME = { size: 16, lineHeight: 20, chars: 30 };
-export const SUB = { size: 11, lineHeight: 16, chars: 44, gap: 2 };
+const LEADER = { gap: 8, length: 32 };
+export const TAG = { size: 10, lineHeight: 16, spacing: 0.1, chars: 34 };
+export const NAME = { size: 16, lineHeight: 20, chars: 26 };
+export const SUB = { size: 11, lineHeight: 16, chars: 36, gap: 2 };
 const LEGEND_MIN_ROW = 480;
 
 /** A flat block: a square with rounded corners, some height, and three sides that show. */
