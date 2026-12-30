@@ -7,8 +7,8 @@
 //   node tests/worst-case.ts <out.html>
 //
 // It builds its <style> from template.html plus the kit's component blocks, so it tests
-// the kit as it is now. tests/test-layout.sh opens the result: nothing may push the page
-// sideways or get cut off. Charts have their own worst case, in tests/test-chart.sh.
+// the kit as it is now. tests/test-layout.ts opens the result: nothing may push the page
+// sideways or get cut off. Charts have their own worst case, in tests/test-chart.ts.
 import { Console, Effect, FileSystem, Path } from "effect";
 import { Argument, Command } from "effect/cli";
 import { failureCode, main, skillDirectory, stop } from "../scripts/lib.ts";

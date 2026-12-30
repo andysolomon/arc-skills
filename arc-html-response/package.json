@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bash tests/test-figure.sh"
+    "test": "node tests/test-figure.ts"
   },
   "dependencies": {
     "@effect/platform-node": "^4.2.2",

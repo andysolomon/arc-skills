@@ -175,7 +175,10 @@ expect before-themes 0 PASS "$(broken before-themes 's|/\* theme: paper\.[^*]*\*
 HTML_DIR="$DIR/../arc-html-response"
 LAYOUT="$HTML_DIR/scripts/check-layout.ts"
 if [ -f "$LAYOUT" ]; then
-  . "$HTML_DIR/tests/packages.sh"; need_packages "$HTML_DIR" "plan layout checks"
+  if [ ! -d "$HTML_DIR/node_modules/effect" ] && ! (cd "$HTML_DIR" && npm ci --no-audit --no-fund > /dev/null 2>&1); then
+    if [ -n "${CI:-}" ]; then echo "FAIL cannot install the packages of $HTML_DIR"; exit 1; fi
+    echo "SKIP plan layout checks (run npm install in $HTML_DIR)"; exit 0
+  fi
   layout_ok() {
     local label="$1" file="$2" out code
     out="$(node "$LAYOUT" "$file" 2>&1)"; code=$?

@@ -74,7 +74,7 @@ const test = Effect.gen(function* () {
     'arc-3d overlay',
   ]);
   assert.deepEqual(namesOf(['arc-design/SKILL.md']), []);
-  assert.deepEqual(namesOf(['arc-html-response/scripts/lint.sh']), ['arc-web-production template']);
+  assert.deepEqual(namesOf(['arc-html-response/scripts/lint.ts']), ['arc-web-production template']);
 
   // 5. Workflow or selector changes run all jobs; unrelated changes run none.
   assert.equal(namesOf(['.github/workflows/ci.yml']).length, JOBS.length);

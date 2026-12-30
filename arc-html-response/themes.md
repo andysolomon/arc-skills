@@ -27,14 +27,14 @@ Read this only when the user names a theme or describes one ("the paper look", "
 3. Check it with `check-theme.ts` instead of `arc-design`'s `check-tokens.ts`, which compares against the default theme:
 
    ```sh
-   bash <skill-dir>/scripts/lint.sh <file.html>
+   node <skill-dir>/scripts/lint.ts <file.html>
    node <skill-dir>/scripts/check-theme.ts <file.html>
    ```
 4. Preview it in both schemes it has: at 728 in its first scheme and at 390 in the other (`paper`: 728 light, 390 dark).
 
 ## Paper
 
-`themes/paper.css` holds it. It is `arc-plan-design`'s `paper` theme ([look.md](../arc-plan-design/look.md) there), value for value: its slide tokens with the second accent, so a write-up and a plan page read as one family. `tests/test-themes.sh` fails if the two drift apart.
+`themes/paper.css` holds it. It is `arc-plan-design`'s `paper` theme ([look.md](../arc-plan-design/look.md) there), value for value: its slide tokens with the second accent, so a write-up and a plan page read as one family. `tests/test-themes.ts` fails if the two drift apart.
 
 - **Accent.** `--hi` is `--red-ink`, so the kit's one accent story (the winning bar, the key box, its route) is red. The headline's `<em>` uses the brighter `--red`, which passes only on large text. Red stays rare: one story per view.
 - **Status.** `PASS` and done are blue (`--ok` is `--blue`), `FAIL` is `--red-ink`, `WARN` is amber (`#8F5700` light, `#F0B54A` dark). Links are ink with an underline, not a colour.
@@ -53,4 +53,4 @@ Read this only when the user names a theme or describes one ("the paper look", "
 
 ## Add a theme
 
-A theme is `themes/<name>.css` with the same parts as `paper.css`: a header with `/* color-scheme: … */` and any `/* link: … */` lines, then `/* ---- theme tokens ---- */` whose first line is `/* theme: <name>. … */` followed by one `:root` block that sets every template token, then `/* ---- theme rules ---- */` beginning `/* theme rules: <name> */`. Add a row to the table above, a section like Paper's, lint cases in `tests/test-themes.sh`, and, if it loads fonts, its links to `lint.sh`. Apply it to [components.html](components.html) and look at every block in both schemes before merging: a theme that breaks one block is not done.
+A theme is `themes/<name>.css` with the same parts as `paper.css`: a header with `/* color-scheme: … */` and any `/* link: … */` lines, then `/* ---- theme tokens ---- */` whose first line is `/* theme: <name>. … */` followed by one `:root` block that sets every template token, then `/* ---- theme rules ---- */` beginning `/* theme rules: <name> */`. Add a row to the table above, a section like Paper's, lint cases in `tests/test-themes.ts`, and, if it loads fonts, its links to `lint.ts`. Apply it to [components.html](components.html) and look at every block in both schemes before merging: a theme that breaks one block is not done.

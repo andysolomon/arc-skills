@@ -1,7 +1,7 @@
 /* The paper theme: arc-plan-design's look on any page (themes.md).
    scripts/apply-theme.ts puts it on a page: "theme tokens" replace the template's token
    block, "theme rules" go at the end of the <style>, and the link lines go after <title>.
-   Keep both parts as they are: check-theme.ts compares the tokens, and lint.sh reads the
+   Keep both parts as they are: check-theme.ts compares the tokens, and lint.ts reads the
    marker on the first line of the token block and allows exactly these three links. */
 /* color-scheme: light dark */
 /* link: <link rel="preconnect" href="https://fonts.googleapis.com"> */

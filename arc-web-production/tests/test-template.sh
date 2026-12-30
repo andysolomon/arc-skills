@@ -29,8 +29,10 @@ step "program lint (pure model and view, past-tense Messages, every Command test
 step "vite build" npm run build
 step "build ships the Geist files" bash -c 'ls dist/assets/Geist-Variable-*.woff2 dist/assets/GeistMono-Variable-*.woff2'
 step "static render has no script" npm run static
-if [ -f "$REPO_DIR/arc-html-response/scripts/lint.sh" ]; then
-  step "static page passes the page lint" bash "$REPO_DIR/arc-html-response/scripts/lint.sh" "$WORK/dist/static.html"
+if [ -f "$REPO_DIR/arc-html-response/scripts/lint.ts" ]; then
+  # lint.ts is TypeScript on Effect: it needs arc-html-response's own packages.
+  [ -d "$REPO_DIR/arc-html-response/node_modules/effect" ] || step "npm ci in arc-html-response (for lint.ts)" npm ci --prefix "$REPO_DIR/arc-html-response" --no-audit --no-fund
+  step "static page passes the page lint" node "$REPO_DIR/arc-html-response/scripts/lint.ts" "$WORK/dist/static.html"
 fi
 if [ -f "$REPO_DIR/arc-design/scripts/check-tokens.ts" ]; then
   # check-tokens.ts is TypeScript on Effect: it needs arc-design's own packages.
