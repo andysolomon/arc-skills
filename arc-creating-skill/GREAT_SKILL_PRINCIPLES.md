@@ -35,8 +35,7 @@ Use compact pretrained concepts to steer behavior. A strong leading word can rep
 
 ## Minimum quality bar
 
-- Frontmatter has `name`, `description` and, unless the skill is model-invoked, `disable-model-invocation: true` with a matching `agents/openai.yaml`.
-- The body has a clear behavior spine.
-- Long templates/checklists live in sibling reference files.
-- The skill states concrete outputs or completion criteria.
-- Adjacent negative behavior is covered by evals when eval infrastructure is present.
+- Frontmatter has `name`, `description` and, unless model-invoked, `disable-model-invocation: true` plus `agents/openai.yaml`.
+- Mechanical rules live in lint, types, or tests; prose holds only durable judgment.
+- Behavioral prose edits prove lift in a blinded A/B `arc-eval` run; zero-lift rules are deleted.
+- Long templates/checklists live in sibling files, and `evals/evals.json` covers positive and adjacent-negative paths.

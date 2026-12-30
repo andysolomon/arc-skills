@@ -7,6 +7,7 @@ name: ci
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -47,20 +48,38 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ -z "$BASE_SHA" ]; then
+              echo "FAIL zero-work guard: pull_request event missing BASE_SHA"
+              exit 1
+            fi
             node scripts/select-ci-jobs.ts --base "$BASE_SHA"
           else
             node scripts/select-ci-jobs.ts --all
+            if ! grep -qx "has-jobs=true" "$GITHUB_OUTPUT"; then
+              echo "FAIL zero-work guard: full run selected zero template jobs"
+              exit 1
+            fi
           fi
 
   checks:
-    name: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Locate Chrome on macOS
+        if: runner.os == 'macOS'
+        run: |
+          if [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then
+            echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+          fi
       - run: bash scripts/ci.sh checks
 
   templates:

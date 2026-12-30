@@ -103,4 +103,12 @@ case "$what" in
   *) echo "usage: bash scripts/ci.sh [checks|templates]"; exit 2 ;;
 esac
 echo "--- $pass passed, $fail failed$([ "$skip" -gt 0 ] && echo ", $skip skipped")"
+if [ "$pass" -eq 0 ] && [ "$fail" -eq 0 ]; then
+  echo "FAIL zero-work guard: no checks ran"
+  exit 1
+fi
+if [ -n "${CI:-}" ] && [ "$skip" -gt 0 ]; then
+  echo "FAIL zero-work guard: $skip check(s) skipped in CI"
+  exit 1
+fi
 [ "$fail" -eq 0 ]

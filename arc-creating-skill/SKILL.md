@@ -4,20 +4,20 @@ description: Creates or revises a skill.
 disable-model-invocation: true
 ---
 
-# Creating Skills
+# Creating skills
 
-Create or revise a skill so it predictably changes agent behavior without carrying unnecessary context.
+Create or revise a skill so it predictably changes agent behavior without carrying unnecessary context. Code, types, and tests enforce mechanics; skills hold only durable judgment.
 
 ## Steps
 
-1. **Classify invocation.** Default to manual-only: the skill starts when the user names it. Choose model-invoked only when the user asks for the skill to start by itself. Then set it up by [INVOCATION.md](INVOCATION.md), which covers each harness and handoffs between skills. Completion: the choice and its reason are stated, and every setting that file lists for it is in place.
-2. **Draft the behavior spine.** Write the smallest ordered steps that make the skill work. End every step with a checkable completion criterion. Completion: each step says how the agent knows that step is done.
-3. **Disclose reference.** Keep only always-needed steps in `SKILL.md`; move branch-specific templates, rubrics, examples, command recipes, and long checklists to linked sibling markdown files. Completion: `SKILL.md` is short enough to scan and every pointer says when to read its target.
-4. **Prune for predictability.** Apply [`GREAT_SKILL_PRINCIPLES.md`](GREAT_SKILL_PRINCIPLES.md): remove duplication, sediment, no-ops, vague encouragement, and weak trigger prose. Prefer one strong leading word over repeated explanation. Completion: every remaining line changes invocation or execution behavior.
-5. **Add eval hooks.** If the repo uses `arc-skill-eval`, add or update `evals/evals.json` with at least one positive path and one adjacent negative. Completion: the skill has runnable coverage or an explicit reason coverage is deferred.
-6. **Check it.** Run the repo's skill checks. In arc-skills that is `node scripts/check-skill-rules.ts` and `npx -y arc-skill-eval audit <skill>`. Completion: both pass, or the reply names what failed.
-7. **Report the contract.** Summarize created/changed files, invocation mode, disclosed references, eval coverage, and any assumptions the user should verify. Completion: the user can run or install the skill from the paths you provide.
+1. **Classify invocation.** Default to manual-only (`disable-model-invocation: true` plus `agents/openai.yaml`). Set up by [INVOCATION.md](INVOCATION.md). For repo-local judgment skills (`design-principles`, `project-goals`, `empirical-research`), scaffold in `.agents/skills/` from [examples/elemental-skills/](examples/elemental-skills/). Completion: mode, reason, and harness files are in place.
+2. **Draft the behavior spine.** Write the smallest ordered steps with a checkable completion criterion on each. Completion: every step states how the agent knows it is done.
+3. **Disclose reference.** Keep always-needed steps in `SKILL.md`; move branch templates, rubrics, and recipes to sibling files with pointers stating when to read them. Completion: `SKILL.md` stays short and every pointer names its trigger.
+4. **Prune and shift left.** Apply [`GREAT_SKILL_PRINCIPLES.md`](GREAT_SKILL_PRINCIPLES.md). Move any rule a lint, type, or test can enforce out of prose, and delete zero-lift lines. Completion: every remaining line holds durable judgment or invocation behavior.
+5. **Add eval hooks.** Add or update `evals/evals.json` with at least one positive path and one adjacent negative. Completion: runnable coverage exists or deferral is stated.
+6. **Check and eval it.** Run `node scripts/check-skill-rules.ts`, `node scripts/check-text.ts`, and `npx -y arc-skill-eval audit <skill>`. For edits to behavioral prose, run a blinded A/B comparison against baseline (per [GREAT_SKILL_PRINCIPLES.md](GREAT_SKILL_PRINCIPLES.md)) and drop edits with zero lift, or state why the model eval was deferred. Completion: static checks pass and behavioral lift is verified or explicitly deferred.
+7. **Report the contract.** Summarize changed files, invocation mode, disclosed references, eval status, and assumptions. Completion: the user can run or install the skill from the paths given.
 
 ## Output contract
 
-Produce file changes, not just advice, when the user asks to create or revise a skill. If information is missing, make the smallest safe assumption and call it out rather than blocking, unless the target skill name is ambiguous.
+Produce file changes, not just advice, when asked to create or revise a skill. Make the smallest safe assumption and state it rather than blocking unless the skill name is ambiguous.

@@ -79,10 +79,15 @@ ThreadingHTTPServer(("127.0.0.1", 18767), H).serve_forever()
 PY
 bad_pid=$!
 trap 'kill "$agent_pid" "$bad_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-for _ in 1 2 3 4 5 10; do
-  curl -sf --max-time 1 http://127.0.0.1:18767/health >/dev/null && break
+ready=0
+for _ in $(seq 1 50); do
+  if curl -sf --max-time 1 http://127.0.0.1:18767/health >/dev/null; then
+    ready=1
+    break
+  fi
   sleep 0.1
 done
+[ "$ready" -eq 1 ] || fail "mock 500 server did not start on 127.0.0.1:18767"
 printf 'bad\thttp://127.0.0.1:18767\n' >"$tmp/bad-machines"
 set +e
 ARC_SKILLS_SYNC_TOKEN="$token" ARC_SKILLS_MACHINES="$tmp/bad-machines" \
@@ -111,9 +116,10 @@ HOME="$home" ARC_SKILLS_REPO="$fixture" ARC_SKILLS_CLONE="$home/.agents/src/arc-
 [ -L "$home/.claude/skills/arc-demo" ] || fail "claude skill was not linked"
 [ -L "$home/.cursor/skills/arc-demo" ] || fail "cursor skill was not linked"
 target="$(readlink -f "$home/.agents/skills/arc-demo")"
+expected="$(readlink -f "$home/.agents/src/arc-skills/arc-demo")"
 case "$target" in
-  "$home/.agents/src/arc-skills/arc-demo") ;;
-  *) fail "skill does not point at the published clone: $target" ;;
+  "$expected") ;;
+  *) fail "skill does not point at the published clone: $target (expected $expected)" ;;
 esac
 
 echo "PASS machine sync"
