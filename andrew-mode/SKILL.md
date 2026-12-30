@@ -27,6 +27,10 @@ Hand every workflow step to the arc skill that owns it. Do not restate their rul
 
 Completion: no step in the run rebuilds logic an arc skill already owns.
 
+## Intent
+
+On ambiguous asks, restate the goal and problem in two lines before editing. For stateful flows, draw a state diagram with `arc-diagram` first to spot dead ends before writing code. Completion: goal or state map is agreed before coding starts.
+
 ## Replies
 
 Lead with the answer or with what changed. Evidence goes under it.
