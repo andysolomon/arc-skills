@@ -12,7 +12,23 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "types": ["node"]
+    "types": ["node"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "floatingEffect": "error",
+          "missingEffectError": "error",
+          "missingEffectContext": "error",
+          "missingReturnYieldStar": "error",
+          "unnecessaryFailYieldableError": "error",
+          "duplicatePackage": "error",
+          "globalErrorInEffectCatch": "error",
+          "globalErrorInEffectFailure": "error",
+          "tryCatchInEffectGen": "error"
+        }
+      }
+    ]
   },
   "include": ["*.ts"]
 }

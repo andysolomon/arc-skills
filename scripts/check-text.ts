@@ -63,7 +63,10 @@ const check = Effect.gen(function* () {
   const pins = new Map<string, Record<string, string>>(); // skill -> { package: version }
   for (const f of tracked.filter((f) => f.endsWith("package.json") && !f.includes("/evals/"))) {
     const text = yield* readText(path.join(root, f));
-    const manifest = yield* Effect.try({ try: () => readManifest(text), catch: (e) => new Error(`${f}: ${e}`) }).pipe(Effect.catch((e) => stop(e.message, 1)));
+    const manifest = yield* Effect.try({
+      try: () => readManifest(text),
+      catch: (e) => ({ _tag: "ManifestError" as const, message: `${f}: ${e}` }),
+    }).pipe(Effect.catch((e) => stop(e.message, 1)));
     const skill = f.split("/")[0] ?? f;
     pins.set(skill, { ...pins.get(skill), ...manifest.dependencies, ...manifest.devDependencies });
   }
