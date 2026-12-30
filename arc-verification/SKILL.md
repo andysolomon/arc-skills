@@ -54,8 +54,8 @@ Completion: the mode is stated.
 | wrong result for an input | property based tests, then unit tests for the cases people argued about |
 | wrong for some order of events, a retry, two people at once | formal verification with TLA+, then integration tests on the real database |
 | a rule that must hold at every size | formal verification with Lean, or property based tests |
-| crashes or hangs on hostile input | fuzz tests |
-| a user can't do the thing any more | `arc-feature-map`, functional and acceptance tests |
+| crashes or hangs on hostile input | fuzz tests; for UI invariants, random-click property fuzzing (`bombadil`) |
+| a user can't do the thing any more | `arc-feature-map`, functional/acceptance tests, and fresh-agent adversarial attack (slow network, huge data, rapid clicks, mid-action close) |
 | another service changed, or we broke its client | contract tests, tap compare |
 | tests that pass whatever the code does | mutation tests. Coverage shows what never ran, not what is checked |
 | the rewrite differs from the old one | shadowing or tap compare on real requests |
