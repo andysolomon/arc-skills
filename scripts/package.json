@@ -8,13 +8,14 @@
     "node": ">=24.2.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && effect-language-service diagnostics --project tsconfig.json"
   },
   "dependencies": {
     "@effect/platform-node": "^4.2.2",
     "effect": "^4.2.2"
   },
   "devDependencies": {
+    "@effect/language-service": "^0.87.5",
     "@types/node": "^25.0.0",
     "typescript": "^5.9.3"
   }

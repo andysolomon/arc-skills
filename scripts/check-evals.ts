@@ -72,8 +72,14 @@ const check = Effect.gen(function* () {
       continue;
     }
     const problems: Array<string> = [];
+    const raw = yield* readText(file);
     let doc: unknown;
-    try { doc = JSON.parse(yield* readText(file)); } catch (e) { problems.push(`not valid JSON: ${e instanceof Error ? e.message : e}`); }
+    const parsed = yield* Effect.try({
+      try: () => JSON.parse(raw) as unknown,
+      catch: (e) => ({ _tag: "JsonParseError" as const, message: e instanceof Error ? e.message : String(e) }),
+    }).pipe(Effect.result);
+    if (parsed._tag === "Failure") problems.push(`not valid JSON: ${parsed.failure.message}`);
+    else doc = parsed.success;
     if (problems.length === 0) problems.push(...evalsProblems(skill, doc));
     if (problems.length) { failed++; yield* Console.log(`FAIL ${skill}`); for (const p of problems) yield* Console.log(`  ${p}`); }
     else yield* Console.log(`PASS ${skill} (${(field(doc, "evals") as ReadonlyArray<unknown>).length} evals)`);
