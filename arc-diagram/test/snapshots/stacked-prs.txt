@@ -1,37 +1,38 @@
 Session expiry, in five pull requests
 
-┌─ 5 OF 5 ───────────────────────────────┐
-│ Sign-out notice                        │
-│ 280 lines                              │
-│ Banner.tsx, useSession.ts, copy.ts,    │
-│ layout.tsx, Banner.test.tsx            │
-└────────────────────────────────────────┘
+┌─ 5 OF 5 ────────────────────────────┐
+│ Sign-out notice                     │
+│ 280 lines                           │
+│ Banner.tsx, useSession.ts, copy.ts, │
+│ layout.tsx, Banner.test.tsx         │
+└─────────────────────────────────────┘
       ┆
-┌─ 4 OF 5 ───────────────────────────────┐
-│ Session routes                         │
-│ 220 lines                              │
-│ route.ts, middleware.ts, route.test.ts │
-└────────────────────────────────────────┘
+┌─ 4 OF 5 ────────────────────────────┐
+│ Session routes                      │
+│ 220 lines                           │
+│ route.ts, middleware.ts,            │
+│ route.test.ts                       │
+└─────────────────────────────────────┘
       ┆
-┏━ 3 OF 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Expiry rules                           ┃
-┃ 310 lines                              ┃
-┃ expiry.ts, refresh.ts, clock.ts,       ┃
-┃ expiry.test.ts                         ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┏━ 3 OF 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Expiry rules                        ┃
+┃ 310 lines                           ┃
+┃ expiry.ts, refresh.ts, clock.ts,    ┃
+┃ expiry.test.ts                      ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
       ┆
-┌─ 2 OF 5 ───────────────────────────────┐
-│ Data access                            │
-│ 160 lines                              │
-│ sessions.ts, sessions.test.ts          │
-└────────────────────────────────────────┘
+┌─ 2 OF 5 ────────────────────────────┐
+│ Data access                         │
+│ 160 lines                           │
+│ sessions.ts, sessions.test.ts       │
+└─────────────────────────────────────┘
       ┆
-┌─ 1 OF 5 ───────────────────────────────┐
-│ Schema and flag                        │
-│ 90 lines                               │
-│ expires_at.sql, flags.ts               │
-└────────────────────────────────────────┘
+┌─ 1 OF 5 ────────────────────────────┐
+│ Schema and flag                     │
+│ 90 lines                            │
+│ expires_at.sql, flags.ts            │
+└─────────────────────────────────────┘
       ┆
-┌────────────────────────────────────────┐
-│ main                                   │
-└────────────────────────────────────────┘
+┌─────────────────────────────────────┐
+│ main                                │
+└─────────────────────────────────────┘
