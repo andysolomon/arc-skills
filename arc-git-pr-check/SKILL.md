@@ -19,7 +19,8 @@ Take the current branch to a shipped PR through one script. The leading word is 
 
    | Mode | What happens after the PR is open |
    |---|---|
-   | `--ship auto` (default) | Enables squash auto-merge and stops. Fails where the repo doesn't allow auto-merge; use `merge` there. |
+   | `--ship auto` (default) | Enables squash auto-merge and stops. Fails where the repo doesn't allow auto-merge; use `queue` or `merge` there. |
+   | `--ship queue` | Fail-closed exact-SHA lander: verifies base is current, joins merge queue/auto-merge when available, or squash-merges on exact SHA when green. |
    | `--ship merge` | Squash-merges now. Fails if checks or branch protection block it, or if the PR's base has commits this branch lacks. |
    | `--ship pr` | Stops with the PR open, for review through `arc-pr-review-loop`. |
 

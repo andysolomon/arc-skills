@@ -167,8 +167,17 @@ case "$SUBCOMMAND" in
     done
 
     if [ "$IS_AUTO" -eq 1 ]; then
+      if [ "$MODE" = "no-auto-merge" ] || [ "$MODE" = "queue-blocked" ]; then
+        echo "auto-merge is not allowed for this repository" >&2
+        exit 1
+      fi
       write_state OPEN true main "$(state_value head)"
       exit 0
+    fi
+
+    if [ "$MODE" = "queue-blocked" ]; then
+      echo "required checks pending" >&2
+      exit 1
     fi
 
     make_squash_merge

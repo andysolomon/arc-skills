@@ -47,6 +47,7 @@ Options:
   --summary <text>       Conventional commit summary (used for commit message and branch slug)
   --base <branch>        Override default base branch for PR creation
   --ship <mode>          auto (default): enable squash auto-merge and stop
+                         queue: fail-closed exact-SHA enqueue (auto-merge/merge queue, else squash-merge)
                          merge: squash-merge the PR now (fails if checks/permissions block it)
                          pr: stop after PR creation; do not merge or enable auto-merge
   --update-main          after a confirmed merge, fast-forward the default branch and
@@ -452,9 +453,9 @@ while [ $# -gt 0 ]; do
     --ship)
       SHIP="${2:-}"
       case "$SHIP" in
-        auto|merge|pr) ;;
+        auto|queue|merge|pr) ;;
         *)
-          echo "--ship must be one of auto|merge|pr" >&2
+          echo "--ship must be one of auto|queue|merge|pr" >&2
           exit 1
           ;;
       esac
@@ -666,6 +667,7 @@ if [ "$PR_EXISTS" = "0" ]; then
     DETAIL_PR="would create PR '$CURRENT_BRANCH' -> '$DEFAULT_BRANCH'"
     case "$SHIP" in
       auto) STEP_MERGE="done"; DETAIL_MERGE="would enable squash auto-merge after PR creation" ;;
+      queue) STEP_MERGE="done"; DETAIL_MERGE="would enqueue PR after creation (exact-SHA check, auto-merge/queue or squash-merge)" ;;
       merge)
         STEP_MERGE="done"
         DETAIL_MERGE="would squash-merge after PR creation"
@@ -762,6 +764,30 @@ elif [ "$PR_STATE" = "OPEN" ]; then
           DETAIL_MERGE="squash-merged PR #$PR_NUMBER"
         else
           fail_step merge "failed to squash-merge PR #$PR_NUMBER (checks pending or blocked?)"
+        fi
+      fi
+      ;;
+    queue)
+      if [ "$HAS_AUTOMERGE" = "true" ]; then
+        STEP_MERGE="skipped"
+        DETAIL_MERGE="PR #$PR_NUMBER already queued/auto-merge enabled"
+      elif [ "$DRY_RUN" -eq 1 ]; then
+        STEP_MERGE="done"
+        DETAIL_MERGE="would enqueue PR #$PR_NUMBER (exact-SHA check, auto-merge/queue or squash-merge)"
+      else
+        MERGE_HEAD="$(git rev-parse HEAD)"
+        if ! MERGE_BASE="$(gh pr view "$PR_NUMBER" --json baseRefName --jq '.baseRefName')" ||
+           ! git fetch --quiet origin "refs/heads/$MERGE_BASE" ||
+           ! git merge-base --is-ancestor FETCH_HEAD "$MERGE_HEAD"; then
+          fail_step merge "could not confirm PR #$PR_NUMBER contains its current base; update the branch and retry"
+        elif gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$MERGE_HEAD" >/dev/null 2>&1; then
+          STEP_MERGE="done"
+          DETAIL_MERGE="queued PR #$PR_NUMBER for exact-SHA auto-merge"
+        elif gh pr merge "$PR_NUMBER" --squash --match-head-commit "$MERGE_HEAD" >/dev/null 2>&1; then
+          STEP_MERGE="done"
+          DETAIL_MERGE="squash-merged PR #$PR_NUMBER on exact SHA (auto-merge unavailable)"
+        else
+          fail_step merge "could not enqueue or squash-merge PR #$PR_NUMBER (checks pending/failing or blocked)"
         fi
       fi
       ;;
