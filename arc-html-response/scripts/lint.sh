@@ -61,6 +61,28 @@ script_lines() {
   ' "$2" | head -5 | paste -sd, -
 }
 
+# Same, but only visible prose outside <style>, <script>, <svg>, <pre>, <code> and HTML tags.
+# Pattern must be lowercase.
+prose_lines() {
+  awk -v re="$1" '
+    {
+      l = tolower($0)
+      if (!in_skip) {
+        if (l ~ /<(style|script|svg|pre)[[:space:]>]/) {
+          if (l !~ /<\/(style|script|svg|pre)>/) { in_skip = 1; next }
+          gsub(/<(style|script|svg|pre)[^>]*>.*<\/(style|script|svg|pre)>/, "", l)
+        }
+      } else {
+        if (l ~ /<\/(style|script|svg|pre)>/) { in_skip = 0; sub(/.*<\/(style|script|svg|pre)>/, "", l) }
+        else next
+      }
+      gsub(/<code[^>]*>[^<]*<\/code>/, "", l)
+      gsub(/<[^>]+>/, " ", l)
+      if (l ~ re) print NR
+    }
+  ' "$2" | head -5 | paste -sd, -
+}
+
 # SVGs (first 5, by line of the opening tag) that are not aria-hidden and lack
 # a <title> or a <desc>. Screen readers otherwise announce a blank image.
 svg_unnamed() {
@@ -148,6 +170,8 @@ lint_file() {
 
   # Privacy: Postplan pages are public to anyone with the link.
   at=$(doc_lines '(/home/|/Users/|/tmp/|/private/var/)' "$file");      [ -n "$at" ] && fail "local path at line $at; use repo-relative paths"
+  at=$(grep -En -- '[a-zA-Z][a-zA-Z0-9+.-]*://[^[:space:]:@/"'\''<>`]*:[^[:space:]:@/"'\''<>`]+@|-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----|sk-ant-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9]{32,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abeprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|whsec_[A-Za-z0-9_-]{12,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.' "$file" | cut -d: -f1 | head -5 | paste -sd, -)
+  [ -n "$at" ] && fail "possible secret or credential at line $at; redact keys, tokens and password URLs"
 
   # Motion rules.
   # An animation in use (not `animation:none`) needs a reduced-motion guard somewhere.
@@ -178,6 +202,8 @@ lint_file() {
   grep -Eqi '<title>[^<]+</title>' "$file"     || warn "no <title>"
   grep -Eqi "name=${Q}viewport" "$file"        || warn "no viewport meta"
   at=$(grep -n '—' "$file" | cut -d: -f1 | head -5 | paste -sd, -); [ -n "$at" ] && warn "em dash at line $at; house style avoids them"
+  at=$(prose_lines '(^|[^a-z])(utiliz(e|es|ed|ing)|prior to|in order to|leverag(e|es|ed|ing)|commenc(e|es|ed)|facilitat(e|es|ed)|it is important to note)([^a-z]|$)' "$file")
+  [ -n "$at" ] && warn "wordy filler at line $at; prefer plain words (use, before, to, start)"
 
   if [ "$fails" -eq 0 ]; then
     echo "  PASS ($warns warning(s), $bytes bytes)"

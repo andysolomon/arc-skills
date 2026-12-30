@@ -29,6 +29,22 @@ out="$(node "$skill/scripts/figure.ts" "$work/page.html" --shots "$work/shots" 2
 if [ "$code" -eq 0 ] && grep -q "^lint:" <<<"$out" && grep -q "^layout:" <<<"$out" && grep -q "^tokens:" <<<"$out"; then ok "figure.ts checks a hand-drawn page"; else no "figure.ts checks a hand-drawn page" "$out"; fi
 if [ -f "$work/shots/sheet.png" ]; then ok "figure.ts writes one combined screenshot"; else no "figure.ts writes one combined screenshot" "$out"; fi
 
+mkdir -p "$work/repo/src"
+printf 'line 1\nline 2\nline 3\n' > "$work/repo/src/app.ts"
+node --input-type=module -e '
+import { readFileSync, writeFileSync } from "node:fs";
+const t = readFileSync(process.argv[1], "utf8");
+const okBody = `<main><h1>Refs ok</h1><p>See <code>src/app.ts:1-3</code>.</p></main>`;
+const badBody = `<main><h1>Refs bad</h1><p>See <code>src/app.ts:1-9</code> and <span class="at">src/missing.ts:4</span>.</p></main>`;
+writeFileSync(process.argv[2], t.replace(/<main>[\s\S]*<\/main>/, okBody));
+writeFileSync(process.argv[3], t.replace("</style>", ".at{color:var(--dim)}\n</style>").replace(/<main>[\s\S]*<\/main>/, badBody));
+' "$skill/template.html" "$work/refs-ok.html" "$work/refs-bad.html"
+
+out="$(node "$skill/scripts/figure.ts" "$work/refs-ok.html" --root "$work/repo" --shots "$work/shots-ok" 2>&1)"; code=$?
+if [ "$code" -eq 0 ] && grep -q "^refs: ok (1 verified)" <<<"$out"; then ok "figure.ts verifies valid path:line refs"; else no "figure.ts verifies valid path:line refs" "$out"; fi
+out="$(node "$skill/scripts/figure.ts" "$work/refs-bad.html" --root "$work/repo" --shots "$work/shots-bad" 2>&1)"; code=$?
+if [ "$code" -eq 0 ] && grep -q "exceeds file length (3 lines)" <<<"$out" && grep -q "file not found" <<<"$out"; then ok "figure.ts warns on out-of-range and missing path:line refs"; else no "figure.ts warns on out-of-range and missing path:line refs" "$out"; fi
+
 if [ -f "$skill/../arc-diagram/src/cli.ts" ] && [ -d "$skill/../arc-diagram/node_modules" ]; then
   printf 'flowchart TB\n  A([Browser]) -->|request| B[API]\n  B --> C[(Store)]\n' > "$work/flow.mmd"
   out="$(node "$skill/scripts/figure.ts" "$work/page.html" --diagram "$work/flow.mmd" --shots "$work/shots2" 2>&1)"; code=$?

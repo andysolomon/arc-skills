@@ -16,6 +16,7 @@
  *   --slot <name>          which [data-diagram] slot (default main; else first .dd-wrap)
  *   --arc-diagram <dir>    arc-diagram skill folder (default ../arc-diagram)
  *   --shots <dir>          screenshots folder (default <page dir>/shots)
+ *   --root <dir>           workspace root for checking path:line citations (default cwd)
  *   --scripted             lint a scripted-rung page
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
@@ -188,7 +189,82 @@ const reportCheck = (label: string, res: RunResult): Effect.Effect<number> =>
     return 1;
   });
 
-const runChecks = Effect.fn("runChecks")(function* (skillDir: string, page: string, shots: string, scripted: boolean) {
+const REF_PATTERN = /^([^\s:<>`]+):(\d+)(?:-(\d+))?$/;
+const FILE_LIKE = /\/|\.[A-Za-z][\w-]*$/;
+const SECRET_REF = /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)|\.git\/|\.ssh\/|\.aws\/|id_(?:rsa|dsa|ecdsa|ed25519))/i;
+
+/** Checks repo-relative `path:line` citations in `<code>` and `.at` spans against baseDir. */
+const checkWorkspaceRefs = Effect.fn("checkWorkspaceRefs")(function* (page: string, baseDir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const raw = yield* fs.readFileString(page);
+  const cleaned = raw
+    .replace(/<style\b[\s\S]*?<\/style>/gi, "")
+    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+  const candidates = new Set<string>();
+  for (const m of cleaned.matchAll(/<(?:code\b[^>]*|span\b[^>]*\bclass="[^"]*\bat\b[^"]*"[^>]*)>([^<]+)<\/(?:code|span)>/gi)) {
+    const text = m[1]!.trim();
+    if (text) candidates.add(text);
+  }
+  const warnings: Array<string> = [];
+  const checked = new Map<string, { readonly missing?: boolean; readonly dir?: boolean; readonly lines?: number } | null>();
+  let verifiedCount = 0;
+
+  for (const cand of candidates) {
+    const m = REF_PATTERN.exec(cand);
+    if (!m) continue;
+    const refPath = m[1]!;
+    if (!FILE_LIKE.test(refPath) || path.isAbsolute(refPath) || /^[~\\]/.test(refPath) || refPath.includes("\\")) continue;
+    if (SECRET_REF.test(refPath)) continue;
+    const from = Number(m[2]);
+    const to = m[3] !== undefined ? Number(m[3]) : from;
+
+    if (!checked.has(refPath)) {
+      const full = path.resolve(baseDir, refPath);
+      const rel = path.relative(baseDir, full);
+      if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+        checked.set(refPath, null);
+      } else if (!(yield* fs.exists(full))) {
+        const top = refPath.split("/")[0]!;
+        const topExists = refPath.includes("/") && (yield* fs.exists(path.join(baseDir, top)));
+        checked.set(refPath, topExists ? { missing: true } : null);
+      } else {
+        const info = yield* fs.stat(full).pipe(Effect.catch(() => Effect.succeed(undefined)));
+        if (info?.type === "Directory") {
+          checked.set(refPath, { dir: true });
+        } else if (info?.type === "File") {
+          const text = yield* fs.readFileString(full).pipe(Effect.catch(() => Effect.succeed("")));
+          const lines = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").length;
+          checked.set(refPath, { lines });
+        } else {
+          checked.set(refPath, null);
+        }
+      }
+    }
+
+    const file = checked.get(refPath);
+    if (!file) continue;
+    verifiedCount += 1;
+    if (from < 1) warnings.push(`\`${cand}\`: lines start at 1`);
+    else if (to < from) warnings.push(`\`${cand}\`: reversed range (write ${refPath}:${to}-${from})`);
+    else if (file.missing) warnings.push(`\`${cand}\`: file not found in ${baseDir}`);
+    else if (file.dir) warnings.push(`\`${cand}\`: is a directory, not a file`);
+    else if (file.lines !== undefined && to > file.lines) {
+      warnings.push(`\`${cand}\`: exceeds file length (${file.lines} lines)`);
+    }
+  }
+
+  if (warnings.length > 0) {
+    yield* Console.log(`refs: ${warnings.length} warning(s)`);
+    for (const w of warnings) yield* Console.log(`  WARN ${w}`);
+  } else if (verifiedCount > 0) {
+    yield* Console.log(`refs: ok (${verifiedCount} verified)`);
+  }
+});
+
+const runChecks = Effect.fn("runChecks")(function* (skillDir: string, page: string, shots: string, rootDir: string, scripted: boolean) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   let failures = 0;
@@ -197,6 +273,7 @@ const runChecks = Effect.fn("runChecks")(function* (skillDir: string, page: stri
     "lint",
     yield* runCommand("bash", [path.join(skillDir, "scripts", "lint.sh"), ...lintArgs]),
   );
+  yield* checkWorkspaceRefs(page, rootDir);
   yield* fs.makeDirectory(shots, { recursive: true });
   failures += yield* reportCheck(
     "layout",
@@ -239,6 +316,10 @@ const figureCommand = Command.make(
     shots: Flag.String("shots").pipe(
       Flag.optional,
       Flag.withDescription("Screenshots folder (default <page dir>/shots)"),
+    ),
+    root: Flag.String("root").pipe(
+      Flag.optional,
+      Flag.withDescription("Workspace root for path:line citation checks (default cwd)"),
     ),
     scripted: Flag.Boolean("scripted").pipe(
       Flag.withDefault(false),
@@ -332,7 +413,8 @@ const figureCommand = Command.make(
         }
         yield* Console.log(`charts: ${args.chart.map((file) => path.basename(file, ".mmd")).join(", ")}`);
       }
-      let failures = yield* runChecks(skillDir, page, shots, args.scripted);
+      const rootDir = Option.isSome(args.root) ? path.resolve(args.root.value) : process.cwd();
+      let failures = yield* runChecks(skillDir, page, shots, rootDir, args.scripted);
       const desktopFile = path.join(shots, "728-dark.png");
       const phoneFile = path.join(shots, "390-dark.png");
       if ((yield* fs.exists(desktopFile)) && (yield* fs.exists(phoneFile))) {

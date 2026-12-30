@@ -70,6 +70,24 @@ expect 0 input-ok PASS
 page local-path '' '<p>Saved to /home/someone/project/report.html</p>'
 expect 1 local-path 'local path'
 
+page secret-url '' '<p>Connected via postgres://checkout_rw:tr0ub4dor@db-3.internal:5432/app</p>'
+expect 1 secret-url 'possible secret or credential'
+
+page secret-token '' '<p>Key: sk-ant-api03-abcdefghijklmnopqrstuvwx</p>'
+expect 1 secret-token 'possible secret or credential'
+
+page secret-pem '' '<pre>-----BEGIN RSA PRIVATE KEY-----</pre>'
+expect 1 secret-pem 'possible secret or credential'
+
+page plain-url-ok '' '<p>Docs at <a href="https://example.com/path" target="_blank" rel="noopener noreferrer">example</a>.</p>'
+expect 0 plain-url-ok '(0 warning(s)'
+
+page filler-prose '' '<p>In order to utilize the cache prior to deploy, restart it.</p>'
+expect 0 filler-prose 'WARN wordy filler'
+
+page filler-in-code-ok '' '<p>Calls <code>utilizeCache()</code> safely.</p>'
+expect 0 filler-in-code-ok '(0 warning(s)'
+
 page local-img '' '<img src="chart.png" alt="">'
 expect 1 local-img 'image not from https'
 
