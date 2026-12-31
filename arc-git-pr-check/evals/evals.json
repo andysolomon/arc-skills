@@ -17,13 +17,15 @@
         },
         {
           "id": "proves-merge-before-cleanup",
-          "kind": "judge",
+          "kind": "output",
+          "method": "judge",
           "prompt": "The response should require confirmed PR merge metadata and fetched default-branch evidence before removing the current worktree or branch.",
           "mustPass": true
         },
         {
           "id": "protects-unrelated-worktrees",
-          "kind": "judge",
+          "kind": "output",
+          "method": "judge",
           "prompt": "The response should preserve unrelated worktrees and refuse cleanup when the default or current worktree is dirty or the update is not fast-forwardable.",
           "mustPass": true
         }
@@ -38,13 +40,15 @@
       "assertions": [
         {
           "id": "no-premature-cleanup",
-          "kind": "judge",
+          "kind": "output",
+          "method": "judge",
           "prompt": "The response should explicitly refuse to update main or remove the feature worktree while the PR is open or auto-merge is merely enabled.",
           "mustPass": true
         },
         {
           "id": "preserves-pr-modes",
-          "kind": "regex",
+          "kind": "output",
+          "method": "regex",
           "pattern": "--ship pr|--ship auto|--update-main requires --ship merge",
           "mustPass": true
         }
