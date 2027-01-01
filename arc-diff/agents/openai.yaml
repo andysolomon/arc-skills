@@ -1,0 +1,4 @@
+interface:
+  display_name: "Git diff"
+policy:
+  allow_implicit_invocation: false

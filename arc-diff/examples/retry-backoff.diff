@@ -1,0 +1,58 @@
+Subject: [PATCH] Cap retry backoff and round invoice totals in cents
+
+diff --git a/src/sync/retry.ts b/src/sync/retry.ts
+index 4a1b2c3..9f8e7d6 100644
+--- a/src/sync/retry.ts
++++ b/src/sync/retry.ts
+@@ -4,9 +4,12 @@ export interface RetryPolicy {
+   readonly baseDelayMs: number;
+ }
+ 
+-export const nextDelay = (attempt: number, baseMs = 100): number => {
+-  return baseMs * 2 ** attempt;
++export const MAX_ATTEMPTS = 5;
++
++export const nextDelay = (attempt: number, baseMs = 100, capMs = 5_000): number => {
++  const clamped = Math.min(attempt, MAX_ATTEMPTS);
++  const delay = baseMs * 2 ** clamped;
++  return Math.min(delay, capMs);
+ };
+ 
+ export const shouldRetry = (status: number): boolean => status === 429 || status >= 500;
+diff --git a/src/billing/money.ts b/src/billing/money.ts
+new file mode 100644
+index 0000000..1122334
+--- /dev/null
++++ b/src/billing/money.ts
+@@ -0,0 +1,7 @@
++/** Integer-cents arithmetic for invoice totals. */
++export const sumCents = (items: ReadonlyArray<number>): number =>
++  items.reduce((total, cents) => total + cents, 0);
++
++export const applyTax = (subtotalCents: number, rate: number): number =>
++  Math.round(subtotalCents * (1 + rate));
++
+diff --git a/src/billing/legacy-round.ts b/src/billing/legacy-round.ts
+deleted file mode 100644
+index 7766554..0000000
+--- a/src/billing/legacy-round.ts
++++ /dev/null
+@@ -1,4 +0,0 @@
+-export const roundLine = (dollars: number): number => {
+-  // Rounds each line separately, causing 1-cent drift on multi-line invoices.
+-  return Number(dollars.toFixed(2));
+-};
+diff --git a/src/sync/client.ts b/src/sync/http-client.ts
+similarity index 82%
+rename from src/sync/client.ts
+rename to src/sync/http-client.ts
+index a1b2c3d..e4f5a6b 100644
+--- a/src/sync/client.ts
++++ b/src/sync/http-client.ts
+@@ -12,5 +12,5 @@ export const fetchWithRetry = async (url: string, attempt = 0) => {
+   const res = await fetch(url);
+-  if (!res.ok && shouldRetry(res.status)) {
++  if (!res.ok && attempt < MAX_ATTEMPTS && shouldRetry(res.status)) {
+     await sleep(nextDelay(attempt));
+     return fetchWithRetry(url, attempt + 1);
+   }
