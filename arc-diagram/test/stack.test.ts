@@ -142,7 +142,7 @@ describe("a flowchart read as a stack", () => {
     assert.deepEqual(warnings, ["only 2 focal nodes are drawn; ignored t", "an exploded stack has no focal edges; mark a layer with focal-node", `the size of b doesn't start with a number: "large"`]);
     assert.deepEqual(layers.map((l) => l.role), ["focal", "backend", "focal", "backend"]);
     assert.ok((await render("flowchart TB\n %% @arc view: sideways\n a --> b")).warnings.includes(`couldn't read "%% @arc view: sideways"`));
-    for (const other of ["stateDiagram-v2\n a --> b", "classDiagram\n A --> B", "sequenceDiagram\n A->>B: hi", "erDiagram\n A ||--o{ B : has", "gantt\n dateFormat YYYY-MM-DD\n Task :t1, 2026-04-01, 3d"]) {
+    for (const other of ["stateDiagram-v2\n a --> b", "classDiagram\n A --> B", "sequenceDiagram\n A->>B: hi", "erDiagram\n A ||--o{ B : has", "gantt\n dateFormat YYYY-MM-DD\n Task :t1, 2026-04-01, 3d", "treeView\n  src/\n    app.ts"]) {
       const { warnings, engine } = await render(other.replace("\n", "\n %% @arc view: exploded\n"));
       assert.deepEqual(warnings.filter((w) => w.includes("exploded")), ["didn't draw it as an exploded stack: only a flowchart has that view"], engine);
     }

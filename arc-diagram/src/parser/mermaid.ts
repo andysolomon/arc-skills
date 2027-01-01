@@ -296,6 +296,16 @@ const resolveMermaidCssVars = (svg: string, theme: ResolvedTheme): string => {
     "--_rqb": t.backendFill,
     "--_rqc": t.muted,
     "--_rqs": "1.3px",
+
+    // TreeView (fallback)
+    "--_tvf": "13px",
+    "--_tvl": t.ink,
+    "--_tvr": t.link,
+    "--_tvn": t.muted,
+    "--_tvi": t.muted,
+    "--_tvd": t.muted,
+    "--_tvh": t.accentTint,
+    "--_tvk": t.accent,
   };
 
   // Extract concrete fallback values declared in Mermaid's root style="--_x:var(--mermaid-y, #hex)"

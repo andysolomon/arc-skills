@@ -1,0 +1,13 @@
+Project layout
+
+  /
+  '-- my-project/
+      +-- src/
+>     |   +-- App.tsx      main component
+      |   +-- index.ts     entry point
+      |   '-- styles.css
+      +-- data/
+      |   '-- model.bin
+      +-- .env             environment variables
+      +-- Dockerfile
+      '-- package.json

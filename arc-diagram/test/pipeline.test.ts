@@ -737,4 +737,58 @@ describe("end-to-end rendering pipeline", () => {
       assert.deepEqual([...out.drawioSvg!.matchAll(/ link=&quot;(.*?)&quot;/g)].map((m) => m[1]), ["docs/b.html"]);
     });
   }
+
+  it("draws a curated treeView in every format, with full dark CSS for --mode auto", async () => {
+    const source = readFileSync(join(rootDir, "examples", "project-tree.mmd"), "utf8");
+    const out = await Effect.runPromise(
+      renderDiagram(source, {
+        theme: "arc",
+        mode: "auto",
+        dots: true,
+        formats: ["svg", "drawio.svg", "html", "png", "ascii", "ansi", "parts.json"],
+      }),
+    );
+    assert.equal(out.diagramType, "treeView");
+    assert.equal(out.engine, "curated-treeview");
+    assert.equal(out.fallbackReason, undefined);
+    assert.deepEqual(out.warnings, []);
+    assert.equal(out.title, "Project layout");
+    assert.match(out.svg, /data-arc-diagram="treeview"/);
+    assert.match(out.svg, /@media \(prefers-color-scheme: dark\)/);
+    assert.match(out.svg, /arc-diagram-mermaid-source/);
+    for (const text of ["my-project", "App.tsx", "main component", "Entry point", "Dockerfile", "environment variables"]) {
+      assert.ok(out.svg.includes(text), `SVG missing "${text}"`);
+    }
+    // Every CSS class painted in the SVG has a matching dark-mode rule.
+    const css = /<style>(@media[^]*?)<\/style>/.exec(out.svg)?.[1] ?? "";
+    const body = out.svg.replace(/<style>[^]*?<\/style>/g, "");
+    const classes = new Set([...body.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(" ")));
+    assert.deepEqual(
+      [...classes].filter((c) => !css.includes(`.${c} `) && !css.includes(`.${c},`)),
+      [],
+    );
+    assert.match(out.drawioSvg ?? "", /content="&lt;mxfile/);
+    assert.match(out.html ?? "", /data-arc-diagram="treeview"/);
+    assert.ok(out.png !== undefined && Buffer.from(out.png.subarray(0, 4)).equals(PNG_MAGIC));
+    assert.ok(out.ascii !== undefined && out.ascii.includes("App.tsx") && out.ascii.includes("main component"));
+    assert.ok(out.ansi !== undefined && out.ansi.includes("\x1b["));
+    assert.ok(out.parts !== undefined && out.parts.nodes.length === 11 && out.parts.edges.length === 10);
+  });
+
+  it("falls back to themed Mermaid for empty treeView or --engine mermaid", async () => {
+    const empty = await Effect.runPromise(renderDiagram("treeView\n", { formats: ["svg"] }));
+    assert.equal(empty.engine, "mermaid-fallback");
+    assert.match(empty.fallbackReason ?? "", /no nodes/);
+
+    const forcedMermaid = await Effect.runPromise(
+      renderDiagram("treeView\n  src/\n    App.tsx :::highlight ## main", {
+        engine: "mermaid",
+        theme: "arc",
+        mode: "dark",
+        formats: ["svg"],
+      }),
+    );
+    assert.equal(forcedMermaid.engine, "mermaid-fallback");
+    assert.ok(!forcedMermaid.svg.includes("var(--_tv"), "treeView fallback CSS variables should resolve");
+  });
 });

@@ -1,6 +1,6 @@
 ---
 name: formal-arc-diagram
-description: Checks arc-diagram's claims against its real code - that curated sequence, flowchart, state, entity relationship, class and Gantt diagrams draw nothing off the canvas, by property tests. Use after a change to arc-diagram's layout, parser or tests, when a claim is stale, or before promising that labels and notes are never cut off.
+description: Checks arc-diagram's claims against its real code - that curated sequence, flowchart, state, entity relationship, class, Gantt and treeView diagrams draw nothing off the canvas, by property tests. Use after a change to arc-diagram's layout, parser or tests, when a claim is stale, or before promising that labels and notes are never cut off.
 ---
 
 # Formal claims of arc-diagram
@@ -21,6 +21,7 @@ node $F verify           # check, run and every break, about a minute
 | `er-nothing-off-canvas` | The same for entity relationship diagrams, with their cards, crow's feet and self-references. | 1,000 diagrams |
 | `class-nothing-off-canvas` | The same for class diagrams, with their cards, namespaces, notes and numbers. | 1,000 diagrams |
 | `gantt-nothing-off-canvas` | The same for Gantt charts, with their sections, bars, milestones, markers, ticks and dependencies. | 1,000 diagrams |
+| `treeview-nothing-off-canvas` | The same for tree views, with their rows, icons, tags, descriptions, highlights, connectors and legend. | 1,000 diagrams |
 
 The claims run the `properties.test.ts` files in `arc-diagram/test` that `npm test` runs, so there is one copy of each property. `claims/nothing-off-canvas/check.ts` turns each run into `compared <n>`, or `differ <n>` with the shrunk source.
 

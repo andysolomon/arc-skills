@@ -15,6 +15,7 @@ import sequence from "./sequence/extension.ts";
 import type { DiagramParts } from "./shared/parts.ts";
 import type { CuratedView } from "./shared/svg.ts";
 import state from "./state/extension.ts";
+import treeview from "./treeview/extension.ts";
 
 export interface CuratedRenderRequest extends DrawRequest {
   readonly framed: boolean;
@@ -143,7 +144,7 @@ const themes = (arc: ArcDiagramApi): void => {
  */
 export const BUILT_IN: Registry = extend(
   { diagrams: new Map(), themes: new Map() },
-  [themes, sequence, flowchart, state, er, classDiagram, gantt].map((register) => {
+  [themes, sequence, flowchart, state, er, classDiagram, gantt, treeview].map((register) => {
     const { api, contribution } = recorder();
     register(api);
     return contribution;

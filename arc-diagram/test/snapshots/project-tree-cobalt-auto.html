@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-eui="lang">
+<head>
+<meta charset="utf-8">
+<title data-eui>Project layout · Arc Diagram</title><meta name="viewport" content="width=device-width, initial-scale=1.0" data-eui><style data-eui>*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  color-scheme: light dark;
+  --arc-paper: #f5f7fa;
+  --arc-paper-2: #e7edf5;
+  --arc-ink: #121c2d;
+  --arc-muted: #42526b;
+  --arc-soft: #526480;
+  --arc-rule: rgba(18,28,45,0.12);
+  --arc-rule-solid: #c4d0e0;
+  --arc-accent: #2553c4;
+  --arc-link: #0e6b8a;
+  --arc-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif;
+  --arc-serif: 'Newsreader', ui-serif, Georgia, 'Liberation Serif', 'Times New Roman', serif;
+  --arc-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+body {
+  font-family: var(--arc-sans);
+  background: var(--arc-paper);
+  color: var(--arc-ink);
+  padding: 2rem 1.5rem;
+}
+.arc-shell {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+}
+.arc-eyebrow {
+  font-family: var(--arc-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--arc-muted);
+  margin-bottom: 0.45rem;
+}
+.arc-title {
+  font-family: var(--arc-serif);
+  font-size: clamp(1.5rem, 2.2vw + 0.75rem, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--arc-ink);
+  margin-bottom: 1.25rem;
+}
+.arc-canvas {
+  width: 100%;
+  overflow-x: auto;
+  
+}
+.arc-canvas svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.arc-footer {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--arc-rule);
+  padding-top: 0.75rem;
+}
+.arc-source-details summary {
+  font-family: var(--arc-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--arc-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.arc-source-details pre {
+  margin-top: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--arc-paper-2);
+  border: 1px solid var(--arc-rule);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: var(--arc-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--arc-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-paper: #0d1320;
+    --arc-paper-2: #162033;
+    --arc-ink: #edf2fa;
+    --arc-muted: #a7b6cc;
+    --arc-soft: #8b9cb5;
+    --arc-rule: rgba(237,242,250,0.12);
+    --arc-rule-solid: #27354d;
+    --arc-accent: #6b9eff;
+    --arc-link: #38bdf8;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .arc-bg { fill: #0d1320; }
+  .arc-dot { fill: rgba(237,242,250,0.1); }
+  .arc-tree-connector { stroke: #a7b6cc; }
+  .arc-tree-highlight { fill: rgba(107,158,255,0.12); stroke: #6b9eff; }
+  .arc-tree-dir { fill: #38bdf8; }
+  .arc-tree-file { fill: #edf2fa; }
+  .arc-tree-desc { fill: #a7b6cc; }
+  .arc-tree-tag-bg { fill: #162033; stroke: #27354d; }
+  .arc-tree-tag-bg-focal { fill: rgba(107,158,255,0.12); stroke: rgba(107,158,255,0.5); }
+  .arc-tree-tag-text { fill: #a7b6cc; }
+  .arc-tree-tag-text-focal { fill: #edf2fa; }
+  .arc-tree-icon-folder { color: #38bdf8; }
+  .arc-tree-icon-tech { color: #38bdf8; }
+  .arc-tree-icon-file { color: #a7b6cc; }
+  .arc-tree-icon-unknown { color: #a7b6cc; }
+  .arc-legend-sep { stroke: rgba(237,242,250,0.1); }
+  .arc-legend-eyebrow, .arc-legend-label { fill: #a7b6cc; }
+}</style>
+</head>
+<body>
+<main class="arc-shell"><p class="arc-eyebrow">Tree view · Arc Diagram</p><h1 class="arc-title">Project layout</h1><div class="arc-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 444 436" width="444" height="436" role="img" aria-label="Project layout" data-arc-diagram="treeview" data-arc-theme="cobalt" data-arc-mode="light"><rect class="arc-bg" x="0" y="0" width="444" height="436" fill="#f5f7fa"></rect><path class="arc-tree-connector" data-tree-edge-index="0" d="M 49 62 L 49 74 Q 49 78 53 78 L 60 78" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="1" d="M 73 90 L 73 106 L 84 106" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="2" d="M 73 106 L 73 218 L 84 218" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="3" d="M 73 218 L 73 274 L 84 274" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="4" d="M 73 274 L 73 302 L 84 302" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="5" d="M 73 302 L 73 326 Q 73 330 77 330 L 84 330" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="6" d="M 97 118 L 97 134 L 108 134" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="7" d="M 97 134 L 97 162 L 108 162" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="8" d="M 97 162 L 97 186 Q 97 190 101 190 L 108 190" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path class="arc-tree-connector" data-tree-edge-index="9" d="M 97 230 L 97 242 Q 97 246 101 246 L 108 246" fill="none" stroke="#42526b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><g data-tree-node-id="root"><rect fill="none" x="36" y="38" width="40" height="24" rx="4"></rect><g class="arc-tree-icon-folder" transform="translate(42, 43)" color="#0e6b8a"><path d="M 1.5 3.5 A 1.2 1.2 0 0 1 2.7 2.3 L 5.3 2.3 A 1.2 1.2 0 0 1 6.15 2.65 L 7.2 3.7 L 11.3 3.7 A 1.2 1.2 0 0 1 12.5 4.9 L 12.5 10.5 A 1.2 1.2 0 0 1 11.3 11.7 L 2.7 11.7 A 1.2 1.2 0 0 1 1.5 10.5 Z" fill="currentColor"></path></g><text class="arc-tree-dir" fill="#0e6b8a" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="600" x="62" y="54.5">/</text></g><g data-tree-node-id="node:my-project"><rect fill="none" x="60" y="66" width="104" height="24" rx="4"></rect><g class="arc-tree-icon-folder" transform="translate(66, 71)" color="#0e6b8a"><path d="M 1.5 3.5 A 1.2 1.2 0 0 1 2.7 2.3 L 5.3 2.3 A 1.2 1.2 0 0 1 6.15 2.65 L 7.2 3.7 L 11.3 3.7 A 1.2 1.2 0 0 1 12.5 4.9 L 12.5 10.5 A 1.2 1.2 0 0 1 11.3 11.7 L 2.7 11.7 A 1.2 1.2 0 0 1 1.5 10.5 Z" fill="currentColor"></path></g><text class="arc-tree-dir" fill="#0e6b8a" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="600" x="86" y="82.5">my-project</text></g><g data-tree-node-id="node:my-project/src"><rect fill="none" x="84" y="94" width="56" height="24" rx="4"></rect><g class="arc-tree-icon-folder" transform="translate(90, 99)" color="#0e6b8a"><path d="M 1.5 3.5 A 1.2 1.2 0 0 1 2.7 2.3 L 5.3 2.3 A 1.2 1.2 0 0 1 6.15 2.65 L 7.2 3.7 L 11.3 3.7 A 1.2 1.2 0 0 1 12.5 4.9 L 12.5 10.5 A 1.2 1.2 0 0 1 11.3 11.7 L 2.7 11.7 A 1.2 1.2 0 0 1 1.5 10.5 Z" fill="currentColor"></path></g><text class="arc-tree-dir" fill="#0e6b8a" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="600" x="110" y="110.5">src</text></g><g data-tree-node-id="node:my-project/src/App.tsx"><rect class="arc-tree-highlight" fill="rgba(37,83,196,0.08)" stroke="#2553c4" stroke-width="1.2" x="108" y="122" width="300" height="24" rx="4"></rect><g class="arc-tree-icon-tech" transform="translate(114, 127)" color="#0e6b8a"><circle cx="7" cy="7" r="1.35" fill="currentColor"></circle><path d="M 1.2 7 A 5.8 2.35 0 1 0 12.8 7 A 5.8 2.35 0 1 0 1.2 7 Z" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"></path><path d="M 4.1 2.0 A 5.8 2.35 60 1 0 9.9 12.0 A 5.8 2.35 60 1 0 4.1 2.0 Z" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"></path><path d="M 9.9 2.0 A 5.8 2.35 -60 1 0 4.1 12.0 A 5.8 2.35 -60 1 0 9.9 2.0 Z" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"></path></g><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="134" y="138.5">App.tsx</text><text class="arc-tree-desc" fill="#42526b" font-size="12" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-style="italic" x="236" y="138">main component</text></g><g data-tree-node-id="node:my-project/src/index.ts"><rect fill="none" x="108" y="150" width="214" height="24" rx="4"></rect><g class="arc-tree-icon-tech" transform="translate(114, 155)" color="#0e6b8a"><rect x="1.2" y="1.2" width="11.6" height="11.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"></rect><path d="M 3.2 5.4 L 6.8 5.4 M 5.0 5.4 L 5.0 10.2" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"></path><path d="M 10.8 6.1 C 10.4 5.5 9.6 5.3 8.9 5.5 C 8.2 5.7 7.9 6.2 8.0 6.8 C 8.1 7.4 8.7 7.6 9.5 7.8 C 10.4 8.0 10.9 8.4 10.9 9.1 C 10.9 9.9 10.1 10.3 9.2 10.3 C 8.4 10.3 7.8 9.9 7.6 9.3" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"></path></g><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="134" y="166.5">index.ts</text><text class="arc-tree-desc" fill="#42526b" font-size="12" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-style="italic" x="236" y="166">entry point</text></g><g data-tree-node-id="node:my-project/src/styles.css"><rect fill="none" x="108" y="178" width="96" height="24" rx="4"></rect><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="114" y="194.5">styles.css</text></g><g data-tree-node-id="node:my-project/data"><rect fill="none" x="84" y="206" width="64" height="24" rx="4"></rect><g class="arc-tree-icon-folder" transform="translate(90, 211)" color="#0e6b8a"><path d="M 1.5 3.5 A 1.2 1.2 0 0 1 2.7 2.3 L 5.3 2.3 A 1.2 1.2 0 0 1 6.15 2.65 L 7.2 3.7 L 11.3 3.7 A 1.2 1.2 0 0 1 12.5 4.9 L 12.5 10.5 A 1.2 1.2 0 0 1 11.3 11.7 L 2.7 11.7 A 1.2 1.2 0 0 1 1.5 10.5 Z" fill="currentColor"></path></g><text class="arc-tree-dir" fill="#0e6b8a" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="600" x="110" y="222.5">data</text></g><g data-tree-node-id="node:my-project/data/model.bin"><rect fill="none" x="108" y="234" width="108" height="24" rx="4"></rect><g class="arc-tree-icon-tech" transform="translate(114, 239)" color="#0e6b8a"><rect x="1.8" y="7.4" width="2.4" height="4.8" rx="0.5" fill="currentColor"></rect><rect x="5.8" y="2.4" width="2.4" height="9.8" rx="0.5" fill="currentColor"></rect><rect x="9.8" y="5" width="2.4" height="7.2" rx="0.5" fill="currentColor"></rect></g><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="134" y="250.5">model.bin</text></g><g data-tree-node-id="node:my-project/.env"><rect fill="none" x="84" y="262" width="314" height="24" rx="4"></rect><g class="arc-tree-icon-file" transform="translate(90, 267)" color="#42526b"><path d="M 3.4 1.3 A 1.1 1.1 0 0 0 2.3 2.4 L 2.3 11.6 A 1.1 1.1 0 0 0 3.4 12.7 L 10.6 12.7 A 1.1 1.1 0 0 0 11.7 11.6 L 11.7 5.2 A 1.1 1.1 0 0 0 11.38 4.42 L 8.58 1.62 A 1.1 1.1 0 0 0 7.8 1.3 Z M 7.9 2.5 L 10.5 5.1 L 8.5 5.1 A 0.6 0.6 0 0 1 7.9 4.5 Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"></path></g><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="110" y="278.5">.env</text><text class="arc-tree-desc" fill="#42526b" font-size="12" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-style="italic" x="236" y="278">environment variables</text></g><g data-tree-node-id="node:my-project/Dockerfile"><rect fill="none" x="84" y="290" width="116" height="24" rx="4"></rect><g class="arc-tree-icon-tech" transform="translate(90, 295)" color="#0e6b8a"><rect x="3" y="4.9" width="1.8" height="1.6" rx="0.25" fill="currentColor"></rect><rect x="5.3" y="4.9" width="1.8" height="1.6" rx="0.25" fill="currentColor"></rect><rect x="7.6" y="4.9" width="1.8" height="1.6" rx="0.25" fill="currentColor"></rect><rect x="5.3" y="2.8" width="1.8" height="1.6" rx="0.25" fill="currentColor"></rect><rect x="7.6" y="2.8" width="1.8" height="1.6" rx="0.25" fill="currentColor"></rect><path d="M 1.4 7.4 L 10.5 7.4 C 11.2 7.4 11.7 6.9 12.2 6.2 C 12.8 6.8 12.8 7.8 12.1 8.4 C 11.4 10.3 9.4 11.5 6.4 11.5 C 3.3 11.5 1.4 9.8 1.4 7.4 Z" fill="currentColor"></path></g><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="110" y="306.5">Dockerfile</text></g><g data-tree-node-id="node:my-project/package.json"><rect fill="none" x="84" y="318" width="132" height="24" rx="4"></rect><g class="arc-tree-icon-file" transform="translate(90, 323)" color="#42526b"><path d="M 3.4 1.3 A 1.1 1.1 0 0 0 2.3 2.4 L 2.3 11.6 A 1.1 1.1 0 0 0 3.4 12.7 L 10.6 12.7 A 1.1 1.1 0 0 0 11.7 11.6 L 11.7 5.2 A 1.1 1.1 0 0 0 11.38 4.42 L 8.58 1.62 A 1.1 1.1 0 0 0 7.8 1.3 Z M 7.9 2.5 L 10.5 5.1 L 8.5 5.1 A 0.6 0.6 0 0 1 7.9 4.5 Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"></path></g><text class="arc-tree-file" fill="#121c2d" font-size="13" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif" font-weight="400" x="110" y="334.5">package.json</text></g><g data-legend="true"><line class="arc-legend-sep" x1="36" y1="364" x2="408" y2="364" stroke="rgba(18,28,45,0.1)" stroke-width="1"></line><text class="arc-legend-eyebrow" x="36" y="382" fill="#42526b" font-size="10.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" letter-spacing="0.18em">LEGEND</text><g><rect class="arc-tree-highlight" x="36" y="397" width="24" height="14" rx="3" fill="rgba(37,83,196,0.08)" stroke="#2553c4" stroke-width="1.2"></rect><text class="arc-legend-label" x="68" y="408" fill="#42526b" font-size="10.5" font-family="'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif">Entry point</text></g></g></svg></div><footer class="arc-footer"><details class="arc-source-details"><summary>Mermaid source · curated (cobalt / auto)</summary><pre><code>---
+config:
+  treeView:
+    showIcons: true
+    extensionIcons:
+      .tsx: logos:react
+      .ts: logos:typescript-icon
+      .bin: mdi:chart-bar
+    filenameIcons:
+      Dockerfile: logos:docker-icon
+---
+treeView
+  %% @arc title: Project layout
+  %% @arc legend "Highlighted"="Entry point"
+  "my-project/"
+    "src/"
+      "App.tsx" :::highlight ## main component
+      "index.ts" ## entry point
+      "styles.css" icon()
+    "data/"
+      "model.bin"
+    ".env" ## environment variables
+    "Dockerfile"
+    "package.json"</code></pre></details></footer></main>
+</body>
+</html>
