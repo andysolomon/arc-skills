@@ -14,37 +14,23 @@ Defined in [`src/themes.ts`](../src/themes.ts).
 
 ## Semantic actor treatments
 
-| Role | Fill | Stroke | Default badge |
-|---|---|---|---|
-| `focal` | `accentTint` | `accent` | `CORE` |
-| `backend` | `backendFill` | `ink` | `SVC` |
-| `store` | `ink @ 0.05` | `muted` | `DATA` or `DB` |
-| `external` | `ink @ 0.03` | `ink @ 0.34` | `EXT` |
-| `input` | `muted @ 0.10` | `soft` | `APP` |
-| `optional` | `ink @ 0.02` | `ink @ 0.26` dashed `4,3` | `ASY` |
-| `security` | `accent @ 0.05` | `accent @ 0.55` dashed `4,4` | `AUTH` |
-
-An entity's or class's card is stroked by role, `muted` by default, under a header tinted `ink @ 0.05`, or `accentTint` when focal.
+Roles (`focal`, `backend`, `store`, `external`, `input`, `optional`, `security`) map to fill, stroke and default badge tokens in [`src/themes.ts`](../src/themes.ts). Entity and class cards stroke by role (`muted` by default) under a tinted header (`accentTint` when focal).
 
 ## Color modes
 
-| Flag | Behavior |
-|---|---|
-| `--mode auto` | Writes light colors, and CSS in the SVG and HTML that switches them to dark with the reader's system. |
-| `--mode both` | Writes `<name>-light.*` and `<name>-dark.*`, such as for a GitHub `<picture>`. |
+- `--mode auto`: light colors with dark `@media` CSS in SVG and HTML.
+- `--mode both`: writes `<name>-light.*` and `<name>-dark.*`.
 
 ## Contrast contract
 
-Every text color must reach 4.5:1 against what it sits on, in light and dark: the paper, a focal tint, a flowchart's start and end tint, and an entity's card and header.
+Every text color reaches 4.5:1 against its surface in both modes, enforced by `cli.ts check-contrast`.
 
 ## Typography
 
-Titles of HTML pages are in Newsreader, names and notes in Geist, and tags, sublabels, fields and labels in Geist Mono. Tags, sublabels, legends, fields and cluster titles are set at 10.5 px or more so they hold up in a 728 px page column; the smallest text is the 9.5 px uppercase mono edge label. The fonts are bundled in `assets/fonts` under the SIL Open Font License. Empty dark-mode rules and unused arrowhead markers are left out of the SVG.
+HTML titles use Newsreader; names and notes use Geist; tags, legends and mono labels use Geist Mono (minimum 9.5 px). Fonts live in `assets/fonts` under OFL.
 
-| Flag | SVG, drawio.svg and HTML |
-|---|---|
-| `--fonts embed` (default) | The fonts inside the file, about 45 KB |
-| `--fonts system` | The reader's own fonts |
-| `--fonts web` | The reader's own in SVG, and a Google Fonts link in HTML |
+- `--fonts embed` (default): bundles fonts (~45 KB) inside SVG and HTML.
+- `--fonts system`: uses system fonts.
+- `--fonts web`: system fonts in SVG, Google Fonts link in HTML.
 
-A PNG is always drawn in the bundled fonts. They hold Latin letters, so other scripts use the reader's own, as does an SVG on a site that blocks its fonts, such as GitHub. The draw.io editor needs Geist installed, or uses Helvetica.
+PNGs always rasterize with bundled Latin fonts; non-Latin scripts fall back to system fonts. draw.io uses Geist or Helvetica.

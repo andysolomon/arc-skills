@@ -1,0 +1,24 @@
+---
+config:
+  treeView:
+    showIcons: true
+    extensionIcons:
+      .tsx: logos:react
+      .ts: logos:typescript-icon
+      .bin: mdi:chart-bar
+    filenameIcons:
+      Dockerfile: logos:docker-icon
+---
+treeView
+  %% @arc title: Project layout
+  %% @arc legend "Highlighted"="Entry point"
+  "my-project/"
+    "src/"
+      "App.tsx" :::highlight ## main component
+      "index.ts" ## entry point
+      "styles.css" icon()
+    "data/"
+      "model.bin"
+    ".env" ## environment variables
+    "Dockerfile"
+    "package.json"

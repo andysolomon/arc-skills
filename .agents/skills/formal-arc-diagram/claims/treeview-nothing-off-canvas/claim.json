@@ -1,0 +1,87 @@
+{
+  "kind": "command",
+  "promise": "Every row box, icon, label, tag, description, connector edge and legend item in a curated treeView diagram is drawn inside the canvas.",
+  "harm": "Part of a file tree is cut off in the SVG, PNG and HTML files people share, such as a deep file name, a right-aligned annotation, a highlight band, or a renamed legend.",
+  "run": [
+    "../nothing-off-canvas/check.ts",
+    "test/treeview-properties.test.ts",
+    "draws nothing off the canvas",
+    "1"
+  ],
+  "bounds": "Testing, not proof: 1,000 treeView diagrams generated from a fixed seed, plus 1 kept example of a narrow highlighted tree with a long renamed legend. Each has one to twenty nodes up to depth six, directories and files, optional showIcons and icon maps, per-node icons and icon() suppression, :::highlight bands, right-aligned ## descriptions, tag pills, leading Unicode emoji, long unbroken words, CJK and Cyrillic names, with and without renamed legends, run through the real Mermaid parser, normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element inside the rectangle its layout gives (view.ts). The check reads the layout, not the drawn SVG.",
+    "Stroke widths reach 0.6px past highlight borders and connectors; the 36px outer margin holds them.",
+    "Text is as wide as measureTreeText, estimateTextWidth and boldTextWidth say. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "treeView diagrams the normalizer hands to plain Mermaid, such as empty trees or trees with more than 120 nodes.",
+    "Whether elements overlap inside the canvas, connector attachment, draw.io export, and character-cell output. Other properties in the same test file check those.",
+    "The drawio page size, and treeView diagrams of more than twenty nodes."
+  ],
+  "map": [
+    {
+      "model": "reserving right-aligned description column width",
+      "code": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "anchor": "    contentRight = Math.max(contentRight, descriptionBox.x + descriptionBox.width + ROW_PAD_X);"
+    },
+    {
+      "model": "sizing the canvas around all row boxes and margins",
+      "code": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "anchor": "  const maxRight = rows.reduce((m, r) => Math.max(m, r.box.x + r.box.width), MARGIN + 60);\n  let width = snap4(maxRight + MARGIN);\n  let height = snap4(treeBottom + MARGIN);"
+    },
+    {
+      "model": "growing canvas width for a legend wider than a narrow tree",
+      "code": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "anchor": "      width = Math.max(width, snap4(x + itemW + MARGIN));"
+    },
+    {
+      "model": "growing canvas height for legend rows",
+      "code": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "anchor": "    height = snap4(y + 30);"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/treeview",
+    "arc-diagram/src/diagrams/shared",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/treeview-properties.test.ts",
+    "arc-diagram/package-lock.json",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "canvas width ignores right-aligned descriptions",
+      "in": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "find": "    contentRight = Math.max(contentRight, descriptionBox.x + descriptionBox.width + ROW_PAD_X);",
+      "replace": "    contentRight = Math.max(contentRight, descriptionBox.x);",
+      "fails": "run"
+    },
+    {
+      "name": "canvas width does not grow for a legend wider than the tree",
+      "in": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "find": "      width = Math.max(width, snap4(x + itemW + MARGIN));",
+      "replace": "      width = Math.max(width, 0);",
+      "fails": "run"
+    },
+    {
+      "name": "canvas height does not grow for legend rows",
+      "in": "arc-diagram/src/diagrams/treeview/layout.ts",
+      "find": "    height = snap4(y + 30);",
+      "replace": "    height = snap4(treeBottom + 12);",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and opacities; the layout reads no value from it",
+    "arc-diagram/src/contrast.ts": "color arithmetic for draw.io and contrast checks; it places nothing",
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing",
+    "arc-diagram/src/text/grid.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/src/text/scene.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/test/text-checks.ts": "reads the text export back for another property; it places nothing"
+  }
+}

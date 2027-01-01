@@ -138,6 +138,16 @@ gantt
   Settings UI :active, f2, after f1, 4d
   QA sign-off :milestone, m1, after b3 f2, 0d`;
 
+/** Quoted names and Unicode emoji icons in filenames. */
+const TREEVIEW_UNICODE = `treeView
+  "🚀 rocket-app/"
+    "📦 packages/"
+      "🎨 ui/"
+      "🔧 utils/"
+    "🧪 tests/"
+    "📝 README.md"
+    "⚙️ config.yaml"`;
+
 const cases: ReadonlyArray<{
   readonly name: string;
   readonly source: string;
@@ -166,6 +176,9 @@ const cases: ReadonlyArray<{
   // With no kinds, a block for each file is on the plates and not a picture
   { name: "stacked-prs-files-chalk-light", source: example("stacked-prs").replace(/ kind=\S+/g, ""), options: { theme: "chalk", mode: "light" } },
   { name: "gantt-compact-chalk-light", source: GANTT_COMPACT, options: { theme: "chalk", mode: "light" } },
+  { name: "project-tree-arc-dark", source: example("project-tree"), options: { theme: "arc", mode: "dark", dots: true } },
+  { name: "project-tree-cobalt-auto", source: example("project-tree"), options: { theme: "cobalt", mode: "auto" } },
+  { name: "treeview-unicode-chalk-light", source: TREEVIEW_UNICODE, options: { theme: "chalk", mode: "light" } },
 ];
 
 const compare = (file: string, actual: string): void => {
@@ -218,6 +231,9 @@ const textCases: ReadonlyArray<{ readonly name: string; readonly source: string;
   { name: "stacked-prs-ascii", source: example("stacked-prs"), charset: "ascii" },
   { name: "stacked-prs-salesforce", source: example("stacked-prs-salesforce") },
   { name: "gantt-compact", source: GANTT_COMPACT },
+  { name: "project-tree", source: example("project-tree") },
+  { name: "project-tree-ascii", source: example("project-tree"), charset: "ascii" },
+  { name: "treeview-unicode", source: TREEVIEW_UNICODE },
 ];
 
 describe("text snapshots", () => {

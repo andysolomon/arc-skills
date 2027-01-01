@@ -127,20 +127,26 @@ export const checkPaletteContrast = (
     };
   });
 
-  // Also check ink on accentTint (focal actor label contrast)
+  // Also check ink, muted, and link on accentTint (focal actor & highlighted treeView rows)
   const accentTintBg = compositeOver(parseColor(tokens.accentTint), parseColor(tokens.paper));
   const accentTintHex = `rgb(${accentTintBg.r},${accentTintBg.g},${accentTintBg.b})`;
-  const focalLabelRatio = contrastRatio(tokens.ink, accentTintHex);
-  checks.push({
-    theme,
-    mode,
-    token: "ink-on-accent-tint",
-    foreground: tokens.ink,
-    background: tokens.accentTint,
-    ratio: focalLabelRatio,
-    minimum: 4.5,
-    pass: focalLabelRatio >= 4.5,
-  });
+  for (const [token, foreground] of [
+    ["ink-on-accent-tint", tokens.ink],
+    ["muted-on-accent-tint", tokens.muted],
+    ["link-on-accent-tint", tokens.link],
+  ] as const) {
+    const ratio = contrastRatio(foreground, accentTintHex);
+    checks.push({
+      theme,
+      mode,
+      token,
+      foreground,
+      background: tokens.accentTint,
+      ratio,
+      minimum: 4.5,
+      pass: ratio >= 4.5,
+    });
+  }
 
   // Muted sublabels on a flowchart's start/end tint.
   const muted = parseColor(tokens.muted);

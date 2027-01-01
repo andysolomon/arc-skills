@@ -91,6 +91,22 @@ const SOURCES: Readonly<Record<string, string>> = {
     API :crit, active, b1, after m1, 4d
     Freeze :vert, v1, 2026-04-09, 0d
     QA :b2, after b1, 2d`,
+  "treeView with icons, highlight, tags, descriptions and unicode": `---
+config:
+  treeView:
+    showIcons: true
+    extensionIcons:
+      .tsx: logos:react
+      .ts: logos:typescript-icon
+---
+treeView
+    %% @arc node src/index.ts tag=BOOT
+    "src/"
+      "App.tsx" :::highlight ## main component
+      "index.ts" ## entry point
+      "styles.css" icon()
+    "🚀 launch/"
+      "config.yaml"`,
 };
 
 const draw = (source: string) =>
@@ -169,7 +185,7 @@ describe("a drawing's parts", () => {
       for (const n of parts.nodes) if (n.parent !== undefined) assert.equal(parts.nodes.find((p) => p.id === n.parent)?.kind, "group");
       for (const e of parts.edges) assert.ok(ids.has(e.from) && ids.has(e.to), `edge ${e.index} joins ${e.from} and ${e.to}`);
 
-      const marked = [...svg.matchAll(/<\w+[^>]* data-(?:node-id|cluster-id|cluster-title|entity-id|actor-id|edge-index|edge-label|edge-end|relationship-index|relationship-label|message-line|message-index|gantt-task-id|gantt-section-id|gantt-dep-index)="[^>]*>/g)];
+      const marked = [...svg.matchAll(/<\w+[^>]* data-(?:node-id|cluster-id|cluster-title|entity-id|actor-id|edge-index|edge-label|edge-end|relationship-index|relationship-label|message-line|message-index|gantt-task-id|gantt-section-id|gantt-dep-index|tree-node-id|tree-edge-index)="[^>]*>/g)];
       assert.deepEqual(marked.filter((m) => !seen.has(m.index)).map((m) => m[0]), [], "drawn, and in no part");
     });
   }

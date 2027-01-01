@@ -1,0 +1,8 @@
+/
+╰── 🚀 rocket-app/
+    ├── 📦 packages/
+    │   ├── 🎨 ui/
+    │   ╰── 🔧 utils/
+    ├── 🧪 tests/
+    ├── 📝 README.md
+    ╰── ⚙️ config.yaml

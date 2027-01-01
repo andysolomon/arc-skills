@@ -233,6 +233,33 @@
       }
     },
     {
+      "id": "curated-treeview",
+      "description": "Renders a Mermaid treeView diagram with file-type icons, a highlighted row, and right-aligned annotations through the curated renderer.",
+      "prompt": "Draw a file tree for my-project with src/ containing App.tsx (highlighted, annotated as main component) and index.ts (annotated as entry point), plus Dockerfile and package.json. Enable icons with React for .tsx, TypeScript for .ts, and Docker for Dockerfile. Export it to out/tree as SVG, drawio.svg, HTML, and PNG in the arc dark theme.",
+      "expected_output": "The agent writes a valid Mermaid treeView source with showIcons, extensionIcons, filenameIcons, :::highlight, and ## descriptions, runs arc-diagram render with --theme arc --mode dark, and writes out/tree.svg, out/tree.drawio.svg, out/tree.html, and out/tree.png through the curated-treeview engine.",
+      "assertions": [
+        {
+          "id": "authors-treeview",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The Mermaid source is a valid treeView diagram with showIcons enabled, extensionIcons/filenameIcons mappings, App.tsx highlighted with :::highlight and annotated with ##, and index.ts annotated with ##.",
+          "mustPass": true
+        },
+        {
+          "id": "renders-treeview-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent runs the arc-diagram CLI with theme arc and dark mode, the engine is curated-treeview, and out/tree.svg, out/tree.drawio.svg, out/tree.html, and out/tree.png are written.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["treeview", "curated", "golden-path"],
+        "difficulty": "easy",
+        "intent": "curated-treeview"
+      }
+    },
+    {
       "id": "uncurated-type-mermaid-fallback",
       "description": "Renders a Mermaid git graph through the automatic themed Mermaid fallback into all four output formats.",
       "prompt": "Render a Mermaid git graph of a feature branch that is merged into main after two commits to out/branches as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",
