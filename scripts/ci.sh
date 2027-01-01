@@ -48,6 +48,7 @@ CHECKS=(
   "plan page lint tests|bash arc-plan-design/tests/test-lint.sh"
   "page chart tests|node arc-html-response/tests/test-chart.ts"
   "chart tool|bash arc-chart/tests/test-chart.sh"
+  "diff tool|bash arc-diff/tests/test-diff.sh"
   "sport chart tool|bash arc-sport-chart/tests/test-chart.sh"
   "page capture tests|node arc-html-response/tests/test-capture.ts"
   "architecture inventory test|bash arc-system-architecture/tests/test-inventory.sh"
