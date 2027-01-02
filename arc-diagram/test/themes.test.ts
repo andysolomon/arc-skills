@@ -25,7 +25,7 @@ describe("themes & WCAG contrast", () => {
   it("passes WCAG 2.1 contrast across all 5 themes x light/dark", async () => {
     const checks = await Effect.runPromise(checkAllThemesContrast());
     // Five text tokens on paper, ink/muted/link on the focal tint, muted on the start/end tint, the accent on a changed node, five on entity cards, three on Gantt bars/sections, and two quiet UI borders.
-    assert.equal(checks.length, THEME_NAMES.length * 2 * 20);
+    assert.equal(checks.length, THEME_NAMES.length * 2 * 22);
     const failures = checks.filter((c) => !c.pass);
     assert.deepEqual(failures, []);
   });

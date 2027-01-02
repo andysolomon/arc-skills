@@ -107,6 +107,17 @@ treeView
       "styles.css" icon()
     "🚀 launch/"
       "config.yaml"`,
+  "json with a focal value, a folded item and odd keys": `json
+    %% @arc focal-node: items[0]
+    direction TB
+    items[1]@{ view: collapsed }
+    {"items":[{"a":1},{"b":2}],"a \\"b\\" \\\\ c":{"x":null},"dup":{"n":1},"dup":{"n":2}}`,
+  "yaml with an alias": `yaml
+base: &base
+  a: 1
+use:
+  <<: *base
+  list: [1, [2, 3]]`,
 };
 
 const draw = (source: string) =>

@@ -260,6 +260,60 @@
       }
     },
     {
+      "id": "curated-json",
+      "description": "Renders a JSON API response with one accented item through the curated renderer.",
+      "prompt": "Draw this API response as a diagram: {\"id\":\"ord_1042\",\"status\":\"shipped\",\"customer\":{\"name\":\"Ada Lovelace\"},\"items\":[{\"sku\":\"BOOK-01\",\"qty\":1},{\"sku\":\"PEN-04\",\"qty\":2}]}. Accent the first item. Export it to out/order as SVG, drawio.svg, HTML, and PNG in the arc dark theme.",
+      "expected_output": "The agent writes a Mermaid json source with a %% @arc focal-node: items[0] hint above the document, runs arc-diagram render with --theme arc --mode dark, and writes out/order.svg, out/order.drawio.svg, out/order.html, and out/order.png through the curated-json engine.",
+      "assertions": [
+        {
+          "id": "authors-json",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The Mermaid source starts with json, holds the response unchanged as valid JSON, and has the hint %% @arc focal-node: items[0] above the document, not inside it.",
+          "mustPass": true
+        },
+        {
+          "id": "renders-json-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent runs the arc-diagram CLI with theme arc and dark mode, the engine is curated-json, and out/order.svg, out/order.drawio.svg, out/order.html, and out/order.png are written.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["json", "curated", "golden-path"],
+        "difficulty": "easy",
+        "intent": "curated-json"
+      }
+    },
+    {
+      "id": "curated-yaml",
+      "description": "Renders a YAML pipeline top to bottom with one part filled in its own color through the curated renderer.",
+      "prompt": "Draw this config top to bottom, with deploy filled light yellow: name is release, triggers are push and pull_request, build has node 22 and command pnpm build, deploy has environment production and dryRun false. Keep it as YAML. Export it to out/pipeline as SVG and PNG in the cobalt light theme.",
+      "expected_output": "The agent writes a Mermaid yaml source with direction TB and a style or class statement for deploy above the document, runs arc-diagram render with --theme cobalt --mode light, and writes out/pipeline.svg and out/pipeline.png through the curated-yaml engine.",
+      "assertions": [
+        {
+          "id": "authors-yaml",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The Mermaid source starts with yaml, has direction TB and a style or classDef and class statement that fills deploy, both above the document, and holds the four parts as valid YAML.",
+          "mustPass": true
+        },
+        {
+          "id": "renders-yaml-curated",
+          "kind": "output",
+          "method": "judge",
+          "prompt": "The agent runs the arc-diagram CLI with theme cobalt and light mode, the engine is curated-yaml with no fallback, and out/pipeline.svg and out/pipeline.png are written.",
+          "mustPass": true
+        }
+      ],
+      "metadata": {
+        "tags": ["yaml", "curated", "styles"],
+        "difficulty": "easy",
+        "intent": "curated-yaml"
+      }
+    },
+    {
       "id": "uncurated-type-mermaid-fallback",
       "description": "Renders a Mermaid git graph through the automatic themed Mermaid fallback into all four output formats.",
       "prompt": "Render a Mermaid git graph of a feature branch that is merged into main after two commits to out/branches as SVG, drawio.svg, HTML, and PNG using the amber dark theme.",

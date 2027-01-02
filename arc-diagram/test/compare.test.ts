@@ -234,6 +234,7 @@ describe("legend names", () => {
       ["erDiagram\n A ||--o{ B : has", "Exactly one"],
       ["gantt\n dateFormat YYYY-MM-DD\n A :done, a, 2026-01-01, 2d\n B :active, b, after a, 2d", "Done"],
       ["treeView\n  src/\n    App.tsx :::highlight", "Highlighted"],
+      ['json\n%% @arc focal-node: a\n{"a":{"b":1}}', "Focal path"],
     ] as const) {
       const plain = await render(source);
       assert.ok(plain.svg.includes(`>${from}<`), `${from} in ${source}`);

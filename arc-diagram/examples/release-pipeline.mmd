@@ -1,0 +1,17 @@
+---
+title: Release pipeline
+---
+yaml
+direction TB
+classDef manual fill:#fef3c7,stroke:#b45309
+class deploy manual
+name: release
+triggers:
+  - push
+  - pull_request
+build:
+  node: 22
+  command: pnpm build
+deploy:
+  environment: production
+  dryRun: false

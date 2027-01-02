@@ -2,6 +2,7 @@ import type { Html } from "effect/ui/html";
 import { rgba, type ResolvedTheme } from "../../themes.ts";
 import { num } from "../shared/drawio.ts";
 import { renderDotOverlay, renderDotPatternDef, type CuratedView } from "../shared/svg.ts";
+import { emojiChunks } from "../shared/text.ts";
 import { getTreeIconGlyph, type IconPrimitive } from "./icons.ts";
 import {
   DESC_FONT_SIZE,
@@ -116,31 +117,6 @@ const renderIconPrimitive = <M>(h: Html.H<M>, primitive: IconPrimitive) => {
   }
 };
 
-const GRAPHEME_SEG = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const EMOJI_CHAR = /\p{Extended_Pictographic}/u;
-
-/**
- * Splits a string containing unrecognized Unicode emoji into separate `<text>` chunks so resvg
- * never falls back an entire `<text>` node to a font lacking Latin glyphs when rendering PNGs.
- */
-const splitEmojiChunks = (text: string): ReadonlyArray<{ readonly text: string; readonly emoji: boolean }> => {
-  const chunks: Array<{ readonly text: string; readonly emoji: boolean }> = [];
-  let buf = "";
-  let inEmoji: boolean | undefined;
-  for (const { segment } of GRAPHEME_SEG.segment(text)) {
-    const isEmoji = EMOJI_CHAR.test(segment);
-    if (inEmoji !== undefined && isEmoji !== inEmoji) {
-      chunks.push({ text: buf, emoji: inEmoji });
-      buf = segment;
-    } else {
-      buf += segment;
-    }
-    inEmoji = isEmoji;
-  }
-  if (buf.length > 0 && inEmoji !== undefined) chunks.push({ text: buf, emoji: inEmoji });
-  return chunks;
-};
-
 const renderSafeText = <M>(
   h: Html.H<M>,
   text: string,
@@ -150,13 +126,10 @@ const renderSafeText = <M>(
   bold: boolean,
   attrs: Record<string, string>,
 ) => {
-  if (!EMOJI_CHAR.test(text)) {
-    return [h.svgText.attrs({ ...attrs, x: num(x), y: num(y) }).children(text)];
-  }
   let cursor = x;
-  return splitEmojiChunks(text).map((chunk) => {
-    const el = h.svgText.attrs({ ...attrs, x: num(cursor), y: num(y) }).children(chunk.text);
-    cursor += measureTreeText(chunk.text, fontSize, bold);
+  return emojiChunks(text).map((chunk) => {
+    const el = h.svgText.attrs({ ...attrs, x: num(cursor), y: num(y) }).children(chunk);
+    cursor += measureTreeText(chunk, fontSize, bold);
     return el;
   });
 };

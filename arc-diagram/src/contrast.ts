@@ -177,6 +177,8 @@ export const checkPaletteContrast = (
     ["muted-on-focal-header", tokens.muted, overCard(parseColor(tokens.accentTint))],
     ["accent-on-changed-node", tokens.accent, tokens.backendFill],
     ["accent-on-focal-header", tokens.accent, overCard(parseColor(tokens.accentTint))],
+    ["link-on-entity-card", tokens.link, tokens.backendFill],
+    ["link-on-focal-row", tokens.link, overCard(parseColor(tokens.accentTint))],
   ];
   for (const [token, foreground, background] of cardPairs) {
     const ratio = contrastRatio(foreground, background);

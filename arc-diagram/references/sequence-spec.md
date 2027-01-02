@@ -16,8 +16,6 @@
 
 ## Optional `%% @arc` annotations
 
-Hints are Mermaid comments, which other renderers ignore:
-
 ```mermaid
 sequenceDiagram
   %% @arc title: Signed webhook delivery with deduplication
@@ -41,4 +39,4 @@ Command line flags (`--theme`, `--mode`, `--title`, `--eyebrow`, `--dots`, `--no
 
 ## Automatic Mermaid fallback
 
-A sequence diagram falls back to themed `mermaid.render()` when it uses `create` or `destroy`, or a third level of fragments. A fallback still writes all four formats in the theme's colors.
+A sequence diagram falls back to themed `mermaid.render()` when it uses `create` or `destroy`, or a third level of fragments.

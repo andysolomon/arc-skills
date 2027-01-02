@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { contrastRatio } from "../src/contrast.ts";
 import { renderSvgToPng } from "../src/export/png.ts";
 import { renderDiagram } from "../src/pipeline.ts";
-import { resolveFonts, THEME_NAMES } from "../src/themes.ts";
+import { resolveFonts, THEME_NAMES, THEMES } from "../src/themes.ts";
 import { decodeXml, drawioCells } from "./drawio-cells.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -790,5 +790,49 @@ describe("end-to-end rendering pipeline", () => {
     );
     assert.equal(forcedMermaid.engine, "mermaid-fallback");
     assert.ok(!forcedMermaid.svg.includes("var(--_tv"), "treeView fallback CSS variables should resolve");
+  });
+
+  for (const [name, file, title, texts, nodes] of [
+    ["json", "api-response", "JSON document", ["ord_1042", "Ada Lovelace", "items[0]", "29.99", "Focal path"], 4],
+    ["yaml", "release-pipeline", "Release pipeline", ["Release pipeline", "pull_request", "pnpm build", "production"], 4],
+  ] as const) {
+    it(`draws a curated ${name} document in every format, with full dark CSS for --mode auto`, async () => {
+      const source = readFileSync(join(rootDir, "examples", `${file}.mmd`), "utf8");
+      const out = await Effect.runPromise(
+        renderDiagram(source, { theme: "arc", mode: "auto", dots: true, formats: ["svg", "drawio.svg", "html", "png", "ascii", "ansi", "parts.json"] }),
+      );
+      assert.deepEqual([out.diagramType, out.engine, out.fallbackReason, out.warnings, out.title], [name, `curated-${name}`, undefined, [], title]);
+      for (const text of texts) {
+        assert.ok(out.svg.includes(`>${text}<`), `the SVG is missing "${text}"`);
+        assert.ok(out.ascii!.includes(text) || text === "Focal path", `the text is missing "${text}"`);
+      }
+      const css = /<style>(@media[^]*?)<\/style>/.exec(out.svg)?.[1] ?? "";
+      const body = out.svg.replace(/<style>[^]*?<\/style>/g, "");
+      const classes = new Set([...body.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(" ")));
+      assert.deepEqual([...classes].filter((c) => !css.includes(`.${c} `) && !css.includes(`.${c},`)), []);
+      assert.match(out.drawioSvg ?? "", /content="&lt;mxfile/);
+      assert.match(out.html ?? "", new RegExp(`data-arc-diagram="${name}"`));
+      assert.ok(Buffer.from(out.png!.subarray(0, 4)).equals(PNG_MAGIC));
+      assert.ok(out.ansi!.includes("\x1b["));
+      assert.deepEqual([out.parts!.nodes.length, out.parts!.edges.length], [nodes, nodes - 1]);
+    });
+  }
+
+  it("writes text that reads on a document's own fill, the same in light and dark", async () => {
+    const source = (fill: string) => `json\n%% @arc focal-node: a.b\nstyle a fill:${fill}\n{"a":{"b":1},"c":2}`;
+    for (const [fill, ink] of [["#fef3c7", "#141416"], ["navy", "#ffffff"]] as const) {
+      const { svg } = await Effect.runPromise(renderDiagram(source(fill), { mode: "auto", formats: ["svg"] }));
+      const card = /<g data-node-id="a">[^]*?<\/g><\/g>|<g data-node-id="a">[^]*$/.exec(svg)![0];
+      for (const text of ["a", "b", "1"]) assert.match(card, new RegExp(`<text(?![^>]*class=)[^>]*fill="${ink}"[^>]*>${text}</text>`), `${text} on ${fill}`);
+    }
+  });
+
+  it("draws a document that only Mermaid can draw in the theme's colors", async () => {
+    const out = await Effect.runPromise(renderDiagram('json\nstyle a font-size:30px\n{"a":{"b":1}}', { theme: "arc", mode: "dark", formats: ["svg"] }));
+    assert.equal(out.engine, "mermaid-fallback");
+    assert.match(out.fallbackReason ?? "", /font-size:30px/);
+    const { backendFill, ink, muted } = THEMES.arc.dark;
+    assert.match(out.svg, new RegExp(`class="json-box-outline"[^>]*fill="${backendFill}"[^>]*stroke="${muted}"`));
+    assert.match(out.svg, new RegExp(`class="json-header"[^>]*fill="${ink}"`));
   });
 });
