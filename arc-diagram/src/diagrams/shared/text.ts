@@ -127,3 +127,23 @@ export const wrapWords = (text: string, maxChars: number): ReadonlyArray<string>
   if (current.length > 0) lines.push(current);
   return lines.length > 0 ? lines : [text];
 };
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+/**
+ * Text split where emoji start and end. resvg draws all of a `<text>` in the font it falls back to
+ * for an emoji, which may lack its other letters, so each piece needs a `<text>` of its own.
+ */
+export const emojiChunks = (text: string): ReadonlyArray<string> => {
+  if (!EMOJI.test(text)) return [text];
+  const chunks: Array<string> = [];
+  let wasEmoji: boolean | undefined;
+  for (const { segment } of graphemes.segment(text)) {
+    const isEmoji = EMOJI.test(segment);
+    if (isEmoji === wasEmoji) chunks[chunks.length - 1] += segment;
+    else chunks.push(segment);
+    wasEmoji = isEmoji;
+  }
+  return chunks;
+};

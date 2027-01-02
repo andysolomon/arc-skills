@@ -148,6 +148,37 @@ const TREEVIEW_UNICODE = `treeView
     "📝 README.md"
     "⚙️ config.yaml"`;
 
+/** Anchors and aliases, a folded part, block text, a color, strings that look like numbers, and hints. */
+const YAML_COMPOSE = `yaml
+%% @arc node services.web tag=PUBLIC
+%% @arc node services.db role=store
+%% @arc focal-node: services.web.env.LOG_LEVEL
+services.worker@{ view: collapsed }
+style port fill:#dcfce7
+x-base: &base
+  restart: always
+port: &port 8080
+services:
+  web:
+    <<: *base
+    port: *port
+    env:
+      LOG_LEVEL: debug
+      THEME: "#ff8800"
+      VERSION: "1.10"
+      EMPTY: ""
+      NONE: ~
+  db:
+    image: postgres
+  worker:
+    image: app
+script: |
+  if test; then
+      pnpm build
+  fi
+設定: 日本語 🚀 launch
+none: []`;
+
 const cases: ReadonlyArray<{
   readonly name: string;
   readonly source: string;
@@ -179,6 +210,9 @@ const cases: ReadonlyArray<{
   { name: "project-tree-arc-dark", source: example("project-tree"), options: { theme: "arc", mode: "dark", dots: true } },
   { name: "project-tree-cobalt-auto", source: example("project-tree"), options: { theme: "cobalt", mode: "auto" } },
   { name: "treeview-unicode-chalk-light", source: TREEVIEW_UNICODE, options: { theme: "chalk", mode: "light" } },
+  { name: "api-response-arc-dark", source: example("api-response"), options: { theme: "arc", mode: "dark", dots: true } },
+  { name: "release-pipeline-amber-auto", source: example("release-pipeline"), options: { theme: "amber", mode: "auto" } },
+  { name: "yaml-compose-chalk-light", source: YAML_COMPOSE, options: { theme: "chalk", mode: "light" } },
 ];
 
 const compare = (file: string, actual: string): void => {
@@ -234,6 +268,9 @@ const textCases: ReadonlyArray<{ readonly name: string; readonly source: string;
   { name: "project-tree", source: example("project-tree") },
   { name: "project-tree-ascii", source: example("project-tree"), charset: "ascii" },
   { name: "treeview-unicode", source: TREEVIEW_UNICODE },
+  { name: "api-response", source: example("api-response") },
+  { name: "release-pipeline-ascii", source: example("release-pipeline"), charset: "ascii" },
+  { name: "yaml-compose", source: YAML_COMPOSE },
 ];
 
 describe("text snapshots", () => {

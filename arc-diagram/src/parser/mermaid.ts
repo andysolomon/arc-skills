@@ -306,6 +306,21 @@ const resolveMermaidCssVars = (svg: string, theme: ResolvedTheme): string => {
     "--_tvd": t.muted,
     "--_tvh": t.accentTint,
     "--_tvk": t.accent,
+
+    // JSON and YAML (fallback). A card's border and header have a color for each of 12 depths.
+    ...Object.fromEntries(Array.from({ length: 12 }, (_, depth) => [[`--_jb${depth}`, t.muted], [`--_jh${depth}`, t.paper2]]).flat()),
+    "--_jbb": t.backendFill,
+    "--_jhc": t.ink,
+    "--_jrs": t.rule,
+    "--_jkc": t.muted,
+    "--_jsc": t.ink,
+    "--_jnc": t.link,
+    "--_jtc": t.link,
+    "--_jzc": t.muted,
+    "--_jmc": t.muted,
+    "--_jsb": t.muted,
+    "--_jec": t.muted,
+    "--_jcc": t.muted,
   };
 
   // Extract concrete fallback values declared in Mermaid's root style="--_x:var(--mermaid-y, #hex)"

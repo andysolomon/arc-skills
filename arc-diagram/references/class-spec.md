@@ -13,8 +13,6 @@
 - A number or word at either end of a line (`Order "1" *-- "1..*" OrderLine`), and a label beside it.
 - Namespaces, `note for` a class, labels (`class A["A name"]`), `click` links, `accTitle:` and `accDescr:`.
 
-The legend names each kind of line the diagram uses.
-
 ## Annotations
 
 Those of a [flowchart](flowchart-spec.md#annotations), by class name. A `focal-edge` may name its classes in either order.
@@ -25,8 +23,6 @@ classDiagram
   %% @arc focal-edge: PaymentService->PaymentMethod
   PaymentService ..> PaymentMethod
 ```
-
-Accent the class the design turns on.
 
 ## What falls back to Mermaid
 

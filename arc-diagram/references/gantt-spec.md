@@ -11,8 +11,6 @@
 - Ticks by `axisFormat`, `tickInterval` and `weekday`, under month headers.
 - Arrows for explicit `after`/`until` links, around bars and labels, accented on critical paths, `click <id> href`, `title`, `accTitle:` and `accDescr:`.
 
-The legend names only the marks the chart uses.
-
 ## Annotations
 
 - `%% @arc today: YYYY-MM-DD` draws a today line. There is none without it.

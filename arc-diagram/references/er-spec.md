@@ -37,7 +37,7 @@ erDiagram
   }
 ```
 
-Accent the entity the model is about. A hint that names no entity is listed under `warnings`.
+A hint that names no entity is listed under `warnings`.
 
 ## What falls back to Mermaid
 

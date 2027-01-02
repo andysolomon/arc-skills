@@ -1,0 +1,101 @@
+{
+  "kind": "command",
+  "promise": "Every card, connector line and legend item in a curated json or yaml diagram is drawn inside the canvas, and every header, tag, key, value and note is drawn inside its card.",
+  "harm": "Part of a document is cut off in the SVG, PNG and HTML files people share, such as a long value, a card far from the middle, or a renamed legend.",
+  "run": [
+    "../nothing-off-canvas/check.ts",
+    "test/json-properties.test.ts",
+    "draws nothing off the canvas",
+    "1"
+  ],
+  "bounds": "Testing, not proof: 1,000 json and yaml diagrams generated from a fixed seed, plus 1 kept example of a one-row document with a long renamed legend. Each has one to about fifty cards up to six deep in all four directions, objects, lists, lists of lists, empty ones and single values, with and without a title, focal values, tags, roles, folded parts, fills, a YAML anchor and its alias, long unbroken words, long text that wraps, CJK, Cyrillic and emoji, run through the real Mermaid parser, normalizer and layout.",
+  "assumptions": [
+    "The SVG's viewBox is 0 0 layout.width layout.height, and the view draws each element where its layout puts it (view.ts). The check reads the layout, not the drawn SVG.",
+    "Borders, lines and the rings at a row reach up to 3.6px past the points the layout gives; the 48px outer margin holds them.",
+    "Text is as wide as monoWidth, measureTreeText and estimateTextWidth say. Real fonts can be a little wider or narrower."
+  ],
+  "notCovered": [
+    "Documents the normalizer hands to plain Mermaid, such as those with more than 60 cards or 300 values.",
+    "Whether cards, lines and texts keep clear of each other, where lines attach, draw.io export, and character-cell output. Other properties in the same test file check those.",
+    "YAML block text, which the generator doesn't write, and the drawio page size."
+  ],
+  "map": [
+    {
+      "model": "sizing a card around its header, keys, values and notes",
+      "code": "arc-diagram/src/diagrams/json/layout.ts",
+      "anchor": "    width: snap4(Math.max(CARD.minWidth, 2 * CARD.pad + Math.max(header, keyColumn + Math.max(0, ...values)))),"
+    },
+    {
+      "model": "moving the drawing so that its outermost card or lane starts at the margin",
+      "code": "arc-diagram/src/diagrams/json/layout.ts",
+      "anchor": "  const lowest = Math.min(...place(root).map((r) => r.lo));"
+    },
+    {
+      "model": "sizing the canvas around all cards, lanes and margins",
+      "code": "arc-diagram/src/diagrams/json/layout.ts",
+      "anchor": "  let width = snap4((sideways ? main : reach) + 2 * MARGIN);\n  let height = snap4((sideways ? reach : main) + 2 * MARGIN);"
+    },
+    {
+      "model": "growing the canvas for a legend wider than the document",
+      "code": "arc-diagram/src/diagrams/json/layout.ts",
+      "anchor": "  width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + i.width)) + MARGIN));"
+    }
+  ],
+  "covers": [
+    "arc-diagram/src/diagrams/json",
+    "arc-diagram/src/diagrams/treeview/layout.ts",
+    "arc-diagram/src/diagrams/shared",
+    "arc-diagram/src/parser",
+    "arc-diagram/test/json-properties.test.ts",
+    "arc-diagram/package-lock.json",
+    ".agents/skills/formal-arc-diagram/claims/nothing-off-canvas/check.ts"
+  ],
+  "needs": [
+    "Node 24, and arc-diagram's packages: npm ci in arc-diagram"
+  ],
+  "breaks": [
+    {
+      "name": "a card is not widened for its values",
+      "in": "arc-diagram/src/diagrams/json/layout.ts",
+      "find": "Math.max(header, keyColumn + Math.max(0, ...values))",
+      "replace": "Math.max(header, keyColumn)",
+      "fails": "run"
+    },
+    {
+      "name": "the drawing is placed by its top card, not by the card farthest out",
+      "in": "arc-diagram/src/diagrams/json/layout.ts",
+      "find": "  const lowest = Math.min(...place(root).map((r) => r.lo));",
+      "replace": "  const lowest = place(root)[0]!.lo;",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas does not grow for a legend wider than the document",
+      "in": "arc-diagram/src/diagrams/json/layout.ts",
+      "find": "  width = Math.max(width, snap4(Math.max(...items.map((i) => i.x + i.width)) + MARGIN));",
+      "replace": "",
+      "fails": "run"
+    },
+    {
+      "name": "the canvas height ignores the legend",
+      "in": "arc-diagram/src/diagrams/json/layout.ts",
+      "find": "  height = snap4(separatorY + 64);",
+      "replace": "  height = snap4(separatorY);",
+      "fails": "run"
+    }
+  ],
+  "ignores": {
+    "arc-diagram/src/errors.ts": "error classes for refusing a diagram; they place nothing",
+    "arc-diagram/src/themes.ts": "colors, fonts and opacities; the layout reads no value from it",
+    "arc-diagram/src/contrast.ts": "color arithmetic for draw.io and contrast checks; it places nothing",
+    "arc-diagram/test/drawio-cells.ts": "reads the draw.io export back for another property; it places nothing",
+    "arc-diagram/src/text/grid.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/src/text/scene.ts": "draws a diagram in characters for another property; it places nothing on the canvas",
+    "arc-diagram/test/text-checks.ts": "reads the text export back for another property; it places nothing",
+    "arc-diagram/src/diagrams/flowchart/view.ts": "gives the json view roundedPath, which rounds a line's corners inside its own points; the layout doesn't call it",
+    "arc-diagram/src/diagrams/flowchart/layout.ts": "gives the json layout types only; it runs because flowchart/view.ts imports it",
+    "arc-diagram/src/diagrams/flowchart/bands.ts": "runs only because flowchart/view.ts or flowchart/layout.ts imports it; no json or yaml code calls it",
+    "arc-diagram/src/diagrams/flowchart/card.ts": "runs only because flowchart/view.ts or flowchart/layout.ts imports it; no json or yaml code calls it",
+    "arc-diagram/src/diagrams/flowchart/fold.ts": "runs only because flowchart/view.ts or flowchart/layout.ts imports it; no json or yaml code calls it",
+    "arc-diagram/src/diagrams/flowchart/geometry.ts": "runs only because flowchart/view.ts or flowchart/layout.ts imports it; no json or yaml code calls it"
+  }
+}

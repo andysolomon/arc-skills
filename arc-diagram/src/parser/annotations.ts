@@ -93,11 +93,12 @@ const parseIndexList = (raw: string): ReadonlyArray<number> =>
     .map((part) => Number.parseInt(part.trim(), 10))
     .filter((num) => Number.isFinite(num) && num >= 1);
 
-const parseIdList = (raw: string): ReadonlyArray<string> =>
-  raw
-    .split(/[,\s]+/)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
+/** A key in quotes, as in the JSON path `["a b"].c`. It may hold spaces and commas. */
+const QUOTED_KEY = String.raw`\["(?:[^"\\]|\\.)*"\]`;
+const ID_LIST = new RegExp(String.raw`(?:${QUOTED_KEY}|(?!${QUOTED_KEY})[^,\s])+`, "g");
+const NODE_HINT = new RegExp(String.raw`^node\s+((?:${QUOTED_KEY}|(?!${QUOTED_KEY})\S)+)\s+(.+)$`, "i");
+
+const parseIdList = (raw: string): ReadonlyArray<string> => raw.match(ID_LIST) ?? [];
 
 /** `A->B, C-->D` → pairs; any run of dashes and dots before `>` separates the ids, which may hold dashes themselves. */
 const parseEdgeList = (raw: string): ReadonlyArray<FocalEdgeAnnotation> =>
@@ -285,7 +286,7 @@ export const extractArcAnnotations = (source: string): ArcAnnotations => {
       continue;
     }
 
-    const nodeMatch = /^node\s+([^\s]+)\s+(.+)$/i.exec(body);
+    const nodeMatch = NODE_HINT.exec(body);
     if (nodeMatch !== null) {
       const id = nodeMatch[1];
       const rest = nodeMatch[2];
